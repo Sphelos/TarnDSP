@@ -4,7 +4,7 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
-## Unreleased (Next Update — v0.5.0) — UI Polish, Live Monitor Controls, Opt-In Crash Reporter & Native Diet
+## v0.5.0 — Liquid Glass Dock, 10 Surface Textures, Monitor Controls, Opt-In Crash Reporter & Native Diet
 
 ### Cleaner Interface, Liquid Glass Dock, 10 Surface Textures & Dedicated Monitor Controls
 - **Floating Liquid Glass dock & matching 3-dot menu:** Replaced the solid bottom bar on the start screen with a floating frosted Liquid Glass capsule (Settings · Power · More) and a matching rounded Liquid Glass popover menu — using live GPU backdrop blur on Android 12+ (`RenderNode` + `RenderEffect`) with a specular glass rim so scrolling DSP cards, sliders, and textures melt smoothly behind the dock with zero hard black cutoff and zero idle GPU drain.

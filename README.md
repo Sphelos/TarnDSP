@@ -35,20 +35,20 @@
 
 ## What's Changed vs. Upstream RootlessJamesDSP
 
-- **Paper-backed DSP upgrades (`v0.4.0`):** De-cramped **Vicanek (2016) Matched PEQ**, **3 ms Lookahead True-Peak Limiter** (4× inter-sample peak guard for DACs & Bluetooth codecs), **ADAA-1 Vacuum Tube** (DAFx-16, ~2× lighter CPU), **ISO 226:2023 Dynamic Loudness** (Zavalishin TPT/ZDF shelving filters driven by live Android volume), and an optional, fully configurable **Ear Safety & Hearing Guard** (IEC 61672-1 A-weighting, Instant Spike Guard, WHO / ITU-T H.870 7-day dose tracker & optional Smart Auto-Guard). See [`docs/DSP_ARCHITECTURE.md`](docs/DSP_ARCHITECTURE.md) for all citations & 15/15 math tests.
-- **Much lower latency & RAM:** Halved output buffer with Android FastMixer (~4× lower output latency), ~45–55% less RAM in Normal Mode, true `0%` CPU idle sleep, and a ~12 MB `arm64-v8a` APK.
+- **Paper-backed DSP upgrades (`v0.4.0`–`v0.4.1`):** De-cramped **Vicanek (2016) Matched PEQ**, **3 ms Lookahead True-Peak Limiter** (4× inter-sample peak guard for DACs & Bluetooth codecs), **ADAA-1 Vacuum Tube** (DAFx-16, ~2× lighter CPU), **ISO 226:2023 Dynamic Loudness** (Zavalishin TPT/ZDF shelving filters driven by live Android volume), optional **Ear Safety & Hearing Guard** (IEC 61672-1 A-weighting, Instant Spike Guard, WHO / ITU-T H.870 7-day dose tracker & Smart Auto-Guard), lazy single-mode Crossfeed, and thread-safe effect locking. See [`docs/DSP_ARCHITECTURE.md`](docs/DSP_ARCHITECTURE.md) for all citations & 18/18 automated native tests.
+- **Much lower latency & RAM:** Halved output buffer with Android FastMixer (~4× lower output latency), ~45–55% less RAM in Normal Mode, lazy-loaded Crossfeed HRTF assets (`-1.08 MB` compiled C bloat), true `0%` CPU idle sleep, and a ~12 MB `arm64-v8a` APK.
 - **Shizuku Submix mode (`TEST`):** Optional Shizuku mode that captures **unpatched Play Store Spotify** and other capture-blocked apps with no Screen Share prompt, no casting icon, and normal volume buttons.
-- **Smooth audio & everyday controls:** Click-free 12 ms fades on bypass/preset switches, 1-tap Quick Preset strip, tap-to-type exact slider numbers with `0 dB` haptic detents, and auto-bypass for games & built-in speakers.
+- **Smooth audio, App filter & everyday controls:** Click-free 12 ms fades on bypass/preset switches, 1-tap Quick Preset strip, tap-to-type exact slider numbers with `0 dB` haptic detents, **Blacklist / Exclusive** App filter, and real game & built-in speaker auto-bypass.
 - **AutoEQ Convolver:** Generates 48 kHz minimum-phase headphone correction impulses on-device from AutoEQ profiles, with built-in Warmth (105 Hz) & Air (8 kHz) shelf tuning.
-- **Live HUD & quiet notification:** Shows live L/R dB peaks, sample rate, drops, and real limiter gain reduction. Notification monitor defaults to `0 Hz` event-driven updates so it doesn't wake SystemUI.
-- **Adaptive phone, landscape & tablet UI:** Grouped DSP deck with 1-tap category filters, pinned control rail on landscape/tablets (`w600dp+`), plain-English `(i)` explainers on every DSP card & setting, Easy vs. Full DSP Studio modes, and Android 15/16 survival fixes.
-- **Built-in GitHub auto-updater:** Checks GitHub Releases automatically (every 24h, critical/security override) or manually from *Settings → About*, downloads the matching APK, and opens Android's installer.
+- **Dedicated *Monitor & alerts* controls:** Full per-item toggles for both the **In-app live monitor** (L/R dB peaks, sample rate/latency, drop/Submix badges, Bypass button, quick presets) and the **Notification shade monitor** (`0 Hz` event-driven by default so it doesn't wake SystemUI).
+- **Liquid Glass dock & adaptive phone/tablet UI (`v0.5.0`):** Floating frosted **Liquid Glass** bottom dock & 3-dot popover with live GPU backdrop blur (Android 12+), grouped DSP deck with 1-tap category filters, pinned control rail on landscape/tablets (`w600dp+`), plain-English `(i)` explainers, Easy vs. Full DSP Studio modes, and Android 15/16 survival fixes.
+- **Privacy-first opt-in Crash Reporter & GitHub auto-updater:** Optional zero-SDK crash reporter (100% **off by default**, separate device-info switch also off by default, exact JSON payload preview in Settings) plus built-in GitHub Releases updater (*Settings → About*).
 
 ---
 
 ## Themes, Typography & Dead-Space Grain
 
-Includes **6 matte mineral palettes** (*Sailor & Tangerine*, *Summerwood & Wreath*, *Woodland & Sage*, *River Delta*, *Amethyst Mineral*, *Hydrangea Matte*), a saveable **Custom Studio** color builder (Android 11+), Pure Black dark mode, Swiss Sans + JetBrains Mono (or Full Monospace), and **3 procedural dead-space textures** in *Subtle / Balanced / Expressive* strength (or *Off*):
+Includes **6 matte mineral palettes** (*Sailor & Tangerine*, *Summerwood & Wreath*, *Woodland & Sage*, *River Delta*, *Amethyst Mineral*, *Hydrangea Matte*), a saveable **Custom Studio** color builder (Android 11+), Pure Black AMOLED mode, Swiss Sans + JetBrains Mono (or Full Monospace), and a **live visual carousel of 10 stationary edge-to-edge surface textures** (*Clean matte*, *Brushed anodized*, *Acoustic grille*, *Soft silk waves*, *Acoustic fabric*, *Studio dot grid*, *Velvet matte*, *Marble vein*, *Film grain*, and *Rock grain*) in *Subtle / Balanced / Expressive* strength:
 
 <p align="center">
   <img alt="Marble Vein, Film Grain, and Rock Grain textures side by side" width="700" src="img/grains_triptych.png">
@@ -96,7 +96,7 @@ Conservative figures measured head-to-head on the same phone against upstream `m
 - **Identical DSP chain on all builds:** Limiter (`-0.10 dB`, `28.02 ms`), Post gain `0.00 dB`, Dynamic Bass Boost ON (`5.20 dB`), Auto-bypass OFF
 - **Playback source:** Continuous Spotify playback in background at muted speaker volume
 - **Notification setting:** Default `0 Hz` event-driven mode (optional meters off)
-- **Measurement method:** 8–15s windows via `/proc/<pid>/stat`, `/proc/<pid>/task/*/status`, `dumpsys meminfo`, and `dumpsys media.audio_flinger`; native DSP math verified by 7/7 host regression tests (`tools/run_dsp_tests.sh`)
+- **Measurement method:** 8–15s windows via `/proc/<pid>/stat`, `/proc/<pid>/task/*/status`, `dumpsys meminfo`, and `dumpsys media.audio_flinger`; native DSP math & concurrency verified by 18/18 host regression tests (`tools/run_dsp_tests.sh`)
 
 ---
 
