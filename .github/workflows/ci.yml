@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run 12/12 host DSP math tests
+      - name: Run 15/15 host DSP math tests
         run: bash tools/run_dsp_tests.sh
 
   kotlin-compile:
