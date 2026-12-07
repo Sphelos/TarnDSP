@@ -137,6 +137,7 @@ void EarSafetyConstructor(JamesDSPLib *jdsp)
 
 void EarSafetySetParams(JamesDSPLib *jdsp, int autoGuard, int spikeGuard, double maxSplDb, double ceilingDba)
 {
+	jdsp_lock(jdsp);
 	EarSafety *es = &jdsp->earSafety;
 	if (maxSplDb < 75.0) maxSplDb = 75.0;
 	if (maxSplDb > 130.0) maxSplDb = 130.0;
@@ -147,22 +148,28 @@ void EarSafetySetParams(JamesDSPLib *jdsp, int autoGuard, int spikeGuard, double
 	es->spikeGuardEnabled = spikeGuard ? 1 : 0;
 	es->maxSplDb = maxSplDb;
 	es->ceilingDba = ceilingDba;
+	jdsp_unlock(jdsp);
 }
 
 void EarSafetySetVolume(JamesDSPLib *jdsp, double volumeDb)
 {
+	jdsp_lock(jdsp);
 	if (volumeDb > 0.0) volumeDb = 0.0;
 	if (volumeDb < -90.0) volumeDb = -90.0;
 	jdsp->earSafety.volumeDb = volumeDb;
+	jdsp_unlock(jdsp);
 }
 
 void EarSafetySetSpeakerPaused(JamesDSPLib *jdsp, int paused)
 {
+	jdsp_lock(jdsp);
 	jdsp->earSafety.speakerPaused = paused ? 1 : 0;
+	jdsp_unlock(jdsp);
 }
 
 void EarSafetyEnable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	EarSafety *es = &jdsp->earSafety;
 	for (int s = 0; s < 3; s++)
 	{
@@ -178,16 +185,19 @@ void EarSafetyEnable(JamesDSPLib *jdsp)
 	es->currentAWeightedDbfs = -96.0f;
 	EarSafetyRefresh(jdsp);
 	jdsp->earSafetyEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 
 void EarSafetyDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->earSafetyEnabled = 0;
 	jdsp->earSafety.spikeGain = 1.0;
 	jdsp->earSafety.guardGain = 1.0;
 	jdsp->earSafety.currentEstimatedDba = 0.0f;
 	jdsp->earSafety.currentReductionDb = 0.0f;
 	jdsp->earSafety.currentAWeightedDbfs = -96.0f;
+	jdsp_unlock(jdsp);
 }
 
 void EarSafetyProcess(JamesDSPLib *jdsp, size_t n)

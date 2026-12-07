@@ -354,6 +354,7 @@ void JamesDSPProcess(JamesDSPLib *jdsp, size_t n)
 #if defined(__aarch64__)
 	uint64_t saved_fpcr = jdsp_ftz_enter();
 #endif
+	jdsp_lock(jdsp);
 	// Analog modelling
 	if (jdsp->tubeEnabled)
 		VacuumTubeProcess(jdsp, n);
@@ -369,7 +370,6 @@ void JamesDSPProcess(JamesDSPLib *jdsp, size_t n)
 	// Arbitrary magnitude eq
 	if (jdsp->arbitraryMagEnabled)
 		ArbitraryResponseEqualizerProcess(jdsp, n);
-	jdsp_lock(jdsp);
 	// Native 64-bit biquad Parametric EQ
 	if (jdsp->peqEnabled)
 		ParametricEqProcess(jdsp, n);
@@ -383,8 +383,7 @@ void JamesDSPProcess(JamesDSPLib *jdsp, size_t n)
 	// Live programmable
 	if (jdsp->liveprogEnabled)
 		LiveProgProcess(jdsp, n);
-	jdsp_unlock(jdsp);
-	// BS2B
+	// BS2B / HRTF Crossfeed
 	if (jdsp->crossfeedEnabled)
 		CrossfeedProcess(jdsp, n);
 	// Stereo widening
@@ -401,6 +400,7 @@ void JamesDSPProcess(JamesDSPLib *jdsp, size_t n)
 		EarSafetyProcess(jdsp, n);
 	// Output Limiter (Lookahead True-Peak or Classic Zero-Latency)
 	JLimiterProcess(jdsp, n);
+	jdsp_unlock(jdsp);
 #if defined(__aarch64__)
 	jdsp_ftz_leave(saved_fpcr);
 #endif
@@ -895,6 +895,11 @@ void JamesDSPRefreshBlob(JamesDSPLib *jdsp, double targetFs)
 	memset(tmpBuf, 0, outLen * channelsBlobsShort * sizeof(float));
 
 	drflac *pFlac = drflac_open_memory((void *)jdspImp, compressedLen_jdspImp, 0);
+	if (!pFlac)
+	{
+		free(tmpBuf);
+		return;
+	}
 	size_t totalSmps = pFlac->totalPCMFrameCount * (size_t)pFlac->channels;
 	float *pFrameImpulse = (float *)malloc(totalSmps * sizeof(float));
 	size_t sampleCount = pFlac->totalPCMFrameCount;
@@ -926,6 +931,8 @@ void JamesDSPRefreshBlob(JamesDSPLib *jdsp, double targetFs)
 	free(tmpBuf);
 
 	pFlac = drflac_open_memory((void *)CCConv, compressedLen_CCConv, 0);
+	if (!pFlac)
+		return;
 	ratio = targetFs / (double)(pFlac->sampleRate);
 	totalSmps = pFlac->totalPCMFrameCount * (size_t)pFlac->channels;
 	pFrameImpulse = (float *)malloc(totalSmps * sizeof(float));
@@ -972,10 +979,14 @@ void JamesDSPInit(JamesDSPLib *jdsp, int n, float sample_rate)
 		jdsp->p24_from_i32 = p24_from_i32_big_endian;
 	}
 	//
-	if (pthread_mutex_init(&jdsp->m_in_processing, NULL) != 0)
+	pthread_mutexattr_t mAttr;
+	pthread_mutexattr_init(&mAttr);
+	pthread_mutexattr_settype(&mAttr, PTHREAD_MUTEX_RECURSIVE);
+	if (pthread_mutex_init(&jdsp->m_in_processing, &mAttr) != 0)
 		jdsp->isMutexSuccess = 0;
 	else
 		jdsp->isMutexSuccess = 1;
+	pthread_mutexattr_destroy(&mAttr);
 	// Init buffer
 	jdsp->blockSize = n;
 	jdsp->blockSizeMax = n;

@@ -104,7 +104,10 @@ class ShizukuSubmixUserService : Binder() {
         sampleRate: Int,
         encoding: Int,
         recBufBytes: Int,
-        excludedUids: IntArray,
+        filterUids: IntArray,
+        whitelistMode: Boolean,
+        bypassGames: Boolean,
+        myUid: Int,
     ): Pair<AudioRecord, Any>? {
         return try {
             val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -117,11 +120,19 @@ class ShizukuSubmixUserService : Binder() {
             val ruleMatchUid = ruleClass.getField("RULE_MATCH_UID").getInt(null)
             val addRule = ruleBuilderClass.getMethod("addRule", AudioAttributes::class.java, Int::class.javaPrimitiveType)
 
-            for (usage in intArrayOf(
-                AudioAttributes.USAGE_MEDIA,
-                AudioAttributes.USAGE_GAME,
-                AudioAttributes.USAGE_UNKNOWN,
-            )) {
+            val usages = if (bypassGames) {
+                intArrayOf(
+                    AudioAttributes.USAGE_MEDIA,
+                    AudioAttributes.USAGE_UNKNOWN,
+                )
+            } else {
+                intArrayOf(
+                    AudioAttributes.USAGE_MEDIA,
+                    AudioAttributes.USAGE_GAME,
+                    AudioAttributes.USAGE_UNKNOWN,
+                )
+            }
+            for (usage in usages) {
                 addRule.invoke(
                     ruleBuilder,
                     AudioAttributes.Builder().setUsage(usage).build(),
@@ -129,13 +140,32 @@ class ShizukuSubmixUserService : Binder() {
                 )
             }
 
-            val excludeMixRule = ruleBuilderClass.getMethod(
-                "excludeMixRule",
-                Int::class.javaPrimitiveType,
-                Any::class.java,
-            )
-            for (uid in excludedUids) {
-                if (uid > 0) {
+            if (whitelistMode) {
+                val allowed = filterUids.filter { it > 0 && it != myUid }.distinct()
+                if (allowed.isEmpty()) {
+                    Log.i(TAG, "AudioPolicy whitelist is empty — skipping capture")
+                    return null
+                }
+                val addMixRule = ruleBuilderClass.getMethod(
+                    "addMixRule",
+                    Int::class.javaPrimitiveType,
+                    Any::class.java,
+                )
+                for (uid in allowed) {
+                    addMixRule.invoke(ruleBuilder, ruleMatchUid, Integer.valueOf(uid))
+                }
+            } else {
+                val excludeMixRule = ruleBuilderClass.getMethod(
+                    "excludeMixRule",
+                    Int::class.javaPrimitiveType,
+                    Any::class.java,
+                )
+                val excluded = LinkedHashSet<Int>()
+                if (myUid > 0) excluded.add(myUid)
+                for (uid in filterUids) {
+                    if (uid > 0) excluded.add(uid)
+                }
+                for (uid in excluded) {
                     excludeMixRule.invoke(ruleBuilder, ruleMatchUid, Integer.valueOf(uid))
                 }
             }
@@ -210,7 +240,7 @@ class ShizukuSubmixUserService : Binder() {
             }
 
             activeAudioManager = am
-            Log.i(TAG, "AudioPolicy LOOP_BACK ready (reg=$regAddr excludedUids=${excludedUids.joinToString(",")})")
+            Log.i(TAG, "AudioPolicy LOOP_BACK ready (reg=$regAddr whitelist=$whitelistMode bypassGames=$bypassGames uids=${filterUids.joinToString(",")})")
             Pair(recorder, policy)
         } catch (t: Throwable) {
             Log.w(TAG, "AudioPolicy LOOP_BACK setup failed, falling back to global REMOTE_SUBMIX: ${t.message}")
@@ -235,7 +265,10 @@ class ShizukuSubmixUserService : Binder() {
         sampleRate: Int,
         encoding: Int,
         chunkBytes: Int,
-        excludedUids: IntArray,
+        filterUids: IntArray,
+        whitelistMode: Boolean,
+        bypassGames: Boolean,
+        myUid: Int,
         clientToken: IBinder?,
     ): CaptureResult? {
         stopCaptureInternal()
@@ -267,11 +300,24 @@ class ShizukuSubmixUserService : Binder() {
         var policyObj: Any? = null
         var recorder: AudioRecord? = null
 
-        val policyPair = tryOpenPolicyLoopback(ctx, sampleRate, encoding, recBufBytes, excludedUids)
+        val policyPair = tryOpenPolicyLoopback(
+            ctx,
+            sampleRate,
+            encoding,
+            recBufBytes,
+            filterUids,
+            whitelistMode,
+            bypassGames,
+            myUid,
+        )
         if (policyPair != null) {
             recorder = policyPair.first
             policyObj = policyPair.second
             policyMode = true
+        } else if (whitelistMode) {
+            // Never fall back to global REMOTE_SUBMIX in Exclusive/Whitelist mode
+            Log.w(TAG, "Exclusive/whitelist AudioPolicy unavailable — refusing global REMOTE_SUBMIX fallback")
+            return null
         } else {
             // 2. Fallback: global REMOTE_SUBMIX
             val builder = AudioRecord.Builder()
@@ -422,9 +468,21 @@ class ShizukuSubmixUserService : Binder() {
                 val sr = data.readInt()
                 val enc = data.readInt()
                 val chunkBytes = data.readInt()
-                val excludedUids = data.createIntArray() ?: IntArray(0)
+                val filterUids = data.createIntArray() ?: IntArray(0)
+                val whitelistMode = data.readInt() != 0
+                val bypassGames = data.readInt() != 0
+                val myUid = data.readInt()
                 val clientToken = data.readStrongBinder()
-                val res = startCaptureInternal(sr, enc, chunkBytes, excludedUids, clientToken)
+                val res = startCaptureInternal(
+                    sr,
+                    enc,
+                    chunkBytes,
+                    filterUids,
+                    whitelistMode,
+                    bypassGames,
+                    myUid,
+                    clientToken,
+                )
                 reply?.writeNoException()
                 if (res != null) {
                     reply?.writeInt(1)

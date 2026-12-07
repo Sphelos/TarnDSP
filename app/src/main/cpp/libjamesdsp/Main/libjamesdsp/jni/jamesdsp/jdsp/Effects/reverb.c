@@ -947,18 +947,24 @@ void ReverbDestructor(JamesDSPLib *jdsp)
 }
 void Reverb_SetParam(JamesDSPLib *jdsp, int presets)
 {
+	jdsp_lock(jdsp);
 	sf_reverb_state_st *rv = ReverbEnsureAllocated(jdsp);
 	if (rv)
 		sf_presetreverb(rv, (int)jdsp->fs, (sf_reverb_preset)presets);
+	jdsp_unlock(jdsp);
 }
 void ReverbEnable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	if (ReverbEnsureAllocated(jdsp))
 		jdsp->reverbEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void ReverbDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->reverbEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 void ReverbProcess(JamesDSPLib *jdsp, size_t n)
 {

@@ -41,27 +41,29 @@ void ArbitraryResponseEqualizerStringParser(JamesDSPLib *jdsp, char *stringEq)
 }
 void ArbitraryResponseEqualizerEnable(JamesDSPLib *jdsp, char enable)
 {
+	jdsp_lock(jdsp);
 	if (jdsp->arbMagForceRefresh)
 	{
 		if (enable || jdsp->arbMag.convInitialized)
 		{
 			float *eqFil = jdsp->arbMag.instance.coeffGen.GetFilter(&jdsp->arbMag.instance.coeffGen, (float)jdsp->fs);
-			jdsp_lock(jdsp);
 			FFTConvolver2x2Free(&jdsp->arbMag.instance.convState);
 			FFTConvolver2x2Free(&jdsp->arbMag.conv);
 			FFTConvolver2x2LoadImpulseResponse(&jdsp->arbMag.instance.convState, (unsigned int)jdsp->blockSize, eqFil, eqFil, jdsp->arbMag.instance.filterLen);
 			FFTConvolver2x2LoadImpulseResponse(&jdsp->arbMag.conv, (unsigned int)jdsp->blockSize, eqFil, eqFil, jdsp->arbMag.instance.filterLen);
 			jdsp->arbMag.convInitialized = 1;
-			jdsp_unlock(jdsp);
 		}
 		jdsp->arbMagForceRefresh = 0;
 	}
 	if (enable)
 		jdsp->arbitraryMagEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void ArbitraryResponseEqualizerDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->arbitraryMagEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 void ArbitraryResponseEqualizerProcess(JamesDSPLib *jdsp, size_t n)
 {

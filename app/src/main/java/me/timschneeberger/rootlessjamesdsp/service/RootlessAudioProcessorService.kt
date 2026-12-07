@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
@@ -58,6 +59,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_SOFT_R
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_TOGGLE_BYPASS
 import me.timschneeberger.rootlessjamesdsp.utils.EarSafetyManager
 import me.timschneeberger.rootlessjamesdsp.utils.RoutingObserver
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getInstalledApplicationsCompat
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getParcelableAs
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
@@ -194,9 +196,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private val idleLock = ReentrantLock()
     private val idleCondition = idleLock.newCondition()
 
-    // Exclude restricted apps & auto-bypass flags
+    // Exclude restricted apps, app filter mode & auto-bypass flags
     @Volatile
     private var excludeRestrictedSessions = false
+    @Volatile
+    private var appFilterWhitelist = false
     @Volatile
     private var bypassGames = false
     @Volatile
@@ -204,7 +208,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     @Volatile
     private var manualBypass = false
     @Volatile
+    private var speakerBypassOverridden = false
+    @Volatile
     private var speakerActive = false
+    @Volatile
+    private var cachedGameUids: Set<Int> = emptySet()
+    @Volatile
+    private var cachedGameUidsTimestampMs: Long = 0L
     @Volatile
     private var earSafetyConfig: EarSafetyManager.Config = EarSafetyManager.Config(
         enabled = false, mode = EarSafetyManager.MODE_NUDGE, ceilingDba = 82f,
@@ -214,7 +224,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private val routingObserver: RoutingObserver by inject()
     private val routingCallback = object : RoutingObserver.RoutingChangedCallback {
         override fun onRoutingDeviceChanged(device: RoutingObserver.Device?) {
-            speakerActive = device?.group == RoutingObserver.DeviceGroup.SPEAKER
+            val nowSpeaker = device?.group == RoutingObserver.DeviceGroup.SPEAKER
+            if (nowSpeaker != speakerActive) {
+                speakerBypassOverridden = false
+            }
+            speakerActive = nowSpeaker
             val isHeadphone = device != null && device.group != RoutingObserver.DeviceGroup.SPEAKER
             liveOutputDeviceName = if (isHeadphone) device?.name else null
             if (isHeadphone) {
@@ -249,7 +263,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private val blockedAppObserver = Observer<List<BlockedApp>?> {
         Timber.d("blockedAppObserver: Database changed; ignored=${!isRunning}")
         if(isRunning)
-            recreateRecorderRequested = true
+            requestAudioRecordRecreation()
     }
 
     override fun onCreate() {
@@ -308,6 +322,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         preferences.registerOnSharedPreferenceChangeListener(preferencesListener)
         loadFromPreferences(getString(R.string.key_powersave_suspend))
         loadFromPreferences(getString(R.string.key_session_exclude_restricted))
+        loadFromPreferences(getString(R.string.key_app_filter_mode))
         loadFromPreferences(getString(R.string.key_audioformat_bypass_games))
         loadFromPreferences(getString(R.string.key_audioformat_bypass_speaker))
         loadFromPreferences(getString(R.string.key_notif_live_monitor))
@@ -508,12 +523,24 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     }
 
     private fun toggleManualBypass() {
-        manualBypass = !manualBypass
+        val speakerAutoBypassing = bypassSpeaker && speakerActive && !speakerBypassOverridden
+        if (speakerAutoBypassing && !manualBypass) {
+            // User tapped Resume while speaker auto-bypass was active -> allow temporary override
+            speakerBypassOverridden = true
+        } else if (!manualBypass) {
+            manualBypass = true
+            speakerBypassOverridden = false
+        } else {
+            manualBypass = false
+            if (bypassSpeaker && speakerActive) {
+                speakerBypassOverridden = true
+            }
+        }
         applyEffectiveBypassState()
     }
 
     private fun applyEffectiveBypassState() {
-        val effectiveBypass = manualBypass || (bypassSpeaker && speakerActive)
+        val effectiveBypass = manualBypass || (bypassSpeaker && speakerActive && !speakerBypassOverridden)
         liveBypassed = effectiveBypass
         if (::engine.isInitialized) {
             engine.enabled = !effectiveBypass
@@ -523,6 +550,34 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             applicationContext,
             notificationSessions
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveInstalledGameUids(forceRefresh: Boolean = false): Set<Int> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!forceRefresh && cachedGameUidsTimestampMs > 0L && now - cachedGameUidsTimestampMs < 60_000L) {
+            return cachedGameUids
+        }
+        val myUid = Process.myUid()
+        val games = LinkedHashSet<Int>()
+        try {
+            val apps = packageManager.getInstalledApplicationsCompat(0)
+            for (info in apps) {
+                if (info.uid < 10000 || info.uid == myUid) continue
+                val isGameCategory = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    info.category == ApplicationInfo.CATEGORY_GAME
+                val isLegacyGame = (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+                if (isGameCategory || isLegacyGame) {
+                    games.add(info.uid)
+                }
+            }
+        } catch (t: Throwable) {
+            Timber.w(t, "Failed to resolve installed game UIDs")
+        }
+        cachedGameUids = games
+        cachedGameUidsTimestampMs = now
+        Timber.d("Resolved ${games.size} installed game UID(s)")
+        return games
     }
 
     private fun updateDynamicLoudnessVolume() {
@@ -672,13 +727,20 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
                 requestAudioRecordRecreation()
             }
+            getString(R.string.key_app_filter_mode) -> {
+                appFilterWhitelist = preferences.get<String>(R.string.key_app_filter_mode) == "whitelist"
+                Timber.d("App filter mode set to ${if (appFilterWhitelist) "whitelist" else "blacklist"}")
+                if (isRunning) requestAudioRecordRecreation()
+            }
             getString(R.string.key_audioformat_bypass_games) -> {
                 bypassGames = preferences.get<Boolean>(R.string.key_audioformat_bypass_games)
+                if (bypassGames) resolveInstalledGameUids(forceRefresh = true)
                 Timber.d("Bypass games set to $bypassGames")
                 if (isRunning) requestAudioRecordRecreation()
             }
             getString(R.string.key_audioformat_bypass_speaker) -> {
                 bypassSpeaker = preferences.get<Boolean>(R.string.key_audioformat_bypass_speaker)
+                speakerBypassOverridden = false
                 Timber.d("Bypass speaker set to $bypassSpeaker")
                 applyEffectiveBypassState()
             }
@@ -762,8 +824,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 "Buffer size: $bufferSize; Buffer size (bytes): $bufferSizeBytes ; " +
                 "HAL buffer size (bytes): ${determineBufferSize()}")
 
-        // Create recorder and track
-        var recorder: AudioRecord
+        // Create recorder and track (recorder may be null when Exclusive/Whitelist list is empty)
+        var recorder: AudioRecord?
         val track: AudioTrack
         try {
             recorder = buildAudioRecord(encodingFormat, sampleRate, bufferSizeBytes)
@@ -814,9 +876,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         Timber.d("Recreating recorder without stopping thread...")
 
                         // Suspend track, release recorder
-                        try { recorder.stop() } catch (_: Exception) {}
+                        try { recorder?.stop() } catch (_: Exception) {}
                         try { track.pause(); track.flush(); track.stop() } catch (_: Exception) {}
-                        recorder.release()
+                        try { recorder?.release() } catch (_: Exception) {}
+                        recorder = null
                         activeRecorder = null
 
                         if (mediaProjection == null) {
@@ -830,16 +893,41 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         activeRecorder = recorder
                         silentFramesAccum = 0
                         silenceGated = false
-                        liveIdleGated = false
-                        Timber.d("Recorder recreated")
+                        liveIdleGated = recorder == null
+                        Timber.d("Recorder recreated (active=${recorder != null})")
+                    }
+
+                    // Exclusive/Whitelist mode with empty app list -> sit cleanly in zero-CPU standby
+                    val curRecorder = recorder
+                    if (curRecorder == null) {
+                        if (track.state == AudioTrack.STATE_INITIALIZED &&
+                            track.playState != AudioTrack.PLAYSTATE_STOPPED) {
+                            track.pause()
+                            track.flush()
+                            track.stop()
+                        }
+                        liveIdleGated = true
+                        livePeakLeftDb = -96f
+                        livePeakRightDb = -96f
+                        liveClipping = false
+                        try {
+                            idleLock.withLock {
+                                while (recorder == null && !isProcessorDisposing && !recreateRecorderRequested) {
+                                    idleCondition.await()
+                                }
+                            }
+                        } catch (_: InterruptedException) {
+                            break
+                        }
+                        continue
                     }
 
                     // Suspend core while idle (event-driven Condition wait, zero polling wakeups)
                     if(isProcessorIdle && suspendOnIdle)
                     {
-                        if(recorder.state == AudioRecord.STATE_INITIALIZED &&
-                            recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-                            recorder.stop()
+                        if(curRecorder.state == AudioRecord.STATE_INITIALIZED &&
+                            curRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                            curRecorder.stop()
                         if(track.state == AudioTrack.STATE_INITIALIZED &&
                             track.playState != AudioTrack.PLAYSTATE_STOPPED) {
                             track.pause()
@@ -873,13 +961,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     }
 
                     // Resume recorder if suspended
-                    if(recorder.recordingState == AudioRecord.RECORDSTATE_STOPPED) {
-                        recorder.startRecording()
+                    if(curRecorder.recordingState == AudioRecord.RECORDSTATE_STOPPED) {
+                        curRecorder.startRecording()
                     }
 
                     // Zero-copy read into direct ByteBuffer
                     inBuf.clear()
-                    val bytesRead = recorder.read(inBuf, bufferSizeBytes, AudioRecord.READ_BLOCKING)
+                    val bytesRead = curRecorder.read(inBuf, bufferSizeBytes, AudioRecord.READ_BLOCKING)
                     if (bytesRead <= 0) {
                         consecutiveErrors++
                         Timber.w("AudioRecord.read returned $bytesRead (err #$consecutiveErrors)")
@@ -975,8 +1063,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 activeTrack = null
                 // Clean up recorder and track
                 try {
-                    if(recorder.state != AudioRecord.STATE_UNINITIALIZED) {
-                        recorder.stop()
+                    if(recorder != null && recorder!!.state != AudioRecord.STATE_UNINITIALIZED) {
+                        recorder!!.stop()
                     }
                 } catch (_: Exception) {}
                 try {
@@ -985,7 +1073,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     }
                 } catch (_: Exception) {}
 
-                recorder.release()
+                try { recorder?.release() } catch (_: Exception) {}
                 track.release()
             }
         }, "JamesDSP-Audio")
@@ -1030,18 +1118,60 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             } else {
                 Timber.d("Submix AudioPolicy active output -> type=${best.type} name=${best.productName}")
             }
-            speakerActive = best.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            val nowSpeaker = best.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            if (nowSpeaker != speakerActive) {
+                speakerBypassOverridden = false
+            }
+            speakerActive = nowSpeaker
             applyEffectiveBypassState()
         }
     }
 
-    private fun buildSubmixExcludedUids(): IntArray {
-        val uids = LinkedHashSet<Int>()
-        uids.add(Process.myUid())
-        blockedApps.value?.forEach { app ->
-            if (app.uid > 0) uids.add(app.uid)
+    private data class SubmixFilterSpec(
+        val whitelistMode: Boolean,
+        val bypassGames: Boolean,
+        val uids: IntArray,
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is SubmixFilterSpec) return false
+            return whitelistMode == other.whitelistMode &&
+                bypassGames == other.bypassGames &&
+                uids.contentEquals(other.uids)
         }
-        return uids.toIntArray()
+
+        override fun hashCode(): Int {
+            var res = whitelistMode.hashCode()
+            res = 31 * res + bypassGames.hashCode()
+            res = 31 * res + uids.contentHashCode()
+            return res
+        }
+    }
+
+    private fun buildSubmixFilterSpec(): SubmixFilterSpec {
+        val myUid = Process.myUid()
+        return if (appFilterWhitelist) {
+            val allowed = LinkedHashSet<Int>()
+            blockedApps.value?.forEach { app ->
+                if (app.uid > 0 && app.uid != myUid) {
+                    allowed.add(app.uid)
+                }
+            }
+            // In Exclusive mode, unlisted games are already excluded automatically;
+            // allow USAGE_GAME so explicitly whitelisted apps/games are honored.
+            SubmixFilterSpec(whitelistMode = true, bypassGames = false, uids = allowed.toIntArray())
+        } else {
+            val gameUids = if (bypassGames) resolveInstalledGameUids() else emptySet()
+            val excluded = LinkedHashSet<Int>()
+            excluded.add(myUid)
+            blockedApps.value?.forEach { app ->
+                if (app.uid > 0) excluded.add(app.uid)
+            }
+            if (bypassGames) {
+                excluded.addAll(gameUids)
+            }
+            SubmixFilterSpec(whitelistMode = false, bypassGames = bypassGames, uids = excluded.toIntArray())
+        }
     }
 
     private fun startSubmixRecording() {
@@ -1114,7 +1244,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 val deepSleepFramesThreshold = sampleRate * 3 // 3.0s continuous silence -> release AudioPolicy & sleep at 0% CPU
                 var silentFramesAccum = 0
                 var silenceGated = false
-                var lastAppliedExcludedUids: IntArray? = null
+                var lastAppliedFilterSpec: SubmixFilterSpec? = null
                 submixSuspended = false
                 submixHasActivePlayback = audioManager.activePlaybackConfigurations.any { cfg ->
                     val u = cfg.audioAttributes.usage
@@ -1174,7 +1304,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         Timber.i("Submix entering zero-CPU idle sleep")
                         try {
                             idleLock.withLock {
-                                while (submixSuspended && suspendOnIdle && !isProcessorDisposing) {
+                                while (submixSuspended && suspendOnIdle && !isProcessorDisposing && !recreateRecorderRequested) {
                                     idleCondition.await()
                                 }
                             }
@@ -1186,12 +1316,12 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         continue
                     }
 
-                    // Recreate AudioPolicy only if blocklist UIDs actually changed while running
+                    // Recreate AudioPolicy if app filter mode, bypassGames, or app list changed while running
                     if (recreateRecorderRequested && readFd != null) {
                         recreateRecorderRequested = false
-                        val newUids = buildSubmixExcludedUids()
-                        if (lastAppliedExcludedUids == null || !lastAppliedExcludedUids.contentEquals(newUids)) {
-                            Timber.i("Submix restarting capture to apply updated blocklist (${newUids.joinToString(",")})")
+                        val newSpec = buildSubmixFilterSpec()
+                        if (lastAppliedFilterSpec == null || lastAppliedFilterSpec != newSpec) {
+                            Timber.i("Submix restarting capture to apply updated filter (whitelist=${newSpec.whitelistMode} bypassGames=${newSpec.bypassGames} uids=${newSpec.uids.joinToString(",")})")
                             releasePipe()
                             client.stopCapture()
                         }
@@ -1199,15 +1329,48 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
                     // Ensure Submix pipe is open
                     if (readFd == null) {
-                        val excludedUids = buildSubmixExcludedUids()
-                        val handle = client.startCapture(sampleRate, encodingFormat, bufferSizeBytes, excludedUids)
+                        // Clear flag BEFORE reading LiveData/preferences so concurrent observer updates are never lost
+                        recreateRecorderRequested = false
+                        val spec = buildSubmixFilterSpec()
+                        if (spec.whitelistMode && spec.uids.isEmpty()) {
+                            // Exclusive/Whitelist mode with zero allowed apps -> stay cleanly parked at 0% CPU
+                            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                                track.pause()
+                                track.flush()
+                            }
+                            liveIdleGated = true
+                            livePeakLeftDb = -96f
+                            livePeakRightDb = -96f
+                            liveLimiterGrDb = 0f
+                            liveClipping = false
+                            Timber.i("Submix parked (Exclusive mode has no allowed apps)")
+                            try {
+                                idleLock.withLock {
+                                    while (!isProcessorDisposing && !recreateRecorderRequested) {
+                                        idleCondition.await()
+                                    }
+                                }
+                            } catch (_: InterruptedException) {
+                                break
+                            }
+                            continue
+                        }
+
+                        val handle = client.startCapture(
+                            sampleRate,
+                            encodingFormat,
+                            bufferSizeBytes,
+                            spec.uids,
+                            spec.whitelistMode,
+                            spec.bypassGames,
+                            Process.myUid(),
+                        )
                         if (handle == null) {
                             Timber.e("Submix startCapture returned null")
                             mainHandler.post { stopSelf() }
                             break
                         }
-                        lastAppliedExcludedUids = excludedUids
-                        recreateRecorderRequested = false
+                        lastAppliedFilterSpec = spec
                         submixPolicyMode = handle.policyMode
                         if (handle.policyMode) {
                             // AudioPolicy LOOP_BACK excludes our UID -> Android handles routing & hardware volume natively!
@@ -1419,7 +1582,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun buildAudioRecord(encoding: Int, sampleRate: Int, bufferSizeBytes: Int): AudioRecord {
+    private fun buildAudioRecord(encoding: Int, sampleRate: Int, bufferSizeBytes: Int): AudioRecord? {
         if (!hasRecordPermission()) {
             Timber.e("buildAudioRecord: RECORD_AUDIO not granted")
             throw RuntimeException("RECORD_AUDIO not granted")
@@ -1434,27 +1597,51 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val configBuilder = AudioPlaybackCaptureConfiguration.Builder(mediaProjection!!)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
             .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-        if (!bypassGames) {
+        if (appFilterWhitelist || !bypassGames) {
             configBuilder.addMatchingUsage(AudioAttributes.USAGE_GAME)
         }
 
-        val excluded = (if(excludeRestrictedSessions)
+        val restricted = (if(excludeRestrictedSessions)
             sessionManager?.sessionPolicyDatabase?.getRestrictedUids()?.toList().orEmpty()
         else {
             sessionManager?.pollOnce(false)
             emptyList()
-        }).toMutableList()
+        }).toSet()
+        val myUid = Process.myUid()
 
-        blockedApps.value?.map { it.uid }?.let {
-            excluded += it
+        if (appFilterWhitelist) {
+            val allowed = blockedApps.value
+                ?.map { it.uid }
+                ?.filter { it > 0 && it != myUid && it !in restricted }
+                ?.distinct()
+                .orEmpty()
+
+            sessionManager?.sessionDatabase?.setAppFilter(whitelist = true, uids = allowed.toTypedArray())
+            sessionManager?.pollOnce(false)
+
+            if (allowed.isEmpty()) {
+                Timber.i("buildAudioRecord: Exclusive/Whitelist mode has no allowed UIDs — standby")
+                return null
+            }
+
+            allowed.forEach { configBuilder.addMatchingUid(it) }
+            Timber.d("buildAudioRecord: Exclusive allowed UIDs: ${allowed.joinToString("; ")}")
+        } else {
+            val gameUids = if (bypassGames) resolveInstalledGameUids() else emptySet()
+            val excluded = LinkedHashSet<Int>()
+            excluded.addAll(restricted)
+            blockedApps.value?.forEach { if (it.uid > 0) excluded.add(it.uid) }
+            if (bypassGames) {
+                excluded.addAll(gameUids)
+            }
+            excluded.add(myUid)
+
+            excluded.forEach { configBuilder.excludeUid(it) }
+            sessionManager?.sessionDatabase?.setAppFilter(whitelist = false, uids = excluded.toTypedArray())
+            sessionManager?.pollOnce(false)
+
+            Timber.d("buildAudioRecord: Excluded UIDs (${excluded.size}): ${excluded.joinToString("; ")}")
         }
-        excluded += Process.myUid()
-
-        excluded.forEach { configBuilder.excludeUid(it) }
-        sessionManager?.sessionDatabase?.setExcludedUids(excluded.toTypedArray())
-        sessionManager?.pollOnce(false)
-
-        Timber.d("buildAudioRecord: Excluded UIDs: ${excluded.joinToString("; ")}")
 
         val frameSizeInBytes: Int = if (encoding == AudioFormat.ENCODING_PCM_16BIT) 4 else 8
         val minRecBytes = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_STEREO, encoding)

@@ -51,6 +51,28 @@ class BlocklistFragment : Fragment() {
     private lateinit var sessionRecordingPolicyManager: SessionRecordingPolicyManager
     private val policyPollingScope = CoroutineScope(Dispatchers.Main)
     private var restrictedApps = arrayOf<String>()
+    private var currentListEmpty = true
+
+    private fun isWhitelistMode(): Boolean {
+        return preferences.get<String>(R.string.key_app_filter_mode) == "whitelist"
+    }
+
+    private fun updateFilterModeCopy() {
+        val whitelist = isWhitelistMode()
+        binding.filterModeHint.setText(
+            when {
+                !whitelist -> R.string.app_filter_hint_blacklist
+                currentListEmpty -> R.string.app_filter_hint_whitelist_empty
+                else -> R.string.app_filter_hint_whitelist
+            }
+        )
+        binding.emptyTitle.setText(
+            if (whitelist) R.string.blocklist_no_allowed else R.string.blocklist_no_exclusions
+        )
+        binding.emptySubtitle.setText(
+            if (whitelist) R.string.blocklist_no_allowed_hint else R.string.blocklist_no_exclusions_hint
+        )
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -69,11 +91,26 @@ class BlocklistFragment : Fragment() {
 
         adapter = AppBlocklistAdapter()
         adapter.setOnItemClickListener {
-            requireContext().showYesNoAlert(R.string.blocklist_delete_title, R.string.blocklist_delete) { confirm ->
+            val deleteMsg = if (isWhitelistMode()) R.string.blocklist_delete_whitelist else R.string.blocklist_delete
+            requireContext().showYesNoAlert(R.string.blocklist_delete_title, deleteMsg) { confirm ->
                 if(confirm)
                     viewModel.delete(it)
             }
         }
+
+        val initialWhitelist = isWhitelistMode()
+        binding.filterModeToggle.check(
+            if (initialWhitelist) R.id.btnModeWhitelist else R.id.btnModeBlacklist
+        )
+        binding.filterModeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val newMode = if (checkedId == R.id.btnModeWhitelist) "whitelist" else "blacklist"
+            if (preferences.get<String>(R.string.key_app_filter_mode) != newMode) {
+                preferences.set(R.string.key_app_filter_mode, newMode)
+            }
+            updateFilterModeCopy()
+        }
+        updateFilterModeCopy()
 
         binding.recyclerview.adapter = adapter
         binding.recyclerview.layoutManager = LinearLayoutManager(requireContext())
@@ -87,8 +124,10 @@ class BlocklistFragment : Fragment() {
         }
         updateUnsupportedApps()
 
-        viewModel.blockedApps.observe(requireActivity()) { apps ->
+        viewModel.blockedApps.observe(viewLifecycleOwner) { apps ->
             val isEmpty = apps == null || apps.isEmpty()
+            currentListEmpty = isEmpty
+            updateFilterModeCopy()
 
             // Update the cached copy of the blocked apps in the adapter.
             apps?.let { list ->

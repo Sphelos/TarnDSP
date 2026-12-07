@@ -45,7 +45,7 @@ app/src/main/
     └── xml/                                 # DSP card & Settings preference schemas
 
 tools/
-├── dsp_regression_test.c                    # 15 host-side mathematical & stability regression tests
+├── dsp_regression_test.c                    # 18 host-side mathematical, stability & concurrency regression tests
 ├── run_dsp_tests.sh                         # One-command gcc test runner (used in CI)
 └── bench_device.py                          # Real-device latency, CPU, RAM & underrun harness
 ```
@@ -127,10 +127,11 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
 
 ### 3.5 Partitioned NEON PFFFT Convolution & AutoEQ Minimum-Phase FIR
 - **Implementation:** `convolver1D.c`, `TwoStageFFTConvolver.c`, `pffft/`, `AutoEqImpulseGenerator.kt`
+- **Verification:** Test #6 (`pffft_convolver`) checks 4096-tap stereo convolution; Test #16 (`convolver_2stage_65k`) verifies 65,536-tap two-stage head+tail PFFFT convolution with zero leaks under LeakSanitizer; Tests #17–18 verify all 12 effects stacked across all 6 Crossfeed modes, odd/even block sizes, 44.1/96/48 kHz sample-rate switches, and concurrent multi-threaded effect toggles under ASan + LSan + UBSan.
 - **Sources:**
-  - William G. Gardner, *"Efficient Convolution without Input/Output Delay"*, *JAES*, vol. 43, no. 3, pp. 127–136, March 1995.
-  - Julien Pommier, *PFFFT (Pretty Fast FFT)* — SIMD NEON real/complex FFT.
-  - Jaakko Pasanen, *AutoEq* (MIT License) — real-cepstrum Hilbert minimum-phase FIR synthesis at 48 kHz / 4096 taps.
+  - William G. Gardner, [*Efficient Convolution without Input/Output Delay*](https://www.aes.org/e-lib/browse.cfm?elib=7925), *JAES*, vol. 43, no. 3, pp. 127–136, March 1995.
+  - Julien Pommier, [*PFFFT (Pretty Fast FFT)*](https://bitbucket.org/jpommier/pffft/) — SIMD NEON real/complex FFT.
+  - Jaakko Pasanen, [*AutoEq*](https://github.com/jaakkopasanen/AutoEq) (MIT License) — real-cepstrum Hilbert minimum-phase FIR synthesis at 48 kHz / 4096 taps.
 
 ### 3.6 Ear Safety & Hearing Guard (IEC 61672-1 A-Weighting + WHO / ITU-T H.870 Sound Dose)
 - **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/earSafety.c` + `EarSafetyManager.kt` + live volume/routing hooks in `RootlessAudioProcessorService.kt`

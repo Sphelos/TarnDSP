@@ -258,21 +258,27 @@ void VTProcess(VacuumTube *tb, float *x1, float *x2, float *out1, float *out2, s
 }
 void VacuumTubeEnable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	VTInit(&jdsp->tube, jdsp->fs);
 	jdsp->tubeEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void VacuumTubeDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->tubeEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 void VacuumTubeSetGain(JamesDSPLib *jdsp, double dbGain)
 {
+	jdsp_lock(jdsp);
 	if (dbGain > 12.0)
 		dbGain = 12.0;
 	if (dbGain < -3.0)
 		dbGain = -3.0;
 	jdsp->tube.pregain = db2magf(dbGain);
 	jdsp->tube.postgain = 1.0f / jdsp->tube.pregain;
+	jdsp_unlock(jdsp);
 }
 void VacuumTubeProcess(JamesDSPLib *jdsp, size_t n)
 {

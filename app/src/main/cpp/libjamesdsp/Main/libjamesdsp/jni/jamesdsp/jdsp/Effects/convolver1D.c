@@ -6,12 +6,16 @@
 #include "../jdsp_header.h"
 void Convolver1DEnable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	if (jdsp->conv.process)
 		jdsp->convolverEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void Convolver1DDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->convolverEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 void Convolver1DConstructor(JamesDSPLib *jdsp)
 {

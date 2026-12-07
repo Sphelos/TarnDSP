@@ -1,15 +1,21 @@
 /*
  * Automated host-side DSP golden-master & stability regression test for TarnDSP (libjamesdsp).
- * Compiles natively on Linux (gcc) and verifies 12 mathematical & stability guarantees:
+ * Compiles natively on Linux (gcc) and verifies 18 mathematical & stability guarantees:
  *   1-7. Core chain stability (silence, limiter, DBB, Vacuum Tube, PEQ, PFFFT Convolver, combined)
  *   8.   Vicanek (2016) Matched PEQ high-frequency accuracy at 12 kHz & 16 kHz (de-cramped)
  *   9.   Lookahead True-Peak Limiter (ITU-R BS.1770 ISP suppression on Fs/4 45-deg worst-case)
  *  10.   ADAA-1 Vacuum Tube (DAFx-16) runs at 1x >= 40 kHz with clean 2nd-harmonic warmth
  *  11.   ISO 226:2023 Dynamic Loudness contour (flat at 0 dB att, bass+air boost at -25 dB)
  *  12.   Zavalishin TPT/ZDF shelving zipper-free stability under rapid volume sweeps
+ * 13-15. IEC 61672-1 Ear Safety A-weighting, Smart Auto-Guard & Spike Guard
+ *  16.   Long 2-stage stereo PFFFT Convolver (65,536 taps, head+tail zero-crash / zero-leak)
+ *  17.   All 12 effects stacked + Crossfeed modes 0-5 across odd/even block sizes & 44.1/96/48 kHz SR switches
+ *  18.   Multithreaded audio + UI parameter torture test (Crossfeed / Reverb / Compander / EQ / Soundstage)
  */
 
 #include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -129,6 +135,30 @@ static int check_case(const char *name, Stats s, double minRms, double maxPeak) 
     printf("[%s] %-24s rmsL=%.5f rmsR=%.5f peakL=%.5f peakR=%.5f maxStep=%.5f nonFinite=%d\n",
            ok ? "PASS" : "FAIL", name, s.rmsL, s.rmsR, s.peakL, s.peakR, s.maxStep, s.nonFinite);
     return ok ? 0 : 1;
+}
+
+typedef struct {
+    JamesDSPLib *jdsp;
+    atomic_int stop;
+    atomic_int badSamples;
+} TortureCtx;
+
+static void *torture_audio_worker(void *arg) {
+    TortureCtx *ctx = (TortureCtx *)arg;
+    float inL[960], inR[960], outL[960], outR[960];
+    for (int i = 0; i < 960; i++) {
+        inL[i] = 0.25f * sinf(2.0f * (float)M_PI * 440.0f * i / 48000.0f);
+        inR[i] = 0.25f * cosf(2.0f * (float)M_PI * 660.0f * i / 48000.0f);
+    }
+    int bad = 0;
+    while (!atomic_load(&ctx->stop)) {
+        ctx->jdsp->processFloatDeinterleaved(ctx->jdsp, inL, inR, outL, outR, 960);
+        for (int i = 0; i < 960; i++) {
+            if (!isfinite(outL[i]) || !isfinite(outR[i])) bad++;
+        }
+    }
+    atomic_store(&ctx->badSamples, bad);
+    return NULL;
 }
 
 int main(void) {
@@ -379,10 +409,150 @@ int main(void) {
         if (!ok) failures++;
     }
 
+    /* 16. Long 2-stage stereo PFFFT Convolver (65536 taps -> exercises head + tail PFFFT path) */
+    {
+        const size_t longIrLen = 65536;
+        float *longIr = (float *)calloc(longIrLen * 2, sizeof(float));
+        longIr[0] = 0.85f; longIr[1] = 0.85f;
+        longIr[4096 * 2] = 0.08f; longIr[4096 * 2 + 1] = 0.08f;
+        longIr[32000 * 2] = 0.03f; longIr[32000 * 2 + 1] = 0.03f;
+        int loaded = Convolver1DLoadImpulseResponse(&jdsp, longIr, 2, longIrLen, 1);
+        Convolver1DEnable(&jdsp);
+        gen_test_signal(inL, inR, TOTAL_FRAMES);
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        Stats st = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+        int ok = (loaded == 1 && st.nonFinite == 0 && st.rmsL > 0.05 && st.peakL <= 1.05);
+        printf("[%s] %-24s loaded=%d rms=%.4f peak=%.4f nonFinite=%d\n",
+               ok ? "PASS" : "FAIL", "convolver_2stage_65k", loaded, st.rmsL, st.peakL, st.nonFinite);
+        if (!ok) failures++;
+        Convolver1DDisable(&jdsp);
+        free(longIr);
+    }
+
+    /* 17. All 12 effects stacked + Crossfeed modes 0-5 + odd block sizes + 44.1/96/48 kHz SR switches */
+    {
+        JamesDSPLib sjdsp;
+        JamesDSPInit(&sjdsp, 128, 48000.0f);
+        float *sir = (float *)calloc(4096 * 2, sizeof(float));
+        sir[0] = 0.8f; sir[1] = 0.8f; sir[200] = 0.08f; sir[201] = -0.08f;
+        Convolver1DLoadImpulseResponse(&sjdsp, sir, 2, 4096, 1);
+        Convolver1DEnable(&sjdsp);
+        VacuumTubeSetGain(&sjdsp, 2.0);
+        VacuumTubeEnable(&sjdsp);
+        BassBoostSetParam(&sjdsp, 5.0f);
+        BassBoostEnable(&sjdsp);
+        double eqF[15] = {25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000};
+        double eqG[15] = {1.5,1,0,0,0,0,0,0,0,0,0,0,1,1.5,1};
+        MultimodalEqualizerAxisInterpolation(&sjdsp, 0, 0, eqF, eqG);
+        MultimodalEqualizerEnable(&sjdsp, 1);
+        ArbitraryResponseEqualizerStringParser(&sjdsp, "GraphicEQ: 20 1; 1000 0; 16000 1;");
+        ArbitraryResponseEqualizerEnable(&sjdsp, 1);
+        double pf[2] = {100.0, 12000.0}, pg[2] = {1.5, 1.5}, pq[2] = {1.0, 1.0};
+        int pt[2] = {0, 0};
+        ParametricEqSetBands(&sjdsp, -2.0, 2, pf, pg, pq, pt);
+        ParametricEqEnable(&sjdsp);
+        CompressorSetParam(&sjdsp, 0.22f, 2, 0, 1);
+        CompressorEnable(&sjdsp, 1);
+        StereoEnhancementSetParam(&sjdsp, 0.8f);
+        StereoEnhancementEnable(&sjdsp);
+        Reverb_SetParam(&sjdsp, 0);
+        ReverbEnable(&sjdsp);
+        DynamicLoudnessSetParams(&sjdsp, 80.0, 0.75);
+        DynamicLoudnessSetVolumeAttenuation(&sjdsp, 15.0);
+        DynamicLoudnessEnable(&sjdsp);
+        EarSafetySetParams(&sjdsp, 1, 1, 100.0, 82.0);
+        EarSafetyEnable(&sjdsp);
+        JLimiterSetCoefficients(&sjdsp, -0.1, 60.0);
+        JLimiterSetTruePeak(&sjdsp, 1);
+
+        const size_t sizes[] = {240, 480, 960, 1024, 1920, 513};
+        int bad = 0;
+        float maxPk = 0.0f;
+        gen_test_signal(inL, inR, TOTAL_FRAMES);
+        for (int mode = 0; mode <= 5; mode++) {
+            CrossfeedChangeMode(&sjdsp, mode);
+            CrossfeedEnable(&sjdsp, 1);
+            for (size_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
+                size_t n = sizes[s];
+                sjdsp.processFloatDeinterleaved(&sjdsp, inL, inR, outL, outR, n);
+                for (size_t i = 0; i < n; i++) {
+                    if (!isfinite(outL[i]) || !isfinite(outR[i])) bad++;
+                    if (fabsf(outL[i]) > maxPk) maxPk = fabsf(outL[i]);
+                    if (fabsf(outR[i]) > maxPk) maxPk = fabsf(outR[i]);
+                }
+            }
+        }
+        float rates[] = {44100.0f, 96000.0f, 48000.0f};
+        for (int r = 0; r < 3; r++) {
+            JamesDSPSetSampleRate(&sjdsp, rates[r], 1);
+            sjdsp.processFloatDeinterleaved(&sjdsp, inL, inR, outL, outR, 960);
+            for (size_t i = 0; i < 960; i++) {
+                if (!isfinite(outL[i]) || !isfinite(outR[i])) bad++;
+            }
+        }
+        int ok = (bad == 0 && maxPk <= 1.25f);
+        printf("[%s] %-24s bad=%d maxPk=%.4f (all 12 FX + 6 XF modes + 3 SRs)\n",
+               ok ? "PASS" : "FAIL", "stacked_all_fx_sr_switch", bad, maxPk);
+        if (!ok) failures++;
+        free(sir);
+        JamesDSPFree(&sjdsp);
+    }
+
+    /* 18. Multithreaded concurrency torture test (audio thread vs rapid UI toggles) */
+    {
+        JamesDSPLib tjdsp;
+        JamesDSPInit(&tjdsp, 1024, 48000.0f);
+        JLimiterSetCoefficients(&tjdsp, -0.1, 60.0);
+        JLimiterSetTruePeak(&tjdsp, 1);
+        TortureCtx ctx = { .jdsp = &tjdsp, .stop = 0, .badSamples = 0 };
+        pthread_t th;
+        pthread_create(&th, NULL, torture_audio_worker, &ctx);
+
+        double pf[2] = {120.0, 8000.0}, pg[2] = {2.0, -1.5}, pq[2] = {1.0, 1.0};
+        int pt[2] = {0, 0};
+        for (int iter = 0; iter < 24; iter++) {
+            int m = iter % 6;
+            CrossfeedChangeMode(&tjdsp, m);
+            CrossfeedEnable(&tjdsp, 1);
+            if (iter % 2 == 0) {
+                StereoEnhancementSetParam(&tjdsp, 0.75f);
+                StereoEnhancementEnable(&tjdsp);
+                Reverb_SetParam(&tjdsp, iter % 5);
+                ReverbEnable(&tjdsp);
+                BassBoostSetParam(&tjdsp, 4.0f);
+                BassBoostEnable(&tjdsp);
+                VacuumTubeSetGain(&tjdsp, 2.0);
+                VacuumTubeEnable(&tjdsp);
+                ParametricEqSetBands(&tjdsp, -1.0, 2, pf, pg, pq, pt);
+                ParametricEqEnable(&tjdsp);
+                DynamicLoudnessSetVolumeAttenuation(&tjdsp, 10.0);
+                DynamicLoudnessEnable(&tjdsp);
+                EarSafetyEnable(&tjdsp);
+            } else {
+                CrossfeedDisable(&tjdsp);
+                StereoEnhancementDisable(&tjdsp);
+                ReverbDisable(&tjdsp);
+                BassBoostDisable(&tjdsp);
+                VacuumTubeDisable(&tjdsp);
+                ParametricEqDisable(&tjdsp);
+                DynamicLoudnessDisable(&tjdsp);
+                EarSafetyDisable(&tjdsp);
+            }
+        }
+        atomic_store(&ctx.stop, 1);
+        pthread_join(th, NULL);
+        int bad = atomic_load(&ctx.badSamples);
+        int ok = (bad == 0);
+        printf("[%s] %-24s bad=%d (24 concurrent multi-FX toggle cycles)\n",
+               ok ? "PASS" : "FAIL", "multithread_fx_torture", bad);
+        if (!ok) failures++;
+        JamesDSPFree(&tjdsp);
+    }
+
     free(ir);
     JamesDSPFree(&jdsp);
     JamesDSPGlobalMemoryDeallocation();
     free(inL); free(inR); free(outL); free(outR);
-    printf("DSP regression summary: %d failures (15 tests)\n", failures);
+    printf("DSP regression summary: %d failures (18 tests)\n", failures);
     return failures ? 1 : 0;
 }

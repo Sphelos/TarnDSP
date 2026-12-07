@@ -402,7 +402,7 @@ extern void sf_advancereverb(sf_reverb_state_st *rv, int rate, int oversamplefac
 
 typedef struct
 {
-	char subband[2][getMemSizeWarpedPFB(5, 2)];
+	uint64_t subband[2][(getMemSizeWarpedPFB(5, 2) + sizeof(uint64_t) - 1) / sizeof(uint64_t)];
 	float emaAlpha[5];
 	float sumStates[5];
 	float diffStates[5];

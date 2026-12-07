@@ -53,13 +53,17 @@ void LiveProgDestructor(JamesDSPLib *jdsp)
 }
 void LiveProgEnable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	if (jdsp->eel.vm && jdsp->eel.vmFs)
 		*jdsp->eel.vmFs = jdsp->fs;
 	jdsp->liveprogEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void LiveProgDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->liveprogEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 int LiveProgLoadCode(JamesDSPLib *jdsp, char *codeTextInit, char *codeTextProcess)
 {

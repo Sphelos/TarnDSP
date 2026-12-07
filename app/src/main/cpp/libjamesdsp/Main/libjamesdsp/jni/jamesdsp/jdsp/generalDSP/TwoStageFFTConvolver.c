@@ -587,9 +587,9 @@ void TwoStageFFTConvolver2x2Free(TwoStageFFTConvolver2x2 *conv)
 #endif
 	conv->_headBlockSize = 0;
 	conv->_tailBlockSize = 0;
-	if (conv->_headConvolver.bit)
+	if (conv->_headConvolver.bit || conv->_headConvolver._pffftSetup)
 		FFTConvolver2x2Free(&conv->_headConvolver);
-	if (conv->_tailConvolver0.bit)
+	if (conv->_tailConvolver0.bit || conv->_tailConvolver0._pffftSetup)
 		FFTConvolver2x2Free(&conv->_tailConvolver0);
 	if (conv->_tailOutput0[0])
 	{
@@ -627,7 +627,7 @@ void TwoStageFFTConvolver2x2Free(TwoStageFFTConvolver2x2 *conv)
 		free(conv->_backgroundProcessingInput[1]);
 		conv->_backgroundProcessingInput[0] = 0;
 	}
-	if (conv->_tailConvolver.bit)
+	if (conv->_tailConvolver.bit || conv->_tailConvolver._pffftSetup)
 		FFTConvolver2x2Free(&conv->_tailConvolver);
 	conv->_tailInputFill = 0;
 	conv->_tailInputFill = 0;
@@ -836,7 +836,7 @@ int TwoStageFFTConvolver2x2LoadImpulseResponse(TwoStageFFTConvolver2x2 *conv, un
 	if (irLen == 0)
 		return 0;
 
-	if (conv->_headConvolver.bit)
+	if (conv->_headConvolver.bit || conv->_headConvolver._pffftSetup)
 		TwoStageFFTConvolver2x2Free(conv);
 
 	conv->_headBlockSize = upper_power_of_two(headBlockSize);
@@ -1463,6 +1463,17 @@ void TwoStageFFTConvolver2x2Process(TwoStageFFTConvolver2x2 *conv, const float* 
 		{
 			const unsigned int remaining = len - processed;
 			const unsigned int processing = min(remaining, conv->_headBlockSize - (conv->_tailInputFill % conv->_headBlockSize));
+			if (conv->_headConvolver._pffftSetup)
+			{
+				// Fill input buffer for tail convolution
+				memcpy(conv->_tailInput[0] + conv->_tailInputFill, x1 + processed, processing * sizeof(float));
+				memcpy(conv->_tailInput[1] + conv->_tailInputFill, x2 + processed, processing * sizeof(float));
+				conv->_tailInputFill += processing;
+				// Head convolution via SIMD/NEON PFFFT path
+				FFTConvolver2x2Process(&conv->_headConvolver, x1 + processed, x2 + processed, y1 + processed, y2 + processed, processing);
+			}
+			else
+			{
 			const int inputBufferWasEmpty = conv->_headConvolver._inputBufferFill == 0;
 			const unsigned int inputBufferPos = conv->_headConvolver._inputBufferFill;
 			memcpy(conv->_headConvolver._inputBuffer[0] + inputBufferPos, x1 + processed, processing * sizeof(float));
@@ -1654,6 +1665,7 @@ void TwoStageFFTConvolver2x2Process(TwoStageFFTConvolver2x2 *conv, const float* 
 				// Update current segment
 				conv->_headConvolver._current = (conv->_headConvolver._current > 0) ? (conv->_headConvolver._current - 1) : conv->_headConvolver._segCountMinus1;
 			}
+			} // end non-PFFFT legacy head path
 			// Sum head and tail
 			const unsigned int sumBegin = processed;
 			const unsigned int sumEnd = processed + processing;

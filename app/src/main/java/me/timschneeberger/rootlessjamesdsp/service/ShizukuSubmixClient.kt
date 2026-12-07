@@ -85,7 +85,10 @@ class ShizukuSubmixClient(
         sampleRate: Int,
         encoding: Int,
         chunkBytes: Int,
-        excludedUids: IntArray,
+        filterUids: IntArray,
+        whitelistMode: Boolean,
+        bypassGames: Boolean,
+        myUid: Int,
     ): CaptureHandle? {
         val binder = remoteBinder?.takeIf { it.isBinderAlive } ?: return null
         val data = Parcel.obtain()
@@ -95,7 +98,10 @@ class ShizukuSubmixClient(
             data.writeInt(sampleRate)
             data.writeInt(encoding)
             data.writeInt(chunkBytes)
-            data.writeIntArray(excludedUids)
+            data.writeIntArray(filterUids)
+            data.writeInt(if (whitelistMode) 1 else 0)
+            data.writeInt(if (bypassGames) 1 else 0)
+            data.writeInt(myUid)
             data.writeStrongBinder(clientToken)
             binder.transact(ShizukuSubmixUserService.TX_START_CAPTURE, data, reply, 0)
             reply.readException()

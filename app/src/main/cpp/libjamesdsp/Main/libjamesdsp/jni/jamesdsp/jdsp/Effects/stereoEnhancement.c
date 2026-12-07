@@ -34,11 +34,15 @@ void StereoEnhancementDestructor(JamesDSPLib *jdsp)
 }
 void StereoEnhancementEnable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->sterEnhEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void StereoEnhancementDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->sterEnhEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 void StereoEnhancementProcess(JamesDSPLib *jdsp, size_t n)
 {
@@ -64,8 +68,12 @@ void StereoEnhancementProcess(JamesDSPLib *jdsp, size_t n)
 				snh->sumStates[j] = snh->sumStates[j] * (1.0f - snh->emaAlpha[j]) + sumSq * snh->emaAlpha[j];
 				snh->diffStates[j] = snh->diffStates[j] * (1.0f - snh->emaAlpha[j]) + diffSq * snh->emaAlpha[j];
 				float centre = 0.0f;
-				if (sumSq > FLT_EPSILON)
-					centre = (0.5f - sqrtf(snh->diffStates[j] / snh->sumStates[j]) * 0.5f) * sum;
+				if (sumSq > FLT_EPSILON && snh->sumStates[j] > FLT_EPSILON)
+				{
+					float ratio = snh->diffStates[j] / snh->sumStates[j];
+					if (ratio < 0.0f) ratio = 0.0f;
+					centre = (0.5f - sqrtf(ratio) * 0.5f) * sum;
+				}
 				bandLeft[j] = (bandLeft[j] - centre) * snh->mix + centre * snh->minusMix;
 				bandRight[j] = (bandRight[j] - centre) * snh->mix + centre * snh->minusMix;
 			}

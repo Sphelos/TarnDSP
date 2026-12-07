@@ -275,12 +275,16 @@ void ParametricEqSetBands(
 
 void ParametricEqEnable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->peqEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 
 void ParametricEqDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->peqEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 
 void ParametricEqProcess(JamesDSPLib *jdsp, size_t n)

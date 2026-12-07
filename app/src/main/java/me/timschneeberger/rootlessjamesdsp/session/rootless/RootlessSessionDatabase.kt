@@ -39,7 +39,9 @@ class RootlessSessionDatabase(context: Context) : BaseSessionDatabase(context), 
             Timber.d("Skipped session $id due to usage ($session)")
             return false
         }
-        if (preferences.get<Boolean>(R.string.key_audioformat_bypass_games) &&
+        val isWhitelist = preferences.get<String>(R.string.key_app_filter_mode) == "whitelist"
+        if (!isWhitelist &&
+            preferences.get<Boolean>(R.string.key_audioformat_bypass_games) &&
             session.usage.contains("USAGE_GAME", ignoreCase = true)) {
             Timber.d("Skipped game session $id (bypass games enabled)")
             return false

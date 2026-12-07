@@ -447,11 +447,15 @@ static void DBBProcess(DBB *dbb, float *x1, float *x2, float *y1, float *y2, siz
 // Bass boost
 void BassBoostEnable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->bassBoostEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void BassBoostDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->bassBoostEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 void BassBoostConstructor(JamesDSPLib *jdsp)
 {
@@ -461,7 +465,9 @@ void BassBoostConstructor(JamesDSPLib *jdsp)
 // BassBoostSetParam(context, dB [0 - 15])
 void BassBoostSetParam(JamesDSPLib *jdsp, float maxG)
 {
+	jdsp_lock(jdsp);
 	DBBParam(&jdsp->dbb, jdsp->fs, maxG);
+	jdsp_unlock(jdsp);
 }
 void BassBoostProcess(JamesDSPLib *jdsp, size_t n)
 {

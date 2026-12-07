@@ -315,7 +315,9 @@ int DDCEnable(JamesDSPLib *jdsp, char enable)
 }
 void DDCDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->ddcEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 int DDCStringParser(JamesDSPLib *jdsp, char *newStr)
 {

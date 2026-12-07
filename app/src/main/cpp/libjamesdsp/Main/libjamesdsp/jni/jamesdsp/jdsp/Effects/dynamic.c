@@ -49,6 +49,7 @@ static void jlimiterResetBuffers(JLimiter *lim, double fs)
 
 void JLimiterSetCoefficients(JamesDSPLib *jdsp, double thresholddB, double msRelease)
 {
+	jdsp_lock(jdsp);
 	if (msRelease < 1.5)
 		msRelease = 1.5;
 	const double fs = (jdsp->fs > 1000.0f) ? round((double)jdsp->fs) : 48000.0;
@@ -61,10 +62,12 @@ void JLimiterSetCoefficients(JamesDSPLib *jdsp, double thresholddB, double msRel
 	if (targetLa >= JLIMITER_MAX_LOOKAHEAD) targetLa = JLIMITER_MAX_LOOKAHEAD - 1;
 	if (jdsp->limiter.lookaheadSamples != targetLa)
 		jlimiterResetBuffers(&jdsp->limiter, fs);
+	jdsp_unlock(jdsp);
 }
 
 void JLimiterSetTruePeak(JamesDSPLib *jdsp, int enable)
 {
+	jdsp_lock(jdsp);
 	int flag = enable ? 1 : 0;
 	if (jdsp->limiter.truePeakEnabled != flag)
 	{
@@ -72,6 +75,7 @@ void JLimiterSetTruePeak(JamesDSPLib *jdsp, int enable)
 		jlimiterResetBuffers(&jdsp->limiter, (jdsp->fs > 1000.0f) ? (double)jdsp->fs : 48000.0);
 		jdsp->limiter.envOverThreshold = jdsp->limiter.threshold;
 	}
+	jdsp_unlock(jdsp);
 }
 
 void JLimiterInit(JamesDSPLib *jdsp)
@@ -1790,6 +1794,7 @@ void CompressorDestructor(JamesDSPLib *jdsp)
 }
 void CompressorEnable(JamesDSPLib *jdsp, char enable)
 {
+	jdsp_lock(jdsp);
 	if (jdsp->compForceRefresh)
 	{
 		if (jdsp->comp)
@@ -1801,16 +1806,23 @@ void CompressorEnable(JamesDSPLib *jdsp, char enable)
 	}
 	if (enable && CompressorEnsureAllocated(jdsp))
 		jdsp->compEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void CompressorDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->compEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 void CompressorSetParam(JamesDSPLib *jdsp, float fgt_facT, int granularity, int tfresolution, char forceRefresh)
 {
+	jdsp_lock(jdsp);
 	FFTCompander *cm = CompressorEnsureAllocated(jdsp);
 	if (!cm)
+	{
+		jdsp_unlock(jdsp);
 		return;
+	}
 	if ((fgt_facT != cm->fgt_facT || tfresolution != cm->tfresolution || granularity != cm->granularity) || forceRefresh)
 	{
 		FFTCompanderInit(cm, jdsp->fs, tfresolution, 3, 1.0);
@@ -1838,12 +1850,17 @@ void CompressorSetParam(JamesDSPLib *jdsp, float fgt_facT, int granularity, int 
 			cm->fgt_fac = (float)(1.0 - exp(-1.0 / (cm->fgt_facT * jdsp->fs)));
 		}
 	}
+	jdsp_unlock(jdsp);
 }
 void CompressorSetGain(JamesDSPLib *jdsp, double *freq, double *gains, char cpy)
 {
+	jdsp_lock(jdsp);
 	FFTCompander *cm = CompressorEnsureAllocated(jdsp);
 	if (!cm)
+	{
+		jdsp_unlock(jdsp);
 		return;
+	}
 	if (cpy)
 	{
 		memcpy(cm->freq2 + 1, freq, NUMPTS_DRS * sizeof(double));
@@ -1923,6 +1940,7 @@ void CompressorSetGain(JamesDSPLib *jdsp, double *freq, double *gains, char cpy)
 			if (cm->headRoomdB < cm->DREmult[i] * 12.0f)
 				cm->headRoomdB = cm->DREmult[i] * 12.0f;
 	}
+	jdsp_unlock(jdsp);
 }
 void CompressorProcess(JamesDSPLib *jdsp, size_t n)
 {

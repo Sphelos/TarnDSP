@@ -93,10 +93,11 @@ void DynamicLoudnessSetParams(JamesDSPLib *jdsp, double referenceSpl, double str
 
 void DynamicLoudnessSetVolumeAttenuation(JamesDSPLib *jdsp, double attenuationDb)
 {
-	// Lock-free atomic-friendly scalar write; smoothly slewed inside DynamicLoudnessProcess
+	jdsp_lock(jdsp);
 	DynamicLoudness *ld = &jdsp->loudness;
 	ld->attenuationDb = clampD(attenuationDb, 0.0, 45.0);
 	updateLoudnessTargets(ld);
+	jdsp_unlock(jdsp);
 }
 
 void DynamicLoudnessEnable(JamesDSPLib *jdsp)
@@ -114,7 +115,9 @@ void DynamicLoudnessEnable(JamesDSPLib *jdsp)
 
 void DynamicLoudnessDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->loudnessEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 
 /*

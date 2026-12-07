@@ -717,6 +717,7 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setCrossfeed(JN
                                                                              jboolean enable, jint mode, jint customFcut, jint customFeed)
 {
     DECLARE_DSP_B
+    jdsp_lock(dsp);
     if(mode == 99)
     {
         memset(&dsp->advXF.bs2b, 0, sizeof(dsp->advXF.bs2b));
@@ -726,13 +727,14 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setCrossfeed(JN
     }
     else
     {
-       CrossfeedChangeMode(dsp, mode);
+        CrossfeedChangeMode(dsp, mode);
     }
 
     if(enable)
         CrossfeedEnable(dsp, 1);
     else
         CrossfeedDisable(dsp);
+    jdsp_unlock(dsp);
 
     return true;
 }

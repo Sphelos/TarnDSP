@@ -4,6 +4,21 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
+## v0.4.1 — Critical Crash Fixes, Real Game Bypass & Exclusive App Filter
+
+### Stability & Sound Engine Fixes (18/18 Automated Audio & Concurrency Tests Passing)
+- **Fixed Crossfeed crashes & massive RAM spike:** Switching Crossfeed on or changing between Surround presets no longer crashes the app when music and profiles (such as Convolver/AutoEQ) are active. Crossfeed now loads only the single filter needed for your chosen mode instead of allocating all four surround filters at once (~80 MB lighter when active).
+- **Fixed long Convolver impulse crashes & memory leak:** Long stereo impulse response files that use two-stage convolution now run through the fast NEON path cleanly instead of crashing, and switching impulse responses or buffer sizes no longer leaks memory.
+- **Made effect stacking thread-safe:** Protected the entire native audio chain and every effect switch with a recursive engine lock so toggling Crossfeed, Soundstage, Compander, Reverb, PEQ, Loudness, or Ear Safety while music is playing can no longer collide with live audio or deadlock on sample-rate changes.
+- **Fixed subtle edge cases found by sanitizer testing:** Fixed an out-of-bounds read in the Compander curve builder, an 8-byte memory alignment issue in Soundstage wideness, and a possible divide-by-zero in Soundstage processing.
+
+### Cleaner Game Bypass & App Filtering
+- **Game bypass without doubled audio:** *Auto-bypass games* now detects installed Android games automatically (even when a game plays audio on the normal media channel instead of a dedicated game channel) and skips them cleanly in both MediaProjection and Shizuku Submix mode — so games stay instant with zero doubled audio.
+- **New Exclusive (Whitelist) & Blacklist App Filter:** The *App filter* screen now includes a clean **Blacklist / Exclusive** toggle. Use *Blacklist* to skip specific apps, or switch to *Exclusive* to process only the apps you pick while everything else plays untouched (with zero-CPU standby when the Exclusive list is empty).
+- **Fixed Live HUD Resume on phone speaker:** Tapping *Resume* on the Live HUD now temporarily overrides *Auto-bypass on speaker* so you can audition effects on your speakers without digging into Settings.
+
+---
+
 ## v0.4.0 — Better Sound, Optional Ear Safety, Tablet Split View & Big Code Cleanup
 
 ### Better Sound Quality (15/15 Automated Audio Math Tests Passing)

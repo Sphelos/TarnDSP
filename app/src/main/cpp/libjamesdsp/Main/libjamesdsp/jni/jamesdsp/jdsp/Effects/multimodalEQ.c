@@ -142,6 +142,7 @@ double reverseProjectX(double pos, double MIN_FREQ, double MAX_FREQ)
 }
 void MultimodalEqualizerAxisInterpolation(JamesDSPLib *jdsp, int interpolationMode, int operatingMode, double *freqAx, double *gaindB)
 {
+	jdsp_lock(jdsp);
 	memcpy(jdsp->mEQ.freq + 1, freqAx, NUMPTS * sizeof(double));
 	memcpy(jdsp->mEQ.gain + 1, gaindB, NUMPTS * sizeof(double));
 	for (int i = 1; i <= NUMPTS; i++)
@@ -235,9 +236,11 @@ void MultimodalEqualizerAxisInterpolation(JamesDSPLib *jdsp, int interpolationMo
 	}
 	jdsp->mEQ.operatingMode = operatingMode;
 	jdsp->mEQ.currentInterpolationMode = interpolationMode;
+	jdsp_unlock(jdsp);
 }
 void MultimodalEqualizerEnable(JamesDSPLib *jdsp, char enable)
 {
+	jdsp_lock(jdsp);
 	if (jdsp->equalizerForceRefresh)
 	{
 		if (!jdsp->mEQ.operatingMode && (enable || jdsp->mEQ.convInitialized))
@@ -263,10 +266,13 @@ void MultimodalEqualizerEnable(JamesDSPLib *jdsp, char enable)
 	}
 	if (enable)
 		jdsp->equalizerEnabled = 1;
+	jdsp_unlock(jdsp);
 }
 void MultimodalEqualizerDisable(JamesDSPLib *jdsp)
 {
+	jdsp_lock(jdsp);
 	jdsp->equalizerEnabled = 0;
+	jdsp_unlock(jdsp);
 }
 void MultimodalEqualizerProcess(JamesDSPLib *jdsp, size_t n)
 {

@@ -13,6 +13,16 @@ abstract class BaseSessionDatabase(protected val context: Context) {
     private var isDisposing = false
     private val changeCallbacks = mutableListOf<OnSessionChangeListener>()
     private var excludedUids = arrayOf<Int>()
+    private var whitelistMode = false
+    private var allowedUids = arrayOf<Int>()
+
+    private fun isUidAllowed(uid: Int): Boolean {
+        return if (whitelistMode) {
+            allowedUids.contains(uid)
+        } else {
+            !excludedUids.contains(uid)
+        }
+    }
 
     protected open val excludedPackages = arrayOf(
         context.packageName
@@ -44,7 +54,7 @@ abstract class BaseSessionDatabase(protected val context: Context) {
             !dump.sessions.contains(it.key)
         }
         val addedSessions = dump.sessions.filter {
-            !sessionList.contains(it.key) && !excludedUids.contains(it.value.uid)
+            !sessionList.contains(it.key) && isUidAllowed(it.value.uid)
         }
 
         addedSessions.forEach next@ {
@@ -73,8 +83,8 @@ abstract class BaseSessionDatabase(protected val context: Context) {
             return
         }
 
-        if(excludedUids.contains(uid)) {
-            Timber.d("Rejected session $sid from excluded uid $uid ($packageName)")
+        if(!isUidAllowed(uid)) {
+            Timber.d("Rejected session $sid from filtered uid $uid ($packageName, whitelist=$whitelistMode)")
             return
         }
 
@@ -104,14 +114,25 @@ abstract class BaseSessionDatabase(protected val context: Context) {
     }
 
     fun setExcludedUids(uids: Array<Int>) {
-        excludedUids = uids
+        setAppFilter(whitelist = false, uids = uids)
+    }
 
-        val excludedSessions = sessionList.filter {
-            excludedUids.contains(it.value.uid)
+    fun setAppFilter(whitelist: Boolean, uids: Array<Int>) {
+        whitelistMode = whitelist
+        if (whitelist) {
+            allowedUids = uids
+            excludedUids = emptyArray()
+        } else {
+            excludedUids = uids
+            allowedUids = emptyArray()
         }
-        val notify = excludedSessions.isNotEmpty()
-        excludedSessions.forEach { (_, session) -> onSessionRemoved(session) }
-        excludedSessions.map { it.key }.forEach { sid -> sessionList.remove(sid) }
+
+        val disallowedSessions = sessionList.filter {
+            !isUidAllowed(it.value.uid)
+        }
+        val notify = disallowedSessions.isNotEmpty()
+        disallowedSessions.forEach { (_, session) -> onSessionRemoved(session) }
+        disallowedSessions.map { it.key }.forEach { sid -> sessionList.remove(sid) }
         if(notify)
             changeCallbacks.forEach { it.onSessionChanged(sessionList) }
     }
