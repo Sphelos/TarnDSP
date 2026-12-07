@@ -128,6 +128,11 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             prefsApp.set(R.string.key_appearance_advanced_mode, true)
         }
 
+        binding.dspScrollview.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+            (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)
+                ?.onMainContentScrolled(scrollY - oldScrollY)
+        }
+
         binding.translationNotice.isVisible =
             prefsVar.get<Long>(R.string.key_snooze_translation_notice) < (System.currentTimeMillis() / 1000L) &&
                 !Locale.getDefault().language.equals("en")

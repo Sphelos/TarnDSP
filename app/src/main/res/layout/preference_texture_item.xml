@@ -17,6 +17,7 @@
         android:importantForAccessibility="no"
         app:cardCornerRadius="17dp"
         app:cardElevation="0dp"
+        app:cardForegroundColor="@android:color/transparent"
         app:strokeColor="?attr/colorPrimary"
         app:strokeWidth="3dp">
 

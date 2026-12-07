@@ -19,10 +19,10 @@ Planned work grouped for the next meaningful release (`v0.5.0`), following TarnD
 - **Gradle / Kotlin modernization:** Removed legacy `kapt` (pure `ksp` now) and cleared AGP 9 deprecation warnings (`buildFeatures.buildConfig = true`, `layout.buildDirectory`).
 - **Cleaner GitHub language stats (`.gitattributes`):** Marked vendored third-party C math libraries (`eel2`, `generalDSP`, `libjdspimptoolbox`, `codeview`, `hidden-api-stubs`) as `linguist-vendored` so GitHub reflects TarnDSP's real Kotlin + custom DSP balance.
 
-### 4. UI Polish, Texture Carousel & Monitor Controls *(Done on `main`)*
-- **Solid bottom bar (`embed` FAB):** Eliminated the transparent bottom bar cutout so scrolled DSP card text never peeks beneath the power button.
+### 4. Liquid Glass Dock, Texture Carousel & Monitor Controls *(Done on `main`)*
+- **Floating Liquid Glass dock & 3-dot popover:** Replaced the solid bottom bar on the start screen with a floating GPU-blurred Liquid Glass dock (`LiquidGlassView`) and matching Liquid Glass 3-dot popover menu so scrolling cards and sliders refract smoothly behind the controls with zero hard cutoff.
 - **Stationary edge-to-edge background textures:** Removed duplicate fragment-level background painting and wired safe edge-to-edge window insets in `BaseActivity`, fixing moving textures during Settings transitions and boxed borders in landscape/tablet layouts.
-- **10-style live Surface Texture Carousel:** Added *Brushed anodized*, *Acoustic grille*, *Soft silk waves*, *Acoustic fabric*, *Studio dot grid*, and *Velvet matte* alongside *Clean matte*, *Marble vein*, *Film grain*, and *Rock grain* in a horizontal card carousel matching the Theme picker.
+- **10-style live Surface Texture Carousel (AMOLED-calibrated):** Added *Brushed anodized*, *Acoustic grille*, *Soft silk waves*, *Acoustic fabric*, *Studio dot grid*, and *Velvet matte* alongside *Clean matte*, *Marble vein*, *Film grain*, and *Rock grain* in a horizontal card carousel with density-aware scaling and crisp *Subtle* / *Balanced* / *Expressive* contrast.
 - **Dedicated *Monitor & alerts* Settings page:** Split live monitor and notification controls out of *Audio processing* with full per-element toggles for both the in-app Live HUD and the shade notification.
 
 ### 5. Room for Extra Ideas

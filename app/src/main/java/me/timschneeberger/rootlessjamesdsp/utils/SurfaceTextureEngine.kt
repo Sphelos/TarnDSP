@@ -31,6 +31,10 @@ import kotlin.math.sqrt
  * Procedural, GPU-cached dead-space background textures rendered once per
  * (style, intensity, theme colors) as a seamless tile and drawn with zero
  * per-frame CPU overhead via BitmapShader.
+ *
+ * All patterns are calibrated for both standard dark/light palettes AND Pure Black
+ * AMOLED (#000000) so dark valleys never crush raised structures to invisibility,
+ * and tile scale adapts cleanly to display density (dp) across phones and tablets.
  */
 object SurfaceTextureEngine {
 
@@ -56,9 +60,9 @@ object SurfaceTextureEngine {
     }
 
     enum class Intensity(val prefValue: String, val scale: Float) {
-        SUBTLE("subtle", 0.65f),
+        SUBTLE("subtle", 0.50f),
         BALANCED("balanced", 1.0f),
-        EXPRESSIVE("expressive", 1.50f);
+        EXPRESSIVE("expressive", 1.65f);
 
         companion object {
             fun fromPref(value: String?): Intensity =
@@ -66,7 +70,7 @@ object SurfaceTextureEngine {
         }
     }
 
-    private val tileCache = LruCache<String, Bitmap>(16)
+    private val tileCache = LruCache<String, Bitmap>(20)
 
     fun currentStyle(prefs: Preferences.App): Style =
         Style.fromPref(prefs.get<String>(R.string.key_appearance_bg_texture))
@@ -79,7 +83,7 @@ object SurfaceTextureEngine {
             context = context,
             style = currentStyle(prefs),
             intensity = currentIntensity(prefs),
-            previewScaleFactor = 1.0f,
+            isPreview = false,
         )
 
     fun createPreviewDrawable(
@@ -90,18 +94,14 @@ object SurfaceTextureEngine {
         context = context,
         style = style,
         intensity = currentIntensity(prefs),
-        previewScaleFactor = when (style) {
-            Style.MARBLE, Style.SILK -> 0.62f
-            Style.VELVET -> 0.80f
-            else -> 0.85f
-        },
+        isPreview = true,
     )
 
     fun createDrawableForStyle(
         context: Context,
         style: Style,
         intensity: Intensity,
-        previewScaleFactor: Float = 1.0f,
+        isPreview: Boolean = false,
     ): Drawable {
         val bgColor = context.resolveColorAttribute(android.R.attr.colorBackground)
         if (style == Style.NONE) {
@@ -110,31 +110,66 @@ object SurfaceTextureEngine {
         val primaryColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
         val onBgColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorOnBackground)
 
-        // Derive a contrasting tone anchored in the selected theme's accent
-        val isDarkBg = ColorUtils.calculateLuminance(bgColor) < 0.35
-        val contrastColor = if (isDarkBg) {
-            ColorUtils.blendARGB(primaryColor, onBgColor, 0.24f)
-        } else {
-            ColorUtils.blendARGB(primaryColor, onBgColor, 0.22f)
+        val bgLuma = ColorUtils.calculateLuminance(bgColor)
+        val isDarkBg = bgLuma < 0.35
+        val isPureBlack = bgLuma < 0.015
+
+        // Derive a clear contrasting mineral/accent tone that remains luminous on Pure Black AMOLED
+        val contrastColor = when {
+            isPureBlack -> ColorUtils.blendARGB(primaryColor, onBgColor, 0.34f)
+            isDarkBg -> ColorUtils.blendARGB(primaryColor, onBgColor, 0.28f)
+            else -> ColorUtils.blendARGB(primaryColor, onBgColor, 0.24f)
         }
 
         val key = "${style.prefValue}|${intensity.prefValue}|$bgColor|$contrastColor"
-        val tile = tileCache.get(key) ?: generateTile(style, intensity, bgColor, contrastColor, isDarkBg).also {
+        val tile = tileCache.get(key) ?: generateTile(
+            style = style,
+            intensity = intensity,
+            bgColor = bgColor,
+            contrastColor = contrastColor,
+            isDarkBg = isDarkBg,
+            isPureBlack = isPureBlack,
+        ).also {
             tileCache.put(key, it)
         }
-        val baseScale = when (style) {
-            Style.MARBLE -> 1.85f
-            Style.SILK -> 1.95f
-            Style.VELVET -> 1.60f
-            Style.ROCK -> 1.15f
-            Style.BRUSHED -> 1.10f
-            Style.GRILLE -> 1.0f
-            Style.FABRIC -> 1.0f
-            Style.DOTGRID -> 1.0f
-            Style.FILM -> 1.0f
+
+        // Normalize physical pattern size to screen density (2.5x baseline) so textures look crisp on
+        // 440+ ppi phones and tablets alike without moire or microscopic dots.
+        val densityFactor = (context.resources.displayMetrics.density / 2.2f).coerceIn(0.85f, 1.85f)
+        val fullScale = when (style) {
+            Style.MARBLE -> 1.85f * densityFactor
+            Style.SILK -> 2.15f * densityFactor
+            Style.VELVET -> 2.60f * densityFactor
+            Style.BRUSHED -> 1.65f * densityFactor
+            Style.GRILLE -> 1.45f * densityFactor
+            Style.FABRIC -> 1.50f * densityFactor
+            Style.DOTGRID -> 1.60f * densityFactor
+            Style.ROCK -> 1.35f * densityFactor
+            Style.FILM -> 1.25f * densityFactor
             Style.NONE -> 1.0f
         }
-        return TiledTextureDrawable(tile, baseScale * previewScaleFactor)
+
+        // Keep previews crisp and readable inside 106dp x 136dp cards (zoom macro patterns in slightly
+        // so ribbons/veins are visible, keep geometric patterns razor-sharp with no muddy downscaling).
+        val tileScale = if (isPreview) {
+            when (style) {
+                Style.MARBLE -> 0.95f * densityFactor
+                Style.SILK -> 1.05f * densityFactor
+                Style.VELVET -> 1.15f * densityFactor
+                Style.BRUSHED -> 1.15f * densityFactor
+                Style.GRILLE -> 1.05f * densityFactor
+                Style.FABRIC -> 1.10f * densityFactor
+                Style.DOTGRID -> 1.15f * densityFactor
+                Style.ROCK -> 1.05f * densityFactor
+                Style.FILM -> 1.0f * densityFactor
+                Style.NONE -> 1.0f
+            }
+        } else {
+            fullScale
+        }
+
+        val filterBitmap = style != Style.FILM
+        return TiledTextureDrawable(tile, tileScale, filterBitmap)
     }
 
     fun applyToView(view: View?, prefs: Preferences.App) {
@@ -148,6 +183,7 @@ object SurfaceTextureEngine {
         @ColorInt bgColor: Int,
         @ColorInt contrastColor: Int,
         isDarkBg: Boolean,
+        isPureBlack: Boolean,
     ): Bitmap {
         val size = 256
         val pixels = IntArray(size * size)
@@ -159,15 +195,15 @@ object SurfaceTextureEngine {
         val cB = Color.blue(contrastColor)
 
         when (style) {
-            Style.BRUSHED -> renderBrushedTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
-            Style.GRILLE -> renderGrilleTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
+            Style.BRUSHED -> renderBrushedTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
+            Style.GRILLE -> renderGrilleTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
             Style.SILK -> renderSilkTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
-            Style.FABRIC -> renderFabricTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
+            Style.FABRIC -> renderFabricTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
             Style.DOTGRID -> renderDotGridTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
-            Style.VELVET -> renderVelvetTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
+            Style.VELVET -> renderVelvetTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
             Style.MARBLE -> renderMarbleTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
-            Style.FILM -> renderFilmGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
-            Style.ROCK -> renderRockGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
+            Style.FILM -> renderFilmGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
+            Style.ROCK -> renderRockGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
             Style.NONE -> pixels.fill(bgColor)
         }
 
@@ -177,7 +213,8 @@ object SurfaceTextureEngine {
     }
 
     /**
-     * 1. Brushed Anodized: ultra-fine horizontal aluminum hairlines with a soft warm sheen.
+     * 1. Brushed Anodized: crisp horizontal aluminum hairlines with a smooth vertical anodized sheen.
+     * Calibrated so streaks remain clearly visible on Pure Black AMOLED as well as regular themes.
      */
     private fun renderBrushedTile(
         pixels: IntArray,
@@ -186,9 +223,10 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        isPureBlack: Boolean,
     ) {
         val twoPi = (2.0 * PI).toFloat()
-        val rowAmp = FloatArray(size)
+        val rowVal = FloatArray(size)
         val rowPhase = FloatArray(size)
         var seed = 0x1A2B3C4D
         for (y in 0 until size) {
@@ -196,41 +234,43 @@ object SurfaceTextureEngine {
             val r1 = (seed and 0xFFFF) / 65535f
             seed = nextXorShift(seed)
             val r2 = (seed and 0xFFFF) / 65535f
-            rowAmp[y] = (r1 - 0.5f) * 2f
+            // Sharp hairlines with occasional brighter machined scratches
+            rowVal[y] = r1 * r1
             rowPhase[y] = r2 * twoPi
         }
 
-        val sheenStrength = (if (isDarkBg) 0.11f else 0.09f) * scale
-        val grainStrength = (if (isDarkBg) 9.5f else 8.0f) * scale
-        val lightDir = if (isDarkBg) 1f else -1f
+        val sheenStrength = (if (isDarkBg) 0.14f else 0.11f) * scale
+        val streakStrength = (if (isDarkBg) 0.19f else 0.15f) * scale
+        val fineJitter = (if (isPureBlack) 8f else 7f) * scale
+        val dir = if (isDarkBg) 1f else -1f
 
         var idx = 0
         for (y in 0 until size) {
             val v = y.toFloat() / size
-            // Smooth periodic sheen band across vertical height
-            val sheenBand = (0.5f + 0.5f * cos(v * twoPi - 0.8f)).pow(2.2f)
-            val baseRow = rowAmp[y]
+            val sheenBand = (0.5f + 0.5f * cos(v * twoPi - 0.7f)).pow(2.0f)
+            val rv = rowVal[y]
             val p = rowPhase[y]
             for (x in 0 until size) {
                 val u = x.toFloat() / size
-                // Periodic horizontal brushed streaks
-                val streak = baseRow * (0.62f + 0.38f * sin(u * twoPi * 2f + p))
+                val wave = 0.55f + 0.45f * sin(u * twoPi * 2f + p)
+                val streak = rv * wave
                 seed = nextXorShift(seed)
-                val fine = (((seed and 0xFFFF) / 65535f) - 0.5f) * 0.45f
-                val lum = (streak + fine) * grainStrength * lightDir
-                val tint = (sheenBand * sheenStrength + if (streak > 0f) streak * 0.045f * scale else 0f)
-                    .coerceIn(0f, 0.35f)
+                val fine = ((seed and 0xFFFF) / 65535f) * fineJitter * dir
 
-                val r = (bgR + (cR - bgR) * tint + lum).toInt().coerceIn(0, 255)
-                val g = (bgG + (cG - bgG) * tint + lum).toInt().coerceIn(0, 255)
-                val b = (bgB + (cB - bgB) * tint + lum).toInt().coerceIn(0, 255)
+                // Positive contrast mix so Pure Black AMOLED never crushes hairlines to 0
+                val mix = (sheenBand * sheenStrength + streak * streakStrength).coerceIn(0f, 0.48f)
+                val r = (bgR + (cR - bgR) * mix + fine).toInt().coerceIn(0, 255)
+                val g = (bgG + (cG - bgG) * mix + fine).toInt().coerceIn(0, 255)
+                val b = (bgB + (cB - bgB) * mix + fine).toInt().coerceIn(0, 255)
                 pixels[idx++] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
     }
 
     /**
-     * 2. Acoustic Grille: staggered studio-monitor micro-perforations with subtle rim glint.
+     * 2. Acoustic Grille: staggered studio-monitor micro-perforations in a subtly lifted metal plate
+     * so holes stay deep black while the surrounding grille mesh & rim highlights stay razor-crisp
+     * even on Pure Black AMOLED.
      */
     private fun renderGrilleTile(
         pixels: IntArray,
@@ -239,13 +279,17 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        isPureBlack: Boolean,
     ) {
-        val spacing = 16 // divides 256 cleanly (16 x 16 cells)
+        val spacing = 16 // 16x16 staggered cells dividing 256 cleanly
         val half = spacing / 2f
-        val holeRadius = 2.6f
-        val rimRadius = 3.5f
-        val pitDepth = (if (isDarkBg) -12f else -14f) * scale
-        val rimMix = (if (isDarkBg) 0.16f else 0.13f) * scale
+        val holeRadius = 4.2f
+        val rimRadius = 5.4f
+
+        // On Pure Black AMOLED, lift the solid grille plate slightly so the black holes pop cleanly
+        val plateMix = (if (isPureBlack) 0.14f else if (isDarkBg) 0.10f else 0.08f) * scale
+        val rimMix = (if (isDarkBg) 0.34f else 0.26f) * scale
+        val holePit = if (isPureBlack) 0f else (if (isDarkBg) -14f else -18f) * scale
 
         var idx = 0
         for (y in 0 until size) {
@@ -257,20 +301,23 @@ object SurfaceTextureEngine {
                 val dx = sx - half + 0.5f
                 val dist = sqrt(dx * dx + dy * dy)
 
+                var mix = plateMix
                 var lum = 0f
-                var tint = 0f
                 if (dist < holeRadius) {
-                    val t = 1f - (dist / holeRadius)
-                    lum = pitDepth * (0.55f + 0.45f * t)
-                } else if (dist < rimRadius && dy > 0.3f) {
-                    // Subtle lower-edge rim specular catchlight
-                    val edge = 1f - abs(dist - holeRadius) / (rimRadius - holeRadius)
-                    tint = edge * rimMix * (dy / rimRadius)
+                    // Crisp dark speaker perforation hole
+                    val t = smoothstep(1f - (dist / holeRadius))
+                    mix = plateMix * (1f - t)
+                    lum = holePit * t
+                } else if (dist < rimRadius) {
+                    // Anodized chamfer highlight strongest along lower rim
+                    val edge = 1f - abs(dist - (holeRadius + 0.5f)) / (rimRadius - holeRadius)
+                    val directional = ((dy / rimRadius) * 0.65f + 0.35f).coerceIn(0f, 1f)
+                    mix = (plateMix + edge.coerceIn(0f, 1f) * directional * rimMix).coerceIn(0f, 0.55f)
                 }
 
-                val r = (bgR + (cR - bgR) * tint + lum).toInt().coerceIn(0, 255)
-                val g = (bgG + (cG - bgG) * tint + lum).toInt().coerceIn(0, 255)
-                val b = (bgB + (cB - bgB) * tint + lum).toInt().coerceIn(0, 255)
+                val r = (bgR + (cR - bgR) * mix + lum).toInt().coerceIn(0, 255)
+                val g = (bgG + (cG - bgG) * mix + lum).toInt().coerceIn(0, 255)
+                val b = (bgB + (cB - bgB) * mix + lum).toInt().coerceIn(0, 255)
                 pixels[idx++] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
@@ -291,8 +338,8 @@ object SurfaceTextureEngine {
         val g1 = buildNoiseGrid(4, 3571)
         val g2 = buildNoiseGrid(8, 7919)
 
-        val ribbonAlpha = (if (isDarkBg) 0.19f else 0.15f) * scale
-        val glowAlpha = (if (isDarkBg) 0.08f else 0.06f) * scale
+        val ribbonAlpha = (if (isDarkBg) 0.28f else 0.22f) * scale
+        val glowAlpha = (if (isDarkBg) 0.11f else 0.09f) * scale
 
         var idx = 0
         for (y in 0 until size) {
@@ -303,11 +350,10 @@ object SurfaceTextureEngine {
                 val n2 = samplePeriodic(g2, 8, u + n1 * 0.18f, v - n1 * 0.15f)
                 val smooth = n1 * 0.68f + n2 * 0.32f
 
-                // Broad, calm flowing bands (much gentler & cleaner than busy marble veins)
-                val phase = (u * 1f + v * 1f) * twoPi + smooth * 4.2f
-                val band = (1f - abs(sin(phase))).pow(3.6f)
-                val secondary = (0.5f + 0.5f * cos((u - v) * twoPi + n1 * 3.0f)).pow(2.5f) * glowAlpha
-                val alpha = (band * ribbonAlpha + secondary).coerceIn(0f, 0.38f)
+                val phase = (u * 1f + v * 1f) * twoPi + smooth * 4.4f
+                val band = (1f - abs(sin(phase))).pow(3.2f)
+                val secondary = (0.5f + 0.5f * cos((u - v) * twoPi + n1 * 3.0f)).pow(2.2f) * glowAlpha
+                val alpha = (band * ribbonAlpha + secondary).coerceIn(0f, 0.52f)
 
                 val r = (bgR + (cR - bgR) * alpha).toInt().coerceIn(0, 255)
                 val g = (bgG + (cG - bgG) * alpha).toInt().coerceIn(0, 255)
@@ -318,7 +364,8 @@ object SurfaceTextureEngine {
     }
 
     /**
-     * 4. Acoustic Fabric: fine diagonal twill speaker-cloth weave with subtle warm textile depth.
+     * 4. Acoustic Fabric: tactile diagonal twill speaker-cloth weave with crisp thread highlights
+     * and deep inter-thread gaps that stay crisp on Pure Black AMOLED.
      */
     private fun renderFabricTile(
         pixels: IntArray,
@@ -327,35 +374,39 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        isPureBlack: Boolean,
     ) {
-        val threadLum = (if (isDarkBg) 7.5f else 6.5f) * scale
-        val threadTint = (if (isDarkBg) 0.085f else 0.07f) * scale
-        val sign = if (isDarkBg) 1f else -1f
+        val threadMix = (if (isPureBlack) 0.24f else if (isDarkBg) 0.20f else 0.17f) * scale
+        val weftMix = (if (isDarkBg) 0.11f else 0.09f) * scale
 
         var idx = 0
         for (y in 0 until size) {
             for (x in 0 until size) {
-                // Classic 2x2 diagonal speaker-grille twill weave (period 8 divides 256 cleanly)
-                val diagA = (x + y) and 7
-                val diagB = (x - y) and 7
-                val warp = if (diagA < 4) 1f else -0.65f
-                val weft = if (diagB < 2) 0.55f else -0.25f
-                val micro = if (((x xor y) and 1) == 0) 0.20f else -0.20f
-                val weave = (warp * 0.65f + weft * 0.25f + micro * 0.10f)
+                // Crisp 16px-period diagonal speaker cloth twill (period 16 divides 256 cleanly)
+                val diagA = (x + y) and 15
+                val diagB = (x - y) and 15
+                // Smooth rounded yarn cross-section across each raised thread
+                val warp = if (diagA < 8) {
+                    val t = (diagA + 0.5f) / 8f
+                    sin(t * PI).toFloat()
+                } else 0f
+                val weft = if (diagB < 6) {
+                    val t = (diagB + 0.5f) / 6f
+                    sin(t * PI).toFloat() * 0.6f
+                } else 0f
 
-                val lum = weave * threadLum * sign
-                val tint = if (weave > 0f) weave * threadTint else 0f
-
-                val r = (bgR + (cR - bgR) * tint + lum).toInt().coerceIn(0, 255)
-                val g = (bgG + (cG - bgG) * tint + lum).toInt().coerceIn(0, 255)
-                val b = (bgB + (cB - bgB) * tint + lum).toInt().coerceIn(0, 255)
+                val mix = (warp * threadMix + weft * weftMix * (1f - warp * 0.45f)).coerceIn(0f, 0.46f)
+                val r = (bgR + (cR - bgR) * mix).toInt().coerceIn(0, 255)
+                val g = (bgG + (cG - bgG) * mix).toInt().coerceIn(0, 255)
+                val b = (bgB + (cB - bgB) * mix).toInt().coerceIn(0, 255)
                 pixels[idx++] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
     }
 
     /**
-     * 5. Studio Dot Grid: clean Braun / Teenage Engineering precision pinpoint grid.
+     * 5. Studio Dot Grid: Braun / Teenage Engineering precision dot grid with crisp anti-aliased
+     * circular dots and subtle major-grid intersections clearly readable on every screen density.
      */
     private fun renderDotGridTile(
         pixels: IntArray,
@@ -365,25 +416,27 @@ object SurfaceTextureEngine {
         scale: Float,
         isDarkBg: Boolean,
     ) {
-        val step = 16 // 16px crisp grid dividing 256 cleanly
+        val step = 32 // 8x8 clean grid per 256px tile -> crisp ~20dp physical spacing
         val half = step / 2
-        val baseAlpha = (if (isDarkBg) 0.22f else 0.18f) * scale
+        val baseAlpha = (if (isDarkBg) 0.46f else 0.36f) * scale
 
         var idx = 0
         for (y in 0 until size) {
             val gy = y / step
-            val dy = abs((y % step) - half).toFloat()
+            val dy = (y % step) - half + 0.5f
             for (x in 0 until size) {
                 val gx = x / step
-                val dx = abs((x % step) - half).toFloat()
+                val dx = (x % step) - half + 0.5f
                 val dist = sqrt(dx * dx + dy * dy)
 
+                val isMajor = ((gx and 1) == 0) && ((gy and 1) == 0)
+                val innerR = if (isMajor) 2.2f else 1.5f
+                val outerR = innerR + 1.2f
+
                 var alpha = 0f
-                val isMajor = ((gx and 3) == 0) && ((gy and 3) == 0)
-                val radius = if (isMajor) 1.55f else 1.15f
-                if (dist < radius) {
-                    val falloff = 1f - (dist / radius)
-                    alpha = (falloff * baseAlpha * if (isMajor) 1.45f else 0.85f).coerceIn(0f, 0.45f)
+                if (dist < outerR) {
+                    val cov = if (dist <= innerR) 1f else smoothstep(1f - (dist - innerR) / (outerR - innerR))
+                    alpha = (cov * baseAlpha * if (isMajor) 1.35f else 0.80f).coerceIn(0f, 0.80f)
                 }
 
                 val r = (bgR + (cR - bgR) * alpha).toInt().coerceIn(0, 255)
@@ -395,7 +448,7 @@ object SurfaceTextureEngine {
     }
 
     /**
-     * 6. Velvet Matte: whisper-soft ambient cloud with ultra-fine anti-banding OLED frost.
+     * 6. Velvet Matte: lush low-frequency ambient cloud glow with fine anti-banding OLED frost.
      */
     private fun renderVelvetTile(
         pixels: IntArray,
@@ -404,10 +457,12 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        isPureBlack: Boolean,
     ) {
         val gSoft = buildNoiseGrid(4, 5237)
-        val glowStrength = (if (isDarkBg) 0.12f else 0.09f) * scale
-        val ditherStrength = (if (isDarkBg) 3.8f else 3.2f) * scale
+        val gMid = buildNoiseGrid(8, 8191)
+        val glowStrength = (if (isPureBlack) 0.24f else if (isDarkBg) 0.20f else 0.16f) * scale
+        val frostStrength = (if (isDarkBg) 0.07f else 0.055f) * scale
         var seed = 0x6B4C91E3
 
         var idx = 0
@@ -415,26 +470,25 @@ object SurfaceTextureEngine {
             val v = y.toFloat() / size
             for (x in 0 until size) {
                 val u = x.toFloat() / size
-                val cloud = samplePeriodic(gSoft, 4, u, v)
-                // Gentle matte radiance + triangular micro-dither to prevent 8-bit OLED banding
-                val tint = (cloud * cloud * glowStrength).coerceIn(0f, 0.25f)
-                seed = nextXorShift(seed)
-                val a = ((seed and 0xFFFF) / 32767.5f) - 1f
-                seed = nextXorShift(seed)
-                val b = ((seed and 0xFFFF) / 32767.5f) - 1f
-                val dither = (a + b) * 0.5f * ditherStrength
+                val cloud = samplePeriodic(gSoft, 4, u, v) * 0.72f + samplePeriodic(gMid, 8, u, v) * 0.28f
 
-                val r = (bgR + (cR - bgR) * tint + dither).toInt().coerceIn(0, 255)
-                val g = (bgG + (cG - bgG) * tint + dither).toInt().coerceIn(0, 255)
-                val bl = (bgB + (cB - bgB) * tint + dither).toInt().coerceIn(0, 255)
+                seed = nextXorShift(seed)
+                val a = (seed and 0xFFFF) / 65535f
+                seed = nextXorShift(seed)
+                val b = (seed and 0xFFFF) / 65535f
+                val frost = (a + b) * 0.5f
+
+                val mix = (cloud.pow(1.45f) * glowStrength + frost * frostStrength).coerceIn(0f, 0.45f)
+                val r = (bgR + (cR - bgR) * mix).toInt().coerceIn(0, 255)
+                val g = (bgG + (cG - bgG) * mix).toInt().coerceIn(0, 255)
+                val bl = (bgB + (cB - bgB) * mix).toInt().coerceIn(0, 255)
                 pixels[idx++] = (0xFF shl 24) or (r shl 16) or (g shl 8) or bl
             }
         }
     }
 
     /**
-     * Seamless periodic domain-warped contour/marble veins (inspired by architectural stone
-     * and topographic light-and-shadow relief).
+     * 7. Marble Vein: periodic domain-warped architectural stone veins.
      */
     private fun renderMarbleTile(
         pixels: IntArray,
@@ -444,8 +498,8 @@ object SurfaceTextureEngine {
         scale: Float,
         isDarkBg: Boolean,
     ) {
-        val baseVeinAlpha = (if (isDarkBg) 0.24f else 0.19f) * scale
-        val baseShadowAlpha = (if (isDarkBg) 0.10f else 0.08f) * scale
+        val baseVeinAlpha = (if (isDarkBg) 0.26f else 0.20f) * scale
+        val baseShadowAlpha = (if (isDarkBg) 0.11f else 0.08f) * scale
         val twoPi = (2.0 * PI).toFloat()
 
         val g1 = buildNoiseGrid(8, 1013)
@@ -469,7 +523,7 @@ object SurfaceTextureEngine {
                 val contourB = (1f - abs(sin(phaseB))).pow(9.0f) * 0.55f
 
                 val sheen = (fbm * fbm) * baseShadowAlpha
-                val alpha = ((contourA + contourB) * baseVeinAlpha + sheen).coerceIn(0f, 0.55f)
+                val alpha = ((contourA + contourB) * baseVeinAlpha + sheen).coerceIn(0f, 0.58f)
 
                 val r = (bgR + (cR - bgR) * alpha).toInt().coerceIn(0, 255)
                 val g = (bgG + (cG - bgG) * alpha).toInt().coerceIn(0, 255)
@@ -480,7 +534,7 @@ object SurfaceTextureEngine {
     }
 
     /**
-     * Seamless analog 35mm film grain with subtle theme-tinted silver halide stipple.
+     * 8. Film Grain: analog 35mm silver-halide stipple tuned to stay crisp on both AMOLED & light themes.
      */
     private fun renderFilmGrainTile(
         pixels: IntArray,
@@ -489,20 +543,27 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        isPureBlack: Boolean,
     ) {
         var seed = 0x51A7F31D
-        val strength = (if (isDarkBg) 0.14f else 0.11f) * scale
-        val lumaJitter = (if (isDarkBg) 13f else 11f) * scale
+        val strength = (if (isPureBlack) 0.24f else if (isDarkBg) 0.18f else 0.14f) * scale
+        val lumaJitter = (if (isDarkBg) 14f else 12f) * scale
 
         for (i in pixels.indices) {
             seed = nextXorShift(seed)
-            val a = ((seed and 0xFFFF) / 32767.5f) - 1f
+            val a = (seed and 0xFFFF) / 65535f
             seed = nextXorShift(seed)
-            val b = ((seed and 0xFFFF) / 32767.5f) - 1f
-            val n = (a + b) * 0.5f
+            val b = (seed and 0xFFFF) / 65535f
+            val tri = (a + b) * 0.5f // [0, 1] peaked around 0.5
 
-            val tintMix = if (n > 0f) n * strength else 0f
-            val lumDelta = n * lumaJitter
+            val signed = (tri - 0.5f) * 2f // [-1, 1]
+            val tintMix = if (isPureBlack) {
+                (tri * tri * strength).coerceIn(0f, 0.45f)
+            } else {
+                (if (signed > 0f) signed * strength else 0f).coerceIn(0f, 0.42f)
+            }
+            val lumDelta = if (isPureBlack) tri * lumaJitter * 0.7f else signed * lumaJitter
+
             val r = (bgR + (cR - bgR) * tintMix + lumDelta).toInt().coerceIn(0, 255)
             val g = (bgG + (cG - bgG) * tintMix + lumDelta).toInt().coerceIn(0, 255)
             val bl = (bgB + (cB - bgB) * tintMix + lumDelta).toInt().coerceIn(0, 255)
@@ -511,8 +572,7 @@ object SurfaceTextureEngine {
     }
 
     /**
-     * Seamless tactile matte rock/mineral granite texture with multi-scale stone mottling
-     * and fine contrasting mineral flecks.
+     * 9. Rock Grain: matte granite/mineral speckle with multi-scale stone mottling and bright mineral flecks.
      */
     private fun renderRockGrainTile(
         pixels: IntArray,
@@ -521,14 +581,15 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        isPureBlack: Boolean,
     ) {
         val gCoarse = buildNoiseGrid(12, 2311)
         val gMed = buildNoiseGrid(32, 6133)
         var seed = 0x2F6E2B1
 
-        val mottleAmt = (if (isDarkBg) 0.10f else 0.08f) * scale
-        val fleckAmt = (if (isDarkBg) 0.24f else 0.19f) * scale
-        val pitDelta = (if (isDarkBg) -10f else -12f) * scale
+        val mottleAmt = (if (isPureBlack) 0.18f else if (isDarkBg) 0.14f else 0.11f) * scale
+        val fleckAmt = (if (isDarkBg) 0.34f else 0.26f) * scale
+        val pitDelta = if (isPureBlack) 0f else (if (isDarkBg) -10f else -14f) * scale
 
         var idx = 0
         for (y in 0 until size) {
@@ -543,15 +604,19 @@ object SurfaceTextureEngine {
                 val rnd = (seed and 0xFFFF) / 65535f
 
                 var mix = stone * mottleAmt
-                var shade = (stone - 0.5f) * 10f * scale
+                var shade = if (isPureBlack) stone * 6f * scale else (stone - 0.5f) * 10f * scale
 
-                if (rnd > 0.945f) {
-                    mix += ((rnd - 0.945f) / 0.055f) * fleckAmt
-                } else if (rnd < 0.07f) {
-                    shade += pitDelta * (1f - rnd / 0.07f)
+                if (rnd > 0.93f) {
+                    mix += ((rnd - 0.93f) / 0.07f) * fleckAmt
+                } else if (rnd < 0.08f) {
+                    if (isPureBlack) {
+                        mix *= 0.25f
+                    } else {
+                        shade += pitDelta * (1f - rnd / 0.08f)
+                    }
                 }
 
-                mix = mix.coerceIn(0f, 0.45f)
+                mix = mix.coerceIn(0f, 0.55f)
                 val r = (bgR + (cR - bgR) * mix + shade).toInt().coerceIn(0, 255)
                 val g = (bgG + (cG - bgG) * mix + shade).toInt().coerceIn(0, 255)
                 val b = (bgB + (cB - bgB) * mix + shade).toInt().coerceIn(0, 255)
@@ -603,8 +668,11 @@ object SurfaceTextureEngine {
     private class TiledTextureDrawable(
         bitmap: Bitmap,
         tileScale: Float,
+        filterBitmap: Boolean,
     ) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        private val paint = Paint(
+            if (filterBitmap) Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG else Paint.ANTI_ALIAS_FLAG
+        ).apply {
             shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
                 if (tileScale != 1f) {
                     setLocalMatrix(Matrix().apply { setScale(tileScale, tileScale) })
@@ -613,7 +681,11 @@ object SurfaceTextureEngine {
         }
 
         override fun draw(canvas: Canvas) {
-            canvas.drawRect(bounds, paint)
+            if (bounds.isEmpty) {
+                canvas.drawPaint(paint)
+            } else {
+                canvas.drawRect(bounds, paint)
+            }
         }
 
         override fun setAlpha(alpha: Int) {

@@ -1,5 +1,6 @@
 package me.timschneeberger.rootlessjamesdsp.fragment.settings
 
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -13,7 +14,8 @@ import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeDialog
 import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeEngine
 import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 
-class SettingsAppearanceFragment : SettingsBaseFragment() {
+class SettingsAppearanceFragment : SettingsBaseFragment(),
+    SharedPreferences.OnSharedPreferenceChangeListener {
 
     private val themeMode by lazy { findPreference<ListPreference>(getString(R.string.key_appearance_theme_mode)) }
     private val amoledMode by lazy { findPreference<Preference>(getString(R.string.key_appearance_pure_black)) }
@@ -21,6 +23,26 @@ class SettingsAppearanceFragment : SettingsBaseFragment() {
     private val customEdit by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_edit)) }
     private val bgTexture by lazy { findPreference<TexturesPreference>(getString(R.string.key_appearance_bg_texture)) }
     private val bgTextureIntensity by lazy { findPreference<ListPreference>(getString(R.string.key_appearance_bg_texture_intensity)) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefsApp.registerOnSharedPreferenceChangeListener(this)
+    }
+
+    override fun onDestroy() {
+        prefsApp.unregisterOnSharedPreferenceChangeListener(this)
+        super.onDestroy()
+    }
+
+    override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+        if (!isAdded) return
+        if (key == getString(R.string.key_appearance_bg_texture) ||
+            key == getString(R.string.key_appearance_bg_texture_intensity)
+        ) {
+            updateTextureIntensityVisibility(prefsApp.get<String>(R.string.key_appearance_bg_texture))
+            bgTexture?.refreshPreviews()
+        }
+    }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceManager.sharedPreferencesName = Constants.PREF_APP

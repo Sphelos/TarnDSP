@@ -16,9 +16,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PersistableBundle
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
@@ -59,6 +66,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.AssetManagerExtensions.installPrivateAssets
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.check
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppName
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.requestIgnoreBatteryOptimizations
@@ -78,6 +86,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.sdkAbove
 import me.timschneeberger.rootlessjamesdsp.utils.storage.StorageUtils
 import me.timschneeberger.rootlessjamesdsp.view.FloatingToggleButton
+import me.timschneeberger.rootlessjamesdsp.view.LiquidGlassView
 import org.koin.core.component.inject
 import timber.log.Timber
 import java.io.File
@@ -96,6 +105,8 @@ class MainActivity : BaseActivity() {
 
     /* Root version */
     private var hasLoadFailed = false
+    private var navHideOnScroll = false
+    private var bottomDockHidden = false
     private lateinit var runtimePermissionLauncher: ActivityResultLauncher<Array<String>>
     private val updateManager: UpdateManager by inject()
 
@@ -209,64 +220,17 @@ class MainActivity : BaseActivity() {
             }
         }
 
-        // Inflate bottom left menu
-        menuInflater.inflate(R.menu.menu_main_bottom_left, binding.leftMenu.menu)
-        binding.leftMenu.setOnMenuItemClickListener { arg0 ->
-            if (arg0.itemId == R.id.action_settings) {
-                startActivity(Intent(this, SettingsActivity::class.java))
-                true
-            }
-            else
-                false
+        // Attach live GPU Liquid Glass backdrop to the scrolling DSP deck + stationary window texture
+        val bgProvider = { window.decorView.background }
+        binding.bottomGlassDock.attachBackdrop(binding.contentMain.root, bgProvider)
+
+        // Bottom Liquid Glass dock: Settings (left) & 3-dot Liquid Glass popover (right)
+        binding.actionSettingsBtn.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        // Inflate bottom right menu
-        binding.bar.inflateMenu(R.menu.menu_main_bottom)
-
-        if(isPlugin() || (isRoot() && !app.isEnhancedProcessing))
-            binding.bar.menu.removeItem(R.id.action_blocklist)
-
-        binding.bar.setOnMenuItemClickListener { arg0 ->
-            when (arg0.itemId) {
-                R.id.action_blocklist -> {
-                    if(!app.isEnhancedProcessing && isRoot()) {
-                        showAlert(
-                            R.string.enhanced_processing_feature_unavailable,
-                            R.string.enhanced_processing_feature_unavailable_content
-                        )
-                    }
-                    else
-                        startActivity(Intent(this, BlocklistActivity::class.java))
-                    true
-                }
-                R.id.action_presets -> {
-                    if (presetDialogHost == null) {
-                        Timber.d("Initialize preset dialog host")
-                        presetDialogHost = FakePresetFragment.newInstance()
-                        supportFragmentManager.beginTransaction()
-                            .add(R.id.dsp_fragment_container, presetDialogHost!!)
-                            .commitNow()
-                    }
-                    presetDialogHost?.pref?.refresh()
-
-                    val dialogFragment = FileLibraryDialogFragment.newInstance("presets")
-                    @Suppress("DEPRECATION")
-                    dialogFragment.setTargetFragment(presetDialogHost, 0)
-                    dialogFragment.show(supportFragmentManager, null)
-                    true
-                }
-                R.id.action_revert -> {
-                    this.showYesNoAlert(
-                        R.string.revert_confirmation_title,
-                        R.string.revert_confirmation
-                    ) {
-                        if(it)
-                            restoreDspSettings()
-                    }
-                    true
-                }
-                else -> false
-            }
+        binding.actionMoreBtn.setOnClickListener {
+            showGlassMoreMenu()
         }
 
         IntentFilter(Constants.ACTION_SERVICE_STOPPED).apply {
@@ -410,13 +374,132 @@ class MainActivity : BaseActivity() {
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if(key == getString(R.string.key_appearance_nav_hide)) {
-            binding.bar.hideOnScroll = prefsApp.get(R.string.key_appearance_nav_hide)
+            navHideOnScroll = prefsApp.get(R.string.key_appearance_nav_hide)
+            if (!navHideOnScroll) {
+                setBottomDockHidden(false)
+            }
         }
         else if(key == getString(R.string.key_powered_on) && !hasLoadFailed && !isRootless()) {
             binding.powerToggle.isToggled = prefsApp.get(R.string.key_powered_on)
         }
 
         super.onSharedPreferenceChanged(sharedPreferences, key)
+
+        if (key == getString(R.string.key_appearance_bg_texture) ||
+            key == getString(R.string.key_appearance_bg_texture_intensity)
+        ) {
+            binding.bottomGlassDock.refreshBackdrop()
+        }
+    }
+
+    private fun showGlassMoreMenu() {
+        val menuView = layoutInflater.inflate(R.layout.menu_glass_popover, null) as LiquidGlassView
+        menuView.customCornerRadiusPx = 22.dpToPx.toFloat()
+        menuView.attachBackdrop(binding.contentMain.root) { window.decorView.background }
+
+        val blocklistRow = menuView.findViewById<View>(R.id.menu_item_blocklist)
+        if (isPlugin() || (isRoot() && !app.isEnhancedProcessing)) {
+            blocklistRow.isVisible = false
+        }
+
+        val popupWidth = 252.dpToPx
+        menuView.measure(
+            View.MeasureSpec.makeMeasureSpec(popupWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val popupHeight = menuView.measuredHeight
+
+        val popup = PopupWindow(menuView, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            elevation = 12.dpToPx.toFloat()
+        }
+
+        menuView.findViewById<View>(R.id.menu_item_presets).setOnClickListener {
+            popup.dismiss()
+            if (presetDialogHost == null) {
+                Timber.d("Initialize preset dialog host")
+                presetDialogHost = FakePresetFragment.newInstance()
+                supportFragmentManager.beginTransaction()
+                    .add(R.id.dsp_fragment_container, presetDialogHost!!)
+                    .commitNow()
+            }
+            presetDialogHost?.pref?.refresh()
+            val dialogFragment = FileLibraryDialogFragment.newInstance("presets")
+            @Suppress("DEPRECATION")
+            dialogFragment.setTargetFragment(presetDialogHost, 0)
+            dialogFragment.show(supportFragmentManager, null)
+        }
+
+        blocklistRow.setOnClickListener {
+            popup.dismiss()
+            if (!app.isEnhancedProcessing && isRoot()) {
+                showAlert(
+                    R.string.enhanced_processing_feature_unavailable,
+                    R.string.enhanced_processing_feature_unavailable_content
+                )
+            } else {
+                startActivity(Intent(this, BlocklistActivity::class.java))
+            }
+        }
+
+        menuView.findViewById<View>(R.id.menu_item_revert).setOnClickListener {
+            popup.dismiss()
+            showYesNoAlert(
+                R.string.revert_confirmation_title,
+                R.string.revert_confirmation
+            ) {
+                if (it) restoreDspSettings()
+            }
+        }
+
+        val dockLoc = IntArray(2)
+        binding.bottomGlassDock.getLocationOnScreen(dockLoc)
+        val x = (dockLoc[0] + binding.bottomGlassDock.width - popupWidth)
+            .coerceAtLeast(16.dpToPx)
+        val y = (dockLoc[1] - popupHeight - 10.dpToPx)
+            .coerceAtLeast(16.dpToPx)
+
+        menuView.alpha = 0f
+        menuView.translationY = 10.dpToPx.toFloat()
+        popup.showAtLocation(binding.root, Gravity.TOP or Gravity.START, x, y)
+        menuView.post {
+            menuView.refreshBackdrop()
+            menuView.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(150L)
+                .start()
+        }
+    }
+
+    fun onMainContentScrolled(dy: Int) {
+        if (!::binding.isInitialized) return
+        binding.bottomGlassDock.refreshBackdrop()
+        if (!navHideOnScroll) return
+        if (dy > 10 && !bottomDockHidden) {
+            setBottomDockHidden(true)
+        } else if (dy < -10 && bottomDockHidden) {
+            setBottomDockHidden(false)
+        }
+    }
+
+    private fun setBottomDockHidden(hidden: Boolean) {
+        bottomDockHidden = hidden
+        val targetY = if (hidden) (binding.bottomGlassDock.height + 28.dpToPx).toFloat() else 0f
+        binding.bottomGlassDock.animate()
+            .translationY(targetY)
+            .alpha(if (hidden) 0f else 1f)
+            .setDuration(180L)
+            .start()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        val handled = super.dispatchTouchEvent(ev)
+        if (::binding.isInitialized && (ev?.actionMasked == MotionEvent.ACTION_MOVE || ev?.actionMasked == MotionEvent.ACTION_UP)) {
+            binding.bottomGlassDock.refreshBackdrop()
+        }
+        return handled
     }
 
     override fun onSaveInstanceState(outState: Bundle, outPersistentState: PersistableBundle) {
