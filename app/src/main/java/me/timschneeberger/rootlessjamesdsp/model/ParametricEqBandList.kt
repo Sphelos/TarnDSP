@@ -98,11 +98,11 @@ class ParametricEqBandList : ObservableArrayList<ParametricEqBand>() {
         var preampDb = 0.0
 
         val filterRegex = Regex(
-            """Filter\s+\d+:\s+ON\s+(\S+)\s+Fc\s+([\d.]+)\s+Hz\s+Gain\s+([-\d.]+)\s+dB\s+Q\s+([\d.]+)""",
+            """Filter(?:\s+\d+)?:\s+ON\s+(\S+)\s+Fc\s+([\d.]+)\s+Hz\s+Gain\s+([+-]?[\d.]+)\s+dB\s+Q\s+([\d.]+)""",
             RegexOption.IGNORE_CASE
         )
         val preampRegex = Regex(
-            """Preamp:\s*([-\d.]+)\s*dB""",
+            """Preamp:\s*([+-]?[\d.]+)\s*dB""",
             RegexOption.IGNORE_CASE
         )
 

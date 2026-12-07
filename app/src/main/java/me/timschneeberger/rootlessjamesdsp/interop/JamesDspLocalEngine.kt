@@ -159,6 +159,17 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         return JamesDspWrapper.setGraphicEq(handle, enable, bands)
     }
 
+    override fun setParametricEqInternal(
+        enable: Boolean,
+        preampDb: Double,
+        freqs: DoubleArray,
+        gains: DoubleArray,
+        qs: DoubleArray,
+        types: IntArray
+    ): Boolean {
+        return JamesDspWrapper.setParametricEq(handle, enable, preampDb, freqs, gains, qs, types)
+    }
+
     override fun setLiveprogInternal(enable: Boolean, name: String, script: String): Boolean {
         return JamesDspWrapper.setLiveprog(handle, enable, name, script)
     }
@@ -166,6 +177,7 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
     // Feature support
     override fun supportsEelVmAccess(): Boolean { return true }
     override fun supportsCustomCrossfeed(): Boolean { return true }
+    override fun supportsNativeParametricEq(): Boolean { return true }
 
     // EEL VM utilities
     override fun enumerateEelVariables(): ArrayList<EelVmVariable>

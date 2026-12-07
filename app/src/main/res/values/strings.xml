@@ -125,6 +125,8 @@
     <string name="peq_import">Import</string>
     <string name="peq_export">Export</string>
     <string name="peq_edit_as_string">Edit as string</string>
+    <string name="peq_auto_preamp">Auto preamp</string>
+    <string name="peq_auto_preamp_applied">Auto preamp set to %.1f dB</string>
     <string name="peq_reset">Reset</string>
     <string name="peq_reset_confirm_title">Are you sure?</string>
     <string name="peq_reset_confirm">Do you want to reset your parametric EQ settings?</string>

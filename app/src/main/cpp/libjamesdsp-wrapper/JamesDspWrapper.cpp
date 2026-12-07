@@ -574,6 +574,52 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setGraphicEq(JN
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setParametricEq(
+        JNIEnv *env, jobject obj, jlong self,
+        jboolean enable, jdouble preampDb,
+        jdoubleArray jfreqs, jdoubleArray jgains, jdoubleArray jqs, jintArray jtypes)
+{
+    DECLARE_DSP_B
+
+    if (!enable || jfreqs == nullptr || jgains == nullptr || jqs == nullptr || jtypes == nullptr)
+    {
+        ParametricEqDisable(dsp);
+        return true;
+    }
+
+    const jsize count = env->GetArrayLength(jfreqs);
+    if (count <= 0 ||
+        env->GetArrayLength(jgains) != count ||
+        env->GetArrayLength(jqs) != count ||
+        env->GetArrayLength(jtypes) != count)
+    {
+        ParametricEqDisable(dsp);
+        return true;
+    }
+
+    auto* freqs = env->GetDoubleArrayElements(jfreqs, nullptr);
+    auto* gains = env->GetDoubleArrayElements(jgains, nullptr);
+    auto* qs = env->GetDoubleArrayElements(jqs, nullptr);
+    auto* types = env->GetIntArrayElements(jtypes, nullptr);
+
+    if (freqs && gains && qs && types)
+    {
+        ParametricEqSetBands(dsp, preampDb, count, freqs, gains, qs, types);
+        ParametricEqEnable(dsp);
+    }
+    else
+    {
+        ParametricEqDisable(dsp);
+    }
+
+    if (freqs) env->ReleaseDoubleArrayElements(jfreqs, freqs, JNI_ABORT);
+    if (gains) env->ReleaseDoubleArrayElements(jgains, gains, JNI_ABORT);
+    if (qs) env->ReleaseDoubleArrayElements(jqs, qs, JNI_ABORT);
+    if (types) env->ReleaseIntArrayElements(jtypes, types, JNI_ABORT);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setCrossfeed(JNIEnv *env, jobject obj, jlong self,
                                                                              jboolean enable, jint mode, jint customFcut, jint customFeed)
 {

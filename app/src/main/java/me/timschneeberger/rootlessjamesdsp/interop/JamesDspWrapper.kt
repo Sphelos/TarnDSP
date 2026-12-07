@@ -2,6 +2,7 @@ package me.timschneeberger.rootlessjamesdsp.interop
 
 import me.timschneeberger.rootlessjamesdsp.interop.structure.EelVmVariable
 import me.timschneeberger.rootlessjamesdsp.model.ProcessorMessage
+import java.nio.ByteBuffer
 
 typealias JamesDspHandle = Long
 
@@ -22,6 +23,8 @@ object JamesDspWrapper {
     external fun processInt24Packed(self: JamesDspHandle, input: BooleanArray): BooleanArray
     external fun processInt32(self: JamesDspHandle, input: IntArray, output: IntArray, offset: Int = -1, length: Int = -1)
     external fun processFloat(self: JamesDspHandle, input: FloatArray, output: FloatArray, offset: Int = -1, length: Int = -1)
+    external fun processFloatDirect(self: JamesDspHandle, input: ByteBuffer, output: ByteBuffer, frames: Int)
+    external fun processInt16Direct(self: JamesDspHandle, input: ByteBuffer, output: ByteBuffer, frames: Int)
 
     // Engine config
     external fun setSamplingRate(self: JamesDspHandle, sampleRate: Float, forceRefresh: Boolean)
@@ -35,6 +38,15 @@ object JamesDspWrapper {
     external fun setReverb(self: JamesDspHandle, enable: Boolean, preset: Int): Boolean
     external fun setConvolver(self: JamesDspHandle, enable: Boolean, impulseResponse: FloatArray, irChannels: Int, irFrames: Int): Boolean
     external fun setGraphicEq(self: JamesDspHandle, enable: Boolean, graphicEq: String): Boolean
+    external fun setParametricEq(
+        self: JamesDspHandle,
+        enable: Boolean,
+        preampDb: Double,
+        freqs: DoubleArray,
+        gains: DoubleArray,
+        qs: DoubleArray,
+        types: IntArray
+    ): Boolean
     external fun setCrossfeed(self: JamesDspHandle, enable: Boolean, mode: Int, customFcut: Int, customFeed: Int): Boolean
     external fun setBassBoost(self: JamesDspHandle, enable: Boolean, maxGain: Float): Boolean
     external fun setStereoEnhancement(self: JamesDspHandle, enable: Boolean, level: Float): Boolean

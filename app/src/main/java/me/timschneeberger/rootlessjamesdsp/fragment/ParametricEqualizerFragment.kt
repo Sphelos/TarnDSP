@@ -22,7 +22,9 @@ import me.timschneeberger.rootlessjamesdsp.databinding.FragmentParametricEqBindi
 import me.timschneeberger.rootlessjamesdsp.model.ParametricEqBand
 import me.timschneeberger.rootlessjamesdsp.model.ParametricEqBandList
 import me.timschneeberger.rootlessjamesdsp.model.ParametricEqFilterType
+import me.timschneeberger.rootlessjamesdsp.utils.BiquadUtils
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import kotlin.math.ceil
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showInputAlert
@@ -40,6 +42,7 @@ class ParametricEqualizerFragment : Fragment() {
 
     private var editorBandBackup: ParametricEqBand? = null
     private var editorBandUuid: UUID? = null
+    private var isPopulatingEditor = false
     private var editorActive = false
         set(value) {
             field = value
@@ -48,6 +51,7 @@ class ParametricEqualizerFragment : Fragment() {
             binding.importFile.isEnabled = !value
             binding.exportFile.isEnabled = !value
             binding.editString.isEnabled = !value
+            binding.autoPreamp.isEnabled = !value
         }
 
     private val importFileLauncher =
@@ -170,11 +174,34 @@ class ParametricEqualizerFragment : Fragment() {
             editorBandUuid = null
             editorActive = true
 
+            isPopulatingEditor = true
             binding.freqInput.value = 1000f
             binding.gainInput.value = 0f
             binding.qInput.value = 1.41f
             setFilterTypeSelection(ParametricEqFilterType.PEAKING)
+            isPopulatingEditor = false
             updateViewState()
+        }
+
+        binding.autoPreamp.setOnClickListener {
+            if (adapter.bands.isEmpty()) {
+                binding.preampInput.value = 0f
+                binding.equalizerSurface.setPreampDb(0.0)
+                savePreamp()
+                requireContext().toast(getString(R.string.peq_auto_preamp_applied, 0.0f))
+                return@setOnClickListener
+            }
+            val curve = BiquadUtils.computeCombinedResponse(adapter.bands, numPoints = 512)
+            val maxPeakDb = curve.maxOfOrNull { it.second } ?: 0.0
+            val autoPreamp = if (maxPeakDb > 0.0) {
+                (-ceil(maxPeakDb * 10.0) / 10.0).coerceIn(-30.0, 0.0).toFloat()
+            } else {
+                0f
+            }
+            binding.preampInput.value = autoPreamp
+            binding.equalizerSurface.setPreampDb(autoPreamp.toDouble())
+            savePreamp()
+            requireContext().toast(getString(R.string.peq_auto_preamp_applied, autoPreamp))
         }
 
         binding.importFile.setOnClickListener {
@@ -264,10 +291,12 @@ class ParametricEqualizerFragment : Fragment() {
                 editorBandUuid = band.uuid
                 editorActive = true
 
+                isPopulatingEditor = true
                 binding.freqInput.value = band.frequency.toFloat()
                 binding.gainInput.value = band.gain.toFloat()
                 binding.qInput.value = band.q.toFloat()
                 setFilterTypeSelection(band.filterType)
+                isPopulatingEditor = false
                 updateViewState()
             }
         }
@@ -315,6 +344,7 @@ class ParametricEqualizerFragment : Fragment() {
     }
 
     private fun editorApply() {
+        if (isPopulatingEditor || !editorActive) return
         if (editorCanSave()) {
             val uuid = editorBandUuid
             val freq = binding.freqInput.value.toDouble()
@@ -373,6 +403,9 @@ class ParametricEqualizerFragment : Fragment() {
         }
 
         Timber.d("editorSave: confirming changes to band $editorBandUuid")
+        if (editorBandUuid == null) {
+            editorApply()
+        }
         editorBandBackup = null
         editorBandUuid = null
         editorActive = false
@@ -383,7 +416,7 @@ class ParametricEqualizerFragment : Fragment() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         if (newConfig.orientation == ORIENTATION_LANDSCAPE) {
-            collapsePreview(false)
+            collapsePreview(true)
         }
         super.onConfigurationChanged(newConfig)
     }
@@ -417,6 +450,9 @@ class ParametricEqualizerFragment : Fragment() {
         if (editorActive)
             editorDiscard()
 
+        if (::binding.isInitialized && binding.bandList.adapter != null) {
+            outState.putBundle(STATE_BANDS, adapter.bands.toBundle())
+        }
         super.onSaveInstanceState(outState)
     }
 

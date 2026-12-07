@@ -131,8 +131,16 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                     Constants.PREF_COMPANDER -> setCompander(compEnabled, compTimeConst, compGranularity, compTfTransforms, compResponse)
                     Constants.PREF_BASS -> setBassBoost(bassEnabled, bassMaxGain)
                     Constants.PREF_EQ -> setMultiEqualizer(eqEnabled, eqFilterType, eqInterpolationMode, eqBands)
-                    Constants.PREF_GEQ -> setGraphicEqCombined(geqEnabled, geqBands, peqEnabled, peqBandsStr, peqPreamp)
-                    Constants.PREF_PEQ -> setGraphicEqCombined(geqEnabled, geqBands, peqEnabled, peqBandsStr, peqPreamp)
+                    Constants.PREF_GEQ -> if (supportsNativeParametricEq()) {
+                        setGraphicEq(geqEnabled, geqBands)
+                    } else {
+                        setGraphicEqCombined(geqEnabled, geqBands, peqEnabled, peqBandsStr, peqPreamp)
+                    }
+                    Constants.PREF_PEQ -> if (supportsNativeParametricEq()) {
+                        setParametricEq(peqEnabled, peqBandsStr, peqPreamp)
+                    } else {
+                        setGraphicEqCombined(geqEnabled, geqBands, peqEnabled, peqBandsStr, peqPreamp)
+                    }
                     Constants.PREF_REVERB -> setReverb(reverbEnabled, reverbPreset)
                     Constants.PREF_STEREOWIDE -> setStereoEnhancement(swEnabled, swMode)
                     Constants.PREF_CROSSFEED -> setCrossfeed(crossfeedEnabled, crossfeedMode)
@@ -289,6 +297,20 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         return setGraphicEqInternal(enable, bands)
     }
 
+    fun setParametricEq(enable: Boolean, peqBandsStr: String, preampDb: Float = 0f): Boolean {
+        val peqBands = ParametricEqBandList()
+        peqBands.deserialize(peqBandsStr)
+        if (!enable || peqBands.isEmpty()) {
+            return setParametricEqInternal(false, 0.0, DoubleArray(0), DoubleArray(0), DoubleArray(0), IntArray(0))
+        }
+        val n = peqBands.size
+        val freqs = DoubleArray(n) { peqBands[it].frequency }
+        val gains = DoubleArray(n) { peqBands[it].gain }
+        val qs = DoubleArray(n) { peqBands[it].q }
+        val types = IntArray(n) { peqBands[it].filterType.code }
+        return setParametricEqInternal(true, preampDb.toDouble(), freqs, gains, qs, types)
+    }
+
     fun setGraphicEqCombined(
         geqEnabled: Boolean, geqBands: String,
         peqEnabled: Boolean, peqBandsStr: String,
@@ -298,8 +320,9 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         val peqBands = ParametricEqBandList()
         peqBands.deserialize(peqBandsStr)
         val hasPeqBands = peqEnabled && peqBands.isNotEmpty()
+        val sr = if (sampleRate > 0f) sampleRate.toDouble() else 48000.0
         val peqResponse = if (hasPeqBands) {
-            BiquadUtils.computeCombinedResponse(peqBands, numPoints = 512)
+            BiquadUtils.computeCombinedResponse(peqBands, numPoints = 512, sampleRate = sr)
         } else null
 
         val anyEnabled = geqEnabled || hasPeqBands
@@ -420,11 +443,20 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         irSampleRate: Int,
     ): Boolean
     protected abstract fun setGraphicEqInternal(enable: Boolean, bands: String): Boolean
+    protected open fun setParametricEqInternal(
+        enable: Boolean,
+        preampDb: Double,
+        freqs: DoubleArray,
+        gains: DoubleArray,
+        qs: DoubleArray,
+        types: IntArray
+    ): Boolean = false
     protected abstract fun setLiveprogInternal(enable: Boolean, name: String, script: String): Boolean
 
     // Feature support
     abstract fun supportsEelVmAccess(): Boolean
     abstract fun supportsCustomCrossfeed(): Boolean
+    open fun supportsNativeParametricEq(): Boolean = false
 
     // EEL VM utilities
     abstract fun enumerateEelVariables(): ArrayList<EelVmVariable>
