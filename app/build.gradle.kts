@@ -19,14 +19,14 @@ android {
     val isFieldTest = project.findProperty("fieldtest")?.toString()?.toBoolean() == true
     compileSdk = AndroidConfig.compileSdk
     ndkVersion = "28.2.13676358"
-    project.setProperty("archivesBaseName", "RootlessJamesDSP-v${AndroidConfig.versionName}")
+    project.setProperty("archivesBaseName", "TarnDSP-v${AndroidConfig.versionName}")
 
     defaultConfig {
         targetSdk = AndroidConfig.targetSdk
         versionCode = AndroidConfig.versionCode
         versionName = AndroidConfig.versionName
 
-        manifestPlaceholders["label"] = "RootlessJamesDSP"
+        manifestPlaceholders["label"] = "TarnDSP"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -100,8 +100,8 @@ android {
         create("rootless") {
             dimension = "version"
 
-            manifestPlaceholders["label"] = if (isFieldTest) "RootlessJamesDSP Turbo" else "RootlessJamesDSP"
-            applicationId = if (isFieldTest) "me.timschneeberger.rootlessjamesdsp.turbo" else "me.timschneeberger.rootlessjamesdsp"
+            manifestPlaceholders["label"] = if (isFieldTest) "TarnDSP Test" else "TarnDSP"
+            applicationId = if (isFieldTest) "com.sphelos.tarndsp.test" else "com.sphelos.tarndsp"
             AndroidConfig.minSdk = 29
             minSdk = AndroidConfig.minSdk
             buildConfigField("boolean", "ROOTLESS", "true")

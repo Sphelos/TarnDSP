@@ -93,7 +93,7 @@ class UpdateManager(val context: Context) {
                 val htmlUrl = json.optString("html_url", "https://github.com/$repo/releases/latest")
                 val notes = json.optString("body", "").trim()
 
-                val isFieldTest = context.packageName.endsWith(".turbo")
+                val isFieldTest = context.packageName.endsWith(".test") || context.packageName.endsWith(".turbo")
                 val supportedAbis = Build.SUPPORTED_ABIS.toList()
                 val assets = json.optJSONArray("assets")
                 var bestUrl: String? = null

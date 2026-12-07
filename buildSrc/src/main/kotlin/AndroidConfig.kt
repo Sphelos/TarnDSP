@@ -13,5 +13,5 @@ object AndroidConfig {
     const val rikkaRefineVersion = "4.3.0"
 
     // Set to "owner/repo" once published on GitHub (or override via -PgithubUpdateRepo=owner/repo)
-    const val githubUpdateRepo = ""
+    const val githubUpdateRepo = "Sphelos/TarnDSP"
 }
