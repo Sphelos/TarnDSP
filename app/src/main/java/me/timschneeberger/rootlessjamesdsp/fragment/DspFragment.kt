@@ -36,10 +36,14 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     private var updateNoticeOnClick: (() -> Unit)? = null
     private var updateNoticeOnCloseClick: (() -> Unit)? = null
     private val hudHandler = Handler(Looper.getMainLooper())
+    private var lastHudStatus: String? = null
+    private var lastHudMetrics: String? = null
+    private var lastHudBypass: String? = null
+    private var lastHudDrops: String? = null
     private val hudTick = object : Runnable {
         override fun run() {
             updateLiveHud()
-            hudHandler.postDelayed(this, 125L)
+            hudHandler.postDelayed(this, 160L)
         }
     }
 
@@ -75,19 +79,45 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         val peakL = RootlessAudioProcessorService.livePeakLeftDb
         val peakR = RootlessAudioProcessorService.livePeakRightDb
         val clip = RootlessAudioProcessorService.liveClipping
+        val underruns = RootlessAudioProcessorService.liveUnderruns
 
-        binding.hudStatusText.text = when {
+        val statusStr = when {
             bypassed -> getString(R.string.hud_status_bypassed)
             idle -> getString(R.string.hud_status_idle)
             else -> getString(R.string.hud_status_active)
         }
-        binding.hudClipBadge.isVisible = clip && !idle
-        binding.hudBypassBtn.text = getString(if (bypassed) R.string.action_resume_dsp else R.string.action_bypass)
+        if (statusStr != lastHudStatus) {
+            lastHudStatus = statusStr
+            binding.hudStatusText.text = statusStr
+        }
 
-        val srStr = if (sr > 0) String.format(Locale.ENGLISH, "%.1f kHz", sr / 1000f) else "-- kHz"
-        val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.1f ms", lat) else "-- ms"
+        val dropsStr = "• $underruns drops"
+        if (dropsStr != lastHudDrops) {
+            lastHudDrops = dropsStr
+            binding.hudUnderrunBadge.text = dropsStr
+        }
+
+        val showClip = clip && !idle
+        if (binding.hudClipBadge.isVisible != showClip) {
+            binding.hudClipBadge.isVisible = showClip
+        }
+
+        val bypassStr = getString(if (bypassed) R.string.action_resume_dsp else R.string.action_bypass)
+        if (bypassStr != lastHudBypass) {
+            lastHudBypass = bypassStr
+            binding.hudBypassBtn.text = bypassStr
+        }
+
+        val srStr = if (sr > 0) {
+            if (sr % 1000 == 0) "${sr / 1000}k" else String.format(Locale.ENGLISH, "%.1fk", sr / 1000f)
+        } else "--k"
+        val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.1fms", lat) else "--ms"
         val peakStr = if (idle) "silent" else String.format(Locale.ENGLISH, "L %+.0f / R %+.0f dB", peakL, peakR)
-        binding.hudMetricsText.text = "$srStr • $latStr • $peakStr"
+        val metricsStr = "$srStr • $latStr • $peakStr"
+        if (metricsStr != lastHudMetrics) {
+            lastHudMetrics = metricsStr
+            binding.hudMetricsText.text = metricsStr
+        }
     }
 
     override fun onDestroy() {

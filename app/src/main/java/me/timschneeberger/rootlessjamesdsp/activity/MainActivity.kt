@@ -709,7 +709,7 @@ class MainActivity : BaseActivity() {
                 key = R.string.key_ddc_file
                 keyEnable = R.string.key_ddc_enable
             }
-            name.endsWith(".irs") || name.endsWith(".wav") -> {
+            name.endsWith(".irs") || name.endsWith(".wav") || name.endsWith(".flac") -> {
                 titleRes = R.string.intent_import_irs
                 subDir = "Convolver"
                 namespace = Constants.PREF_CONVOLVER

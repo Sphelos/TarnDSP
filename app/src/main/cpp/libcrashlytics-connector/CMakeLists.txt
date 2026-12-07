@@ -3,8 +3,8 @@ project(crashlytics-connector LANGUAGES CXX)
 add_library( # Sets the name of the library.
         crashlytics-connector
 
-        # Sets the library as a shared library.
-        SHARED
+        # Sets the library as a static library (avoids shipping an extra .so).
+        STATIC
 
         # Provides a relative path to your source file(s).
         ${CMAKE_CURRENT_LIST_DIR}/crashlytics.h

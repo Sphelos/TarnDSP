@@ -549,6 +549,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val chunkFrames = (bufferSizeBytes / frameSizeBytes).coerceAtLeast(64)
         liveSampleRate = sampleRate
         liveLatencyMs = (chunkFrames * 1000f) / sampleRate.toFloat()
+        liveUnderruns = 0
+        val initialUnderruns = try { track.underrunCount } catch (_: Exception) { 0 }
 
         recorderThread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -746,6 +748,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         livePeakLeftDb = if (peakL > 1e-5f) (20f * log10(peakL)) else -96f
                         livePeakRightDb = if (peakR > 1e-5f) (20f * log10(peakR)) else -96f
                         liveClipping = peakL >= 0.995f || peakR >= 0.995f
+                        val curUnderruns = try { track.underrunCount - initialUnderruns } catch (_: Exception) { 0 }
+                        liveUnderruns = if (curUnderruns > 0) curUnderruns else 0
                     }
 
                     writeBuf.position(0)
@@ -823,7 +827,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val attributesBuilder = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .setFlags(0)
+            .setFlags(AudioAttributes.FLAG_LOW_LATENCY)
 
         sdkAbove(Build.VERSION_CODES.Q) {
             attributesBuilder.setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
@@ -899,9 +903,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
         Timber.d("buildAudioRecord: Excluded UIDs: ${excluded.joinToString("; ")}")
 
+        val frameSizeInBytes: Int = if (encoding == AudioFormat.ENCODING_PCM_16BIT) 4 else 8
         val minRecBytes = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_STEREO, encoding)
             .coerceAtLeast(1024)
-        val recBufferSize = max(bufferSizeBytes * 2, minRecBytes)
+        val targetRecBytes = (((bufferSizeBytes * 3) / 2) / frameSizeInBytes) * frameSizeInBytes
+        val recBufferSize = max(targetRecBytes, minRecBytes)
 
         return AudioRecord.Builder()
             .setAudioFormat(format)
@@ -935,6 +941,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         @Volatile var liveSampleRate: Int = 0
         @Volatile var liveIdleGated: Boolean = true
         @Volatile var liveBypassed: Boolean = false
+        @Volatile var liveUnderruns: Int = 0
 
         const val ACTION_START = BuildConfig.APPLICATION_ID + ".rootless.service.START"
         const val ACTION_STOP = BuildConfig.APPLICATION_ID + ".rootless.service.STOP"

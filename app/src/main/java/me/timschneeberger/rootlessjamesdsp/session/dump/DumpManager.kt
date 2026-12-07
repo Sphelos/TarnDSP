@@ -39,9 +39,12 @@ class DumpManager constructor(val context: Context): KoinComponent {
     private var activeDumpMethod: Method = Method.AudioPolicyService
         set(value) {
             field = value
+            preferredVerified = false
             dumpChangeCallbacks.forEach { it.onDumpMethodChange(value) }
         }
     private var allowFallback: Boolean = true
+    @Volatile
+    private var preferredVerified: Boolean = false
 
     init {
         loadFromPreferences(context.getString(R.string.key_session_detection_method))
@@ -61,11 +64,17 @@ class DumpManager constructor(val context: Context): KoinComponent {
             Timber.e(ex)
         }
 
-        // A non-null dump with empty sessions is a valid "idle / no playback" result!
-        // Returning null here previously prevented RootlessSessionManager from clearing
-        // stale sessions and broke suspend-on-idle permanently.
-        if (dump != null && (!allowFallback || dump.sessions.isNotEmpty())) {
-            return dump
+        // A non-null dump with empty sessions is a valid "idle / no playback" result.
+        // Once the preferred dump provider has been observed returning sessions on this device,
+        // avoid firing a redundant second dumpsys binder IPC on every idle poll.
+        if (dump != null) {
+            if (dump.sessions.isNotEmpty()) {
+                preferredVerified = true
+                return dump
+            }
+            if (!allowFallback || preferredVerified) {
+                return dump
+            }
         }
 
         var firstValidEmpty: ISessionInfoDump? = dump
