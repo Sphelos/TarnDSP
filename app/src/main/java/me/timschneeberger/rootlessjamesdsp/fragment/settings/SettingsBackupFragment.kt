@@ -104,7 +104,7 @@ class SettingsBackupFragment : SettingsBaseFragment() {
     private fun openLoadFileSelection() {
         try {
             (requireActivity() as SettingsActivity).backupLoadFileSelectLauncher.launch(
-                arrayOf("application/tar+gzip", "application/gzip")
+                arrayOf("application/tar+gzip", "application/gzip", "application/x-gzip", "application/octet-stream", "*/*")
             )
         }
         catch(ex: ActivityNotFoundException) {

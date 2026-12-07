@@ -457,14 +457,19 @@ class ShizukuSubmixUserService : Binder() {
                 reply?.writeStringArray(files)
                 true
             }
-            TX_COPY_EXTERNAL_FILES -> {
+            TX_OPEN_EXTERNAL_FILE -> {
                 data.enforceInterface(DESCRIPTOR)
                 val sourcePkg = data.readString().orEmpty()
-                val targetPkg = data.readString().orEmpty()
-                val relPaths = data.createStringArray() ?: emptyArray()
-                val copied = copyExternalFilesInternal(sourcePkg, targetPkg, relPaths)
+                val relPath = data.readString().orEmpty()
+                val pfd = openExternalFileReadOnlyInternal(sourcePkg, relPath)
                 reply?.writeNoException()
-                reply?.writeInt(copied)
+                if (pfd != null) {
+                    reply?.writeInt(1)
+                    pfd.writeToParcel(reply!!, ParcelableFlags.RETURN_VALUE)
+                    try { pfd.close() } catch (_: Throwable) {}
+                } else {
+                    reply?.writeInt(0)
+                }
                 true
             }
             TX_SHIZUKU_DESTROY -> {
@@ -510,29 +515,19 @@ class ShizukuSubmixUserService : Binder() {
         return results.toTypedArray()
     }
 
-    private fun copyExternalFilesInternal(
+    private fun openExternalFileReadOnlyInternal(
         sourcePkg: String,
-        targetPkg: String,
-        relPaths: Array<String>,
-    ): Int {
-        if (!isSafePackageName(sourcePkg) || !isSafePackageName(targetPkg)) return 0
-        val srcBase = java.io.File("/storage/emulated/0/Android/data/$sourcePkg/files")
-        val dstBase = java.io.File("/storage/emulated/0/Android/data/$targetPkg/files")
-        var copied = 0
-        for (rel in relPaths) {
-            if (!isSafeRelativePath(rel)) continue
-            val src = java.io.File(srcBase, rel)
-            if (!src.exists() || !src.isFile) continue
-            val dst = java.io.File(dstBase, rel)
-            try {
-                dst.parentFile?.mkdirs()
-                src.copyTo(dst, overwrite = true)
-                copied++
-            } catch (ex: Throwable) {
-                Log.w(TAG, "Failed copying $rel: ${ex.message}")
-            }
+        relPath: String,
+    ): ParcelFileDescriptor? {
+        if (!isSafePackageName(sourcePkg) || !isSafeRelativePath(relPath)) return null
+        val src = java.io.File("/storage/emulated/0/Android/data/$sourcePkg/files/$relPath")
+        if (!src.exists() || !src.isFile) return null
+        return try {
+            ParcelFileDescriptor.open(src, ParcelFileDescriptor.MODE_READ_ONLY)
+        } catch (ex: Throwable) {
+            Log.w(TAG, "Failed opening $relPath: ${ex.message}")
+            null
         }
-        return copied
     }
 
     private object ParcelableFlags {
@@ -546,7 +541,7 @@ class ShizukuSubmixUserService : Binder() {
         const val TX_STOP_CAPTURE = IBinder.FIRST_CALL_TRANSACTION + 2
         const val TX_PING = IBinder.FIRST_CALL_TRANSACTION + 3
         const val TX_LIST_EXTERNAL_FILES = IBinder.FIRST_CALL_TRANSACTION + 4
-        const val TX_COPY_EXTERNAL_FILES = IBinder.FIRST_CALL_TRANSACTION + 5
+        const val TX_OPEN_EXTERNAL_FILE = IBinder.FIRST_CALL_TRANSACTION + 5
         // Standard Shizuku UserService destroy transaction code
         const val TX_SHIZUKU_DESTROY = 16777114
 

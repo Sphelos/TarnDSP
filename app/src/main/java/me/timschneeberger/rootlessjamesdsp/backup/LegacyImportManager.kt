@@ -181,24 +181,42 @@ object LegacyImportManager : KoinComponent {
         relativePaths: List<String>,
     ): Int = withContext(Dispatchers.IO) {
         if (relativePaths.isEmpty()) return@withContext 0
-        // Ensure our external files dir exists before shell copies into it
-        context.getExternalFilesDir(null)?.mkdirs()
+        val extRoot = context.getExternalFilesDir(null)
+            ?: throw IllegalStateException("External files directory unavailable")
+        extRoot.mkdirs()
 
+        // Read each file via read-only ParcelFileDescriptor from Shizuku (uid=2000),
+        // then write using TarnDSP's own UID so Android 14-16 FUSE never creates shell-owned dirs (EACCES).
         val copied = withShizukuService(context) { binder ->
-            val data = Parcel.obtain()
-            val reply = Parcel.obtain()
-            try {
-                data.writeInterfaceToken(ShizukuSubmixUserService.DESCRIPTOR)
-                data.writeString(sourcePkg)
-                data.writeString(context.packageName)
-                data.writeStringArray(relativePaths.toTypedArray())
-                binder.transact(ShizukuSubmixUserService.TX_COPY_EXTERNAL_FILES, data, reply, 0)
-                reply.readException()
-                reply.readInt()
-            } finally {
-                data.recycle()
-                reply.recycle()
+            var count = 0
+            for (rel in relativePaths) {
+                val data = Parcel.obtain()
+                val reply = Parcel.obtain()
+                try {
+                    data.writeInterfaceToken(ShizukuSubmixUserService.DESCRIPTOR)
+                    data.writeString(sourcePkg)
+                    data.writeString(rel)
+                    binder.transact(ShizukuSubmixUserService.TX_OPEN_EXTERNAL_FILE, data, reply, 0)
+                    reply.readException()
+                    if (reply.readInt() == 1) {
+                        val pfd = android.os.ParcelFileDescriptor.CREATOR.createFromParcel(reply)
+                        pfd.use { fd ->
+                            val dst = File(extRoot, rel)
+                            dst.parentFile?.mkdirs()
+                            android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { input ->
+                                dst.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            count++
+                        }
+                    }
+                } catch (ex: Throwable) {
+                    Timber.w(ex, "Failed importing $rel from $sourcePkg")
+                } finally {
+                    data.recycle()
+                    reply.recycle()
+                }
             }
+            count
         }
 
         if (copied > 0) {
