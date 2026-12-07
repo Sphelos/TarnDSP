@@ -1,5 +1,14 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:android="http://schemas.android.com/apk/res/android">
+    <PreferenceCategory app:title="@string/backup_migrate_category"
+        app:iconSpaceReserved="false">
+        <Preference
+            app:key="@string/key_backup_import_other"
+            app:title="@string/backup_import_other"
+            app:summary="@string/backup_import_other_summary_none"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/backup_manual_backup"
         app:iconSpaceReserved="false">
         <Preference
@@ -13,7 +22,7 @@
             app:summary="@string/backup_restore_summary"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
-c
+
     <PreferenceCategory app:title="@string/backup_automatic_backup"
         app:iconSpaceReserved="false">
         <ListPreference

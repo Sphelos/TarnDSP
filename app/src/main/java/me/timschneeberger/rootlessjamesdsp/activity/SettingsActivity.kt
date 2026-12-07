@@ -19,6 +19,8 @@ class SettingsActivity : BaseActivity(),
     lateinit var backupLocationSelectLauncher: ActivityResultLauncher<Uri?>
     lateinit var backupSaveFileSelectLauncher: ActivityResultLauncher<String>
     lateinit var backupLoadFileSelectLauncher: ActivityResultLauncher<Array<String>>
+    lateinit var selectiveBackupImportLauncher: ActivityResultLauncher<Array<String>>
+    lateinit var singlePresetImportLauncher: ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +72,24 @@ class SettingsActivity : BaseActivity(),
             it ?: return@registerForActivityResult
             accessFragment<SettingsBackupFragment> {
                 startManualRestore(it)
+            }
+        }
+
+        selectiveBackupImportLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) {
+            it ?: return@registerForActivityResult
+            accessFragment<SettingsBackupFragment> {
+                startSelectiveBackupImport(it)
+            }
+        }
+
+        singlePresetImportLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) {
+            it ?: return@registerForActivityResult
+            accessFragment<SettingsBackupFragment> {
+                startSinglePresetImport(it)
             }
         }
 

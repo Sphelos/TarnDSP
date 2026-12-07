@@ -449,6 +449,24 @@ class ShizukuSubmixUserService : Binder() {
                 reply?.writeInt(Process.myUid())
                 true
             }
+            TX_LIST_EXTERNAL_FILES -> {
+                data.enforceInterface(DESCRIPTOR)
+                val sourcePkg = data.readString().orEmpty()
+                val files = listExternalFilesInternal(sourcePkg)
+                reply?.writeNoException()
+                reply?.writeStringArray(files)
+                true
+            }
+            TX_COPY_EXTERNAL_FILES -> {
+                data.enforceInterface(DESCRIPTOR)
+                val sourcePkg = data.readString().orEmpty()
+                val targetPkg = data.readString().orEmpty()
+                val relPaths = data.createStringArray() ?: emptyArray()
+                val copied = copyExternalFilesInternal(sourcePkg, targetPkg, relPaths)
+                reply?.writeNoException()
+                reply?.writeInt(copied)
+                true
+            }
             TX_SHIZUKU_DESTROY -> {
                 stopCaptureInternal()
                 reply?.writeNoException()
@@ -457,6 +475,64 @@ class ShizukuSubmixUserService : Binder() {
             }
             else -> super.onTransact(code, data, reply, flags)
         }
+    }
+
+    private fun isSafePackageName(pkg: String): Boolean {
+        return pkg.isNotBlank() &&
+            !pkg.contains("..") &&
+            !pkg.contains('/') &&
+            pkg.matches(Regex("^[a-zA-Z0-9._]+$"))
+    }
+
+    private fun isSafeRelativePath(rel: String): Boolean {
+        if (rel.isBlank() || rel.contains("..") || rel.startsWith("/")) return false
+        val slash = rel.indexOf('/')
+        if (slash <= 0 || slash == rel.lastIndex) return false
+        val category = rel.substring(0, slash)
+        val fileName = rel.substring(slash + 1)
+        return category in ALLOWED_IMPORT_CATEGORIES && !fileName.contains('/')
+    }
+
+    private fun listExternalFilesInternal(sourcePkg: String): Array<String> {
+        if (!isSafePackageName(sourcePkg)) return emptyArray()
+        val base = java.io.File("/storage/emulated/0/Android/data/$sourcePkg/files")
+        if (!base.exists() || !base.isDirectory) return emptyArray()
+        val results = mutableListOf<String>()
+        for (cat in ALLOWED_IMPORT_CATEGORIES) {
+            val dir = java.io.File(base, cat)
+            if (!dir.exists() || !dir.isDirectory) continue
+            val exts = ALLOWED_IMPORT_EXTS[cat] ?: continue
+            dir.listFiles()
+                ?.filter { f -> f.isFile && exts.any { ext -> f.name.endsWith(ext, ignoreCase = true) } }
+                ?.sortedBy { it.name.lowercase() }
+                ?.forEach { f -> results.add("$cat/${f.name}") }
+        }
+        return results.toTypedArray()
+    }
+
+    private fun copyExternalFilesInternal(
+        sourcePkg: String,
+        targetPkg: String,
+        relPaths: Array<String>,
+    ): Int {
+        if (!isSafePackageName(sourcePkg) || !isSafePackageName(targetPkg)) return 0
+        val srcBase = java.io.File("/storage/emulated/0/Android/data/$sourcePkg/files")
+        val dstBase = java.io.File("/storage/emulated/0/Android/data/$targetPkg/files")
+        var copied = 0
+        for (rel in relPaths) {
+            if (!isSafeRelativePath(rel)) continue
+            val src = java.io.File(srcBase, rel)
+            if (!src.exists() || !src.isFile) continue
+            val dst = java.io.File(dstBase, rel)
+            try {
+                dst.parentFile?.mkdirs()
+                src.copyTo(dst, overwrite = true)
+                copied++
+            } catch (ex: Throwable) {
+                Log.w(TAG, "Failed copying $rel: ${ex.message}")
+            }
+        }
+        return copied
     }
 
     private object ParcelableFlags {
@@ -469,7 +545,17 @@ class ShizukuSubmixUserService : Binder() {
         const val TX_START_CAPTURE = IBinder.FIRST_CALL_TRANSACTION + 1
         const val TX_STOP_CAPTURE = IBinder.FIRST_CALL_TRANSACTION + 2
         const val TX_PING = IBinder.FIRST_CALL_TRANSACTION + 3
+        const val TX_LIST_EXTERNAL_FILES = IBinder.FIRST_CALL_TRANSACTION + 4
+        const val TX_COPY_EXTERNAL_FILES = IBinder.FIRST_CALL_TRANSACTION + 5
         // Standard Shizuku UserService destroy transaction code
         const val TX_SHIZUKU_DESTROY = 16777114
+
+        private val ALLOWED_IMPORT_CATEGORIES = listOf("Presets", "Convolver", "DDC", "Liveprog")
+        private val ALLOWED_IMPORT_EXTS = mapOf(
+            "Presets" to listOf(".tar"),
+            "Convolver" to listOf(".wav", ".irs", ".flac"),
+            "DDC" to listOf(".vdc"),
+            "Liveprog" to listOf(".eel"),
+        )
     }
 }

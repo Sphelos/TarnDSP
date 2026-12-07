@@ -1,0 +1,368 @@
+package me.timschneeberger.rootlessjamesdsp.backup
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.IBinder
+import android.os.Parcel
+import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.timschneeberger.rootlessjamesdsp.BuildConfig
+import me.timschneeberger.rootlessjamesdsp.R
+import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
+import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixUserService
+import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
+import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
+import me.timschneeberger.rootlessjamesdsp.utils.storage.Tar
+import okio.buffer
+import okio.gzip
+import okio.source
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
+import rikka.shizuku.Shizuku
+import timber.log.Timber
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Detects sibling JamesDSP / RootlessJamesDSP installs and imports user presets,
+ * Convolver IRs, DDCs, Liveprog scripts, or selective items from .tar.gz backups.
+ */
+object LegacyImportManager : KoinComponent {
+
+    data class DetectedInstall(
+        val packageName: String,
+        val label: String,
+    )
+
+    data class SelectableImportItem(
+        val key: String,
+        val displayLabel: String,
+        val defaultChecked: Boolean = true,
+    )
+
+    data class InspectedBackup(
+        val tempDir: File,
+        val items: List<SelectableImportItem>,
+    )
+
+    private val KNOWN_PACKAGES = listOf(
+        "me.timschneeberger.rootlessjamesdsp" to "RootlessJamesDSP",
+        "me.timschneeberger.rootlessjamesdsp.turbo" to "RootlessJamesDSP Turbo",
+        "me.timschneeberger.rootlessjamesdsp.debug" to "RootlessJamesDSP Debug",
+        "james.dsp" to "JamesDSP (Root)",
+        "com.sphelos.tarndsp.test" to "TarnDSP Test",
+    )
+
+    fun detectOtherInstalls(context: Context): List<DetectedInstall> {
+        val pm = context.packageManager
+        val self = context.packageName
+        val found = mutableListOf<DetectedInstall>()
+        for ((pkg, fallbackLabel) in KNOWN_PACKAGES) {
+            if (pkg == self) continue
+            try {
+                val info = pm.getApplicationInfo(pkg, 0)
+                val label = pm.getApplicationLabel(info)?.toString()?.takeIf { it.isNotBlank() } ?: fallbackLabel
+                found.add(DetectedInstall(pkg, label))
+            } catch (_: PackageManager.NameNotFoundException) {
+                // Not installed
+            } catch (_: Throwable) {
+                // Ignore query errors
+            }
+        }
+        return found
+    }
+
+    fun isShizukuReady(): Boolean {
+        return try {
+            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun getBuiltInAssets(context: Context): Set<String> {
+        val builtIn = mutableSetOf<String>()
+        for (cat in listOf("Convolver", "DDC", "Liveprog")) {
+            try {
+                context.assets.list(cat)?.forEach { name ->
+                    builtIn.add("$cat/$name".lowercase())
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        // Also ignore legacy Church.wav that upstream ships
+        builtIn.add("convolver/church.wav")
+        return builtIn
+    }
+
+    private fun <T> withShizukuService(context: Context, block: (IBinder) -> T): T {
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context.packageName, ShizukuSubmixUserService::class.java.name)
+        )
+            .daemon(false)
+            .processNameSuffix("submix")
+            .debuggable(BuildConfig.DEBUG)
+            .version(BuildConfig.VERSION_CODE)
+
+        val latch = CountDownLatch(1)
+        var boundBinder: IBinder? = null
+        val conn = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                boundBinder = service
+                latch.countDown()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                boundBinder = null
+            }
+        }
+
+        Shizuku.bindUserService(args, conn)
+        try {
+            if (!latch.await(4, TimeUnit.SECONDS) || boundBinder == null) {
+                throw IllegalStateException("Could not connect to Shizuku helper")
+            }
+            return block(boundBinder!!)
+        } finally {
+            try {
+                Shizuku.unbindUserService(args, conn, false)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    suspend fun listDirectImportItems(
+        context: Context,
+        sourcePkg: String,
+    ): List<SelectableImportItem> = withContext(Dispatchers.IO) {
+        val builtIn = getBuiltInAssets(context)
+        val rawPaths = withShizukuService(context) { binder ->
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                data.writeInterfaceToken(ShizukuSubmixUserService.DESCRIPTOR)
+                data.writeString(sourcePkg)
+                binder.transact(ShizukuSubmixUserService.TX_LIST_EXTERNAL_FILES, data, reply, 0)
+                reply.readException()
+                reply.createStringArray() ?: emptyArray()
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        rawPaths
+            .filter { rel -> !builtIn.contains(rel.lowercase()) }
+            .map { rel ->
+                val cat = rel.substringBefore('/')
+                val name = rel.substringAfter('/')
+                val pretty = when (cat) {
+                    "Presets" -> "Preset: ${name.removeSuffix(".tar")}"
+                    "Convolver" -> "Convolver IR: $name"
+                    "DDC" -> "DDC: $name"
+                    "Liveprog" -> "Liveprog: $name"
+                    else -> rel
+                }
+                SelectableImportItem(key = rel, displayLabel = pretty, defaultChecked = true)
+            }
+    }
+
+    suspend fun copyDirectImportItems(
+        context: Context,
+        sourcePkg: String,
+        relativePaths: List<String>,
+    ): Int = withContext(Dispatchers.IO) {
+        if (relativePaths.isEmpty()) return@withContext 0
+        // Ensure our external files dir exists before shell copies into it
+        context.getExternalFilesDir(null)?.mkdirs()
+
+        val copied = withShizukuService(context) { binder ->
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                data.writeInterfaceToken(ShizukuSubmixUserService.DESCRIPTOR)
+                data.writeString(sourcePkg)
+                data.writeString(context.packageName)
+                data.writeStringArray(relativePaths.toTypedArray())
+                binder.transact(ShizukuSubmixUserService.TX_COPY_EXTERNAL_FILES, data, reply, 0)
+                reply.readException()
+                reply.readInt()
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+
+        if (copied > 0) {
+            context.broadcastPresetLoadEvent()
+            context.sendLocalBroadcast(Intent(Constants.ACTION_BACKUP_RESTORED))
+        }
+        copied
+    }
+
+    suspend fun inspectBackupArchive(context: Context, uri: Uri): InspectedBackup =
+        withContext(Dispatchers.IO) {
+            val builtIn = getBuiltInAssets(context)
+            val targetFolder = File(context.cacheDir, "selective_import_${System.currentTimeMillis()}")
+            targetFolder.mkdirs()
+
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Could not open selected file")
+
+            input.source().gzip().buffer().inputStream().use { stream ->
+                val metadata = Tar.Reader(stream) { name ->
+                    (name.contains("dsp_") && name.endsWith(".xml")) ||
+                        name.startsWith("profiles/") ||
+                        FileLibraryPreference.types.any {
+                            name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) }
+                        }
+                }.extract(targetFolder)
+
+                if (metadata == null) {
+                    targetFolder.deleteRecursively()
+                    throw UnsupportedOperationException(
+                        context.getString(R.string.backup_restore_error_format)
+                    )
+                }
+            }
+
+            val items = mutableListOf<SelectableImportItem>()
+
+            // Active DSP settings
+            val sharedPrefs = File(targetFolder, "shared_prefs").listFiles()
+                ?.filter { it.isFile && it.name.startsWith("dsp_") && it.extension == "xml" }
+                .orEmpty()
+            if (sharedPrefs.isNotEmpty()) {
+                items.add(
+                    SelectableImportItem(
+                        key = "SECTION:shared_prefs",
+                        displayLabel = "Active DSP settings (${sharedPrefs.size} modules)",
+                        defaultChecked = true,
+                    )
+                )
+            }
+
+            // Device profiles
+            val profilesDir = File(targetFolder, "profiles")
+            if (profilesDir.exists() && profilesDir.walkTopDown().any { it.isFile }) {
+                items.add(
+                    SelectableImportItem(
+                        key = "SECTION:profiles",
+                        displayLabel = "Bluetooth / device auto-profiles",
+                        defaultChecked = true,
+                    )
+                )
+            }
+
+            // Individual custom files (Presets, Convolver, DDC, Liveprog)
+            for (cat in listOf("Presets", "Convolver", "DDC", "Liveprog")) {
+                File(targetFolder, cat).listFiles()
+                    ?.filter { it.isFile && !builtIn.contains("$cat/${it.name}".lowercase()) }
+                    ?.sortedBy { it.name.lowercase() }
+                    ?.forEach { f ->
+                        val pretty = when (cat) {
+                            "Presets" -> "Preset: ${f.name.removeSuffix(".tar")}"
+                            "Convolver" -> "Convolver IR: ${f.name}"
+                            "DDC" -> "DDC: ${f.name}"
+                            "Liveprog" -> "Liveprog: ${f.name}"
+                            else -> "$cat/${f.name}"
+                        }
+                        items.add(
+                            SelectableImportItem(
+                                key = "FILE:$cat/${f.name}",
+                                displayLabel = pretty,
+                                defaultChecked = true,
+                            )
+                        )
+                    }
+            }
+
+            InspectedBackup(targetFolder, items)
+        }
+
+    suspend fun applySelectiveBackup(
+        context: Context,
+        tempDir: File,
+        selectedKeys: Set<String>,
+    ): Int = withContext(Dispatchers.IO) {
+        val preferences: Preferences.App by inject()
+        var imported = 0
+        try {
+            if ("SECTION:shared_prefs" in selectedKeys) {
+                val src = File(tempDir, "shared_prefs")
+                val dst = File(context.applicationInfo.dataDir + "/shared_prefs")
+                if (src.exists()) {
+                    src.copyRecursively(dst, overwrite = true)
+                    imported++
+                }
+            }
+            if ("SECTION:profiles" in selectedKeys) {
+                val src = File(tempDir, "profiles")
+                val dst = File(context.applicationInfo.dataDir + "/files/profiles")
+                if (src.exists()) {
+                    src.copyRecursively(dst, overwrite = true)
+                    preferences.set(R.string.key_device_profiles_enable, true)
+                    imported++
+                }
+            }
+
+            val extRoot = context.getExternalFilesDir(null)
+            if (extRoot != null) {
+                selectedKeys
+                    .filter { it.startsWith("FILE:") }
+                    .forEach { key ->
+                        val rel = key.removePrefix("FILE:")
+                        val src = File(tempDir, rel)
+                        val dst = File(extRoot, rel)
+                        if (src.exists() && src.isFile) {
+                            dst.parentFile?.mkdirs()
+                            src.copyTo(dst, overwrite = true)
+                            imported++
+                        }
+                    }
+            }
+
+            if (imported > 0) {
+                context.broadcastPresetLoadEvent()
+                context.sendLocalBroadcast(Intent(Constants.ACTION_BACKUP_RESTORED))
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+        imported
+    }
+
+    suspend fun importSinglePreset(context: Context, uri: Uri): String =
+        withContext(Dispatchers.IO) {
+            var fileName = "ImportedPreset.tar"
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getString(0)?.takeIf { it.isNotBlank() }?.let { fileName = it }
+                    }
+                }
+            if (!fileName.endsWith(".tar", ignoreCase = true)) {
+                fileName = "$fileName.tar"
+            }
+            val safeName = fileName.replace('/', '_').replace("..", "_")
+            val presetsDir = File(context.getExternalFilesDir(null), "Presets").apply { mkdirs() }
+            val dst = File(presetsDir, safeName)
+
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                dst.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not read selected preset file")
+
+            context.broadcastPresetLoadEvent()
+            context.sendLocalBroadcast(Intent(Constants.ACTION_BACKUP_RESTORED))
+            Timber.i("Imported single preset: ${dst.name}")
+            dst.name.removeSuffix(".tar")
+        }
+}

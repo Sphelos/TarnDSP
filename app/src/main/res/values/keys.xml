@@ -75,6 +75,7 @@
     <string name="key_backup_maximum" translatable="false">backup_maximum</string>
 
     <!-- Settings (static) -->
+    <string name="key_backup_import_other" translatable="false">backup_import_other</string>
     <string name="key_backup_create" translatable="false">backup_create</string>
     <string name="key_backup_restore" translatable="false">backup_restore</string>
     <string name="key_troubleshooting_dump" translatable="false">troubleshooting_dump</string>

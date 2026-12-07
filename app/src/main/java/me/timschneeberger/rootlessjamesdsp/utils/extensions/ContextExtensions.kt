@@ -167,23 +167,23 @@ object ContextExtensions {
         }
     }
 
-    // Very simple & naive app cloner checks; please don't use multiple instances at once
-    private val PKGNAME_REFS = setOf("bWUudGltc2NobmVlYmVyZ2VyLnJvb3RsZXNzamFtZXNkc3A=",
-        "bWUudGltc2NobmVlYmVyZ2VyLnJvb3RsZXNzamFtZXNkc3AuZGVidWc=",
-        "bWUudGltc2NobmVlYmVyZ2VyLnJvb3RsZXNzamFtZXNkc3AudHVyYm8=",
-        "amFtZXMuZHNw", "amFtZXMuZHNwLmRlYnVn")
-    private val APPNAME_REFS = setOf("Um9vdGxlc3NKYW1lc0RTUA==", "Um9vdGxlc3NKYW1lc0RTUCBUdXJibw==", "SmFtZXNEU1A=")
+    // Simple app-cloner check for TarnDSP & Root builds
+    private val PKGNAME_REFS = setOf(
+        "com.sphelos.tarndsp",
+        "com.sphelos.tarndsp.debug",
+        "com.sphelos.tarndsp.test",
+        "com.sphelos.tarndsp.test.debug",
+        "james.dsp",
+        "james.dsp.debug"
+    )
+    private val APPNAME_REFS = setOf("TarnDSP", "TarnDSP Test", "JamesDSP")
     fun Context.check(): Int {
         val appName = getAppName()
-        if(isPlugin()) return 0
-        if(PKGNAME_REFS.none { decode(it) == packageName }) return 1
-        if(APPNAME_REFS.none { decode(it) == appName }) return 2
-        if(!BuildConfig.DEBUG && packageName.contains("debug")) return 3
+        if (isPlugin()) return 0
+        if (packageName !in PKGNAME_REFS) return 1
+        if (appName !in APPNAME_REFS) return 2
+        if (!BuildConfig.DEBUG && packageName.contains("debug")) return 3
         return 0
-    }
-
-    private fun decode(input: String): String {
-        return String(Base64.decode(input, 0), Charsets.UTF_8)
     }
 
     fun Context.sendLocalBroadcast(intent: Intent) {
@@ -351,8 +351,16 @@ object ContextExtensions {
             .show()
     }
 
-    fun Context.toast(message: String, long: Boolean = true) = Toast.makeText(this, message,
-        if(long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+    fun Context.toast(message: String, long: Boolean = true) {
+        val duration = if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            Toast.makeText(this, message, duration).show()
+        } else {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(this, message, duration).show()
+            }
+        }
+    }
     fun Context.toast(@StringRes message: Int, long: Boolean = true) = toast(getString(message), long)
 
     fun resolveReservedUid(uid: Int): String? {

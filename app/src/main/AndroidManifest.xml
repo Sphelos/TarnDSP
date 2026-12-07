@@ -24,6 +24,11 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="me.timschneeberger.rootlessjamesdsp" />
+        <package android:name="me.timschneeberger.rootlessjamesdsp.turbo" />
+        <package android:name="me.timschneeberger.rootlessjamesdsp.debug" />
+        <package android:name="james.dsp" />
+        <package android:name="com.sphelos.tarndsp.test" />
     </queries>
 
     <application
