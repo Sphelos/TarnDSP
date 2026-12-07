@@ -4,24 +4,24 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
-## v0.4.0 — Research-Backed DSP Upgrades, Adaptive Landscape/Tablet UI & ~37.5k-Line Cleanup
+## v0.4.0 — Better Sound, Optional Ear Safety, Tablet Split View & Big Code Cleanup
 
-### Studio-Grade DSP Upgrades (Paper-Backed, 15/15 Native Math Tests)
-- **Vicanek (2016) Matched Second-Order Biquad PEQ:** Replaced classic bilinear-transform RBJ coefficients with de-cramped matched biquads (`0.000 dB` error at 12 kHz, accurate AutoEQ treble/air shelves up to 20 kHz, **0% extra per-sample CPU**).
-- **3 ms Lookahead True-Peak Limiter (ITU-R BS.1770 inspired):** Added 4× Catmull-Rom cubic inter-sample peak detection + O(1) monotonic-deque 3 ms lookahead delay + smooth attack/release envelope (`0.00 dB` overshoot on worst-case `+2.56 dBTP` signals, protecting DACs & Bluetooth AAC/LDAC codecs; classic 0 ms mode still toggleable in Output Control).
-- **ADAA-1 Vacuum Tube (DAFx-16):** Replaced 2× crossover oversampling at `>= 40 kHz` with exact algebraic first-order Antiderivative Antialiasing (`(xₙ² + xₙxₙ₋₁ + xₙ₋₁²) / 3`) vectorized in ARM64 NEON — roughly **2× lighter CPU** with warm, alias-free 2nd harmonics.
-- **ISO 226:2023 Dynamic Equal-Loudness Compensation:** New DSP module tracking live Android media volume (`AudioManager.getStreamVolumeDb()`) to smoothly boost deep bass (85 Hz) and subtle air (9.5 kHz) at quiet night-listening volumes using click-free **Zavalishin TPT/ZDF** state-variable shelving filters.
-- **Ear Safety & Hearing Guard (IEC 61672-1 / WHO ITU-T H.870 — Configurable & Disableable):** Optional opt-in hearing protection suite combining an IEC 61672-1 A-weighted real-time level meter, **Instant Spike & Surprise Guard** (catches loud screams, ads, and hot presets), rolling **7-day WHO safe-listening sound dose tracker**, per-headphone max SPL calibration memory, optional **Smart Auto-Guard** sustained ceiling, optional ear-break reminders, automatic phone-speaker pause, and a subtle Live HUD `~dBA · dose%` badge. Zero CPU & zero tracking when switched off.
+### Better Sound Quality (15/15 Automated Audio Math Tests Passing)
+- **Accurate treble in Parametric EQ:** Upgraded the digital equalizer filters so high-frequency boosts and AutoEQ air bands stay accurate all the way up to 20 kHz instead of getting squeezed near the top — with zero extra CPU cost ([Vicanek 2016](https://vicanek.de/articles/BiquadFits.pdf), [Orfanidis 1997](https://www.aes.org/e-lib/browse.cfm?elib=7957)).
+- **Cleaner loud hits & zero Bluetooth clipping:** Added a 3 ms lookahead true-peak limiter that checks 4× between digital samples so DACs and Bluetooth codecs (AAC/LDAC) stop clipping on sudden hits. Classic 0 ms mode is still toggleable in *Output control* for rhythm games ([ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770)).
+- **Lighter, smoother Vacuum Tube warmth:** Replaced heavy 2× oversampling with antiderivative antialiasing so tube warmth stays clean and alias-free using roughly half the CPU ([Parker, Zavalishin & Le Bivic, DAFx-16](https://www.dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf)).
+- **Full sound at quiet volumes (Dynamic Loudness):** Watches your live Android media volume and gently restores warm low bass (85 Hz) and subtle air (9.5 kHz) for late-night listening while staying completely flat at full volume, with zero clicks during volume changes ([ISO 226:2023](https://www.iso.org/standard/83117.html), [Zavalishin VA Filter Design](https://www.discodsp.net/VAFilterDesign_2.1.2.pdf)).
+- **Optional Ear Safety & Hearing Guard (off by default):** Estimates real listening loudness and tracks your rolling 7-day safe listening budget, catches sudden loud spikes (screams, ads, hot presets), remembers max SPL per headphone, offers Monitor / Gentle nudge / Smart Auto-Guard modes, pauses on phone speakers, and adds an optional Live HUD badge ([IEC 61672-1](https://webstore.iec.ch/publication/5708), [WHO / ITU-T H.870](https://www.itu.int/rec/T-REC-H.870)).
 
-### UI Navigation, Plain-English Explainers & Landscape / Tablet Layouts
-- **Signal-Flow Grouping & Category Filter:** Organized DSP cards into four clear groups (*Output & dynamics*, *Tone & equalization*, *Space & imaging*, *Studio & labs*) with 1-tap filter chips (`All`, `Dynamics`, `Tone & EQ`, `Space`, `Studio`).
-- **Plain-English `(i)` Explainers Everywhere:** Every DSP card now shares the subtle `(i)` button pattern from Settings explaining what each processor does in everyday words.
-- **Responsive Landscape & Tablet (`w600dp+`) Layouts:** Added a Material 3 Supporting-Pane split layout with a pinned left control rail (Live HUD, 1-tap Bypass, Category Filter, Quick Presets) alongside the scrollable DSP deck, plus comfortable centered max-width reading columns for Settings and Onboarding.
+### Easier Layout for Phones, Landscape & Tablets
+- **Clear sections & quick filters:** Grouped DSP cards into *Output & dynamics*, *Tone & equalization*, *Space & imaging*, and *Studio & labs* with 1-tap filter chips.
+- **Plain-English `(i)` explainers everywhere:** Every DSP card now explains what it does in everyday words.
+- **Side-by-side layout for landscape & tablets (`w600dp+`):** Pinned left control rail (live meter, filter chips, quick presets) beside a comfortable-width DSP deck, plus centered reading columns for Settings and Onboarding.
 
-### Codebase Diet & Documentation
-- **~37,700 dead/duplicate lines removed:** Deduplicated `dr_flac`/`dr_wav`/`dr_mp3`, `libsamplerate`, and `cpthread` between `libjdspimptoolbox` and `libjamesdsp`, pruned uncompiled native files, and dropped unused `root`/`plugin`/`full`/Crashlytics/fastlane upstream scaffolding.
-- **Cleaner Kotlin architecture:** Extracted `AudioFrameProcessor` (deduplicating MediaProjection & Shizuku Submix DSP loops) and `LiveHudController`.
-- **Sourced technical docs:** Added [`docs/DSP_ARCHITECTURE.md`](docs/DSP_ARCHITECTURE.md) with repo map, signal chain diagram, and full paper citations.
+### Code Restructuring & Big Cleanup (−34,200 Net Lines)
+- **Removed ~37,700 lines of old and duplicate code:** Deduplicated shared native audio decoders (`dr_flac`, `dr_wav`, `dr_mp3`), resampler (`libsamplerate`), and threading code, pruned uncompiled C++ leftovers, and removed unused upstream flavors (`root`, `plugin`, `full`/Crashlytics, `preview`), Fastlane, and Crowdin scaffolding.
+- **Cleaner app structure:** Extracted `AudioFrameProcessor` (shared silence scanning, click-free bypass crossfades, and telemetry) and `LiveHudController` so the core service and main UI stay tidy and maintainable.
+- **Sourced documentation:** Added [`docs/DSP_ARCHITECTURE.md`](docs/DSP_ARCHITECTURE.md) with repo map, signal-chain overview, and clickable links to every paper and standard used.
 
 ---
 

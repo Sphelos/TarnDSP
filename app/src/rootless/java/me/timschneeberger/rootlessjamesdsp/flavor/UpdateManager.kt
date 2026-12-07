@@ -252,20 +252,34 @@ class UpdateManager(val context: Context) {
         if (rawNotes.isBlank()) {
             return context.getString(R.string.self_update_github_default_notes, tagName)
         }
-        val cleanedLines = rawNotes
+        // Prefer an explicit dedicated in-app block if provided, otherwise use the top section before "---"
+        val dedicated = Regex("(?s)<!--\\s*IN_APP_CHANGELOG_START\\s*-->(.*?)<!--\\s*IN_APP_CHANGELOG_END\\s*-->")
+            .find(rawNotes)?.groupValues?.getOrNull(1)?.trim()
+        val sourceSection = dedicated ?: rawNotes.substringBefore("\n---").trim()
+
+        val cleanedLines = sourceSection
             .lines()
             .map { it.trim() }
-            .filter { it.isNotBlank() && !it.startsWith("###") && !it.startsWith("## ") }
+            .filter {
+                it.isNotBlank() &&
+                    !it.startsWith("#") &&
+                    !it.startsWith("---") &&
+                    !it.startsWith("<!--")
+            }
             .map { line ->
                 line
                     .replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1")
+                    .replace(Regex("(?<!\\*)\\*([^*]+)\\*(?!\\*)"), "$1")
                     .replace("`", "")
                     .replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "$1")
                     .replace(Regex("^[-*]\\s+"), "• ")
             }
-            .take(6)
-        val joined = cleanedLines.joinToString("\n")
-        return if (joined.length > 520) joined.take(517) + "…" else joined
+            .take(8)
+        val joined = cleanedLines.joinToString("\n").trim()
+        if (joined.length <= 900) return joined
+        val clipped = joined.take(897)
+        val lastBreak = maxOf(clipped.lastIndexOf('\n'), clipped.lastIndexOf(' '))
+        return (if (lastBreak > 500) clipped.take(lastBreak) else clipped).trimEnd() + "…"
     }
 
     private fun downloadAndLaunchInstaller(uiContext: Context, release: GitHubRelease) {

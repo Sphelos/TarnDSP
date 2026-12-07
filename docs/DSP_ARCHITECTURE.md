@@ -83,8 +83,8 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
 - **Technique:** Impulse-invariant pole mapping combined with exact magnitude-squared matching at DC (`ω = 0`), Nyquist (`ω = π`, matching the true analog prototype magnitude `|H_a(j·π/ω₀)|²`), and center frequency (`ω₀`). Runs inside the exact same 5-coefficient 64-bit DF2T inner loop (**0% extra per-sample CPU**), with automatic fallback to RBJ only for degenerate edge cases.
 - **Verification:** Test #8 (`vicanek_peq_hf_decramp`) verifies `0.000 dB` peak error at 12 kHz (`+6 dB`, `Q = 1.4`) and accurate analog response at 16 kHz for a 10 kHz high shelf.
 - **Sources:**
-  - Martin Vicanek, *"Matched Second Order Digital Filters"*, Technical Note, 2016 (`https://vicanek.de/articles/BiquadFits.pdf`).
-  - Sophocles J. Orfanidis, *"Digital Parametric Equalizer Design with Prescribed Nyquist-Frequency Gain"*, *Journal of the Audio Engineering Society (JAES)*, vol. 45, no. 6, pp. 444–455, June 1997.
+  - Martin Vicanek, [*Matched Second Order Digital Filters*](https://vicanek.de/articles/BiquadFits.pdf), Technical Note, 2016.
+  - Sophocles J. Orfanidis, [*Digital Parametric Equalizer Design with Prescribed Nyquist-Frequency Gain*](https://www.aes.org/e-lib/browse.cfm?elib=7957), *Journal of the Audio Engineering Society (JAES)*, vol. 45, no. 6, pp. 444–455, June 1997.
 
 ### 3.2 Lookahead True-Peak Brickwall Limiter
 - **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/dynamic.c` (`JLimiterProcess`, `catmullRomTruePeak4x`)
@@ -96,7 +96,7 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
   4. Classic 0 ms mode remains user-selectable in Output Control for ultra-low-latency rhythm games.
 - **Verification:** Test #9 (`true_peak_lookahead_isp`) drives a worst-case `Fs/4` 45°-phase sine wave (discrete peaks `-0.45 dBFS`, true continuous peak `+2.56 dBTP`) against a `-1.0 dBTP` (`0.8913`) ceiling and verifies output 4× true peak `<= 0.8913`.
 - **Sources:**
-  - ITU-R Recommendation BS.1770-4 / BS.1770-5, *"Algorithms to measure audio programme loudness and true-peak audio level"*, International Telecommunication Union.
+  - ITU-R Recommendation [*BS.1770 — Algorithms to measure audio programme loudness and true-peak audio level*](https://www.itu.int/rec/R-REC-BS.1770), International Telecommunication Union.
   - S. Mansbridge, S. Finn, and J. D. Reiss, *"Implementation and Evaluation of Autonomous Multi-Track Fader Control"* & AES/DAFx true-peak lookahead limiter design literature.
 
 ### 3.3 Antiderivative Antialiasing (ADAA-1) for Vacuum Tube Saturation
@@ -109,7 +109,7 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
   Zero divisions, zero epsilon branches, vectorized directly in ARM64 NEON (`float64x2_t`). Because the saturated bands (`b1..b4`) are already crossover-limited below 6 kHz, ADAA-1 removes the need for 2× oversampling at `>= 40 kHz`, cutting Vacuum Tube CPU roughly in half while keeping warm 2nd-harmonic saturation clean.
 - **Verification:** Test #10 (`adaa1_vacuum_tube_warmth`) confirms `needOversample == 0` at 48 kHz and clean 2nd-harmonic generation (`H2/H1 ≈ -37.3 dB` on a 1 kHz sine).
 - **Sources:**
-  - Julian D. Parker, Vadim Zavalishin, and Efflam Le Bivic, *"Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution"*, *Proceedings of the 19th International Conference on Digital Audio Effects (DAFx-16)*, Brno, Czech Republic, Sept. 2016.
+  - Julian D. Parker, Vadim Zavalishin, and Efflam Le Bivic, [*Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution*](https://www.dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf), *Proceedings of the 19th International Conference on Digital Audio Effects (DAFx-16)*, Brno, Czech Republic, Sept. 2016.
 
 ### 3.4 ISO 226:2023 Dynamic Equal-Loudness with Zavalishin TPT/ZDF Shelving Filters
 - **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/loudness.c` + live `AudioManager.getStreamVolumeDb()` tracking in `RootlessAudioProcessorService.kt`
@@ -120,10 +120,10 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
   3. Uses **Zavalishin Topology-Preserving Transform / Zero-Delay Feedback (TPT/ZDF) State-Variable Shelving Filters** with 25 ms exponential parameter slewing so rapid hardware volume rocker sweeps remain 100% click-free, zipper-free, and unconditionally stable.
 - **Verification:** Test #11 (`iso226_loudness_contour`) verifies `0.00 dB` flatness at full volume and `+6.36 dB` (60 Hz) / `+1.67 dB` (12 kHz) contour at `-25 dB` attenuation; Test #12 (`iso226_zdf_zipper_free`) sweeps volume attenuation between `0 dB` and `-35 dB` every 128 samples with zero instability or clicks.
 - **Sources:**
-  - ISO 226:2023, *"Acoustics — Normal equal-loudness-level contours"*, International Organization for Standardization, 2023.
+  - [*ISO 226:2023 — Acoustics — Normal equal-loudness-level contours*](https://www.iso.org/standard/83117.html), International Organization for Standardization, 2023.
   - Leonardo Fierro, Jussi Rämö, and Vesa Välimäki, *"Adaptive Loudness Compensation in Music Listening"*, *Proceedings of the Sound and Music Computing Conference (SMC)*, Aalto University, 2019.
   - Pradeep Prasad, *"A Low Complexity Approach for Loudness Compensation"*, *129th AES Convention*, San Francisco, 2010.
-  - Vadim Zavalishin, *"The Art of VA Filter Design"*, Native Instruments, rev. 2.1.2 (TPT/ZDF State-Variable Filter formulation).
+  - Vadim Zavalishin, [*The Art of VA Filter Design*](https://www.discodsp.net/VAFilterDesign_2.1.2.pdf), Native Instruments, rev. 2.1.2 (TPT/ZDF State-Variable Filter formulation).
 
 ### 3.5 Partitioned NEON PFFFT Convolution & AutoEQ Minimum-Phase FIR
 - **Implementation:** `convolver1D.c`, `TwoStageFFTConvolver.c`, `pffft/`, `AutoEqImpulseGenerator.kt`
@@ -141,5 +141,5 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
   3. **WHO / ITU-T H.870 7-Day Sound Dose:** Integrates `10^((dBA - 80) / 10) * dt / 144000` (40 hours/week at `80 dBA` = 100% weekly dose, 3 dB exchange rate, ignoring levels below `60 dBA` or built-in phone speakers), paired with per-headphone max SPL calibration memory. Completely opt-in & zero CPU when disabled.
 - **Verification:** Test #13 (`ear_safety_a_weighting`) confirms `89.99 dBA` at `-10 dBFS / 1 kHz`, `-19.01 dB` at `100 Hz`, `+1.27 dB` at `4 kHz`, and `0.00 dB` audio alteration in Monitor-Only mode; Test #14 (`ear_safety_auto_guard`) holds sustained `97 dBA` input to `82.16 dBA` (`-14.84 dB` guard); Test #15 (`ear_safety_spike_pause`) confirms fast spike ducking and `0.00 dB` release on speaker pause/disable.
 - **Sources:**
-  - IEC 61672-1:2013, *"Electroacoustics — Sound level meters — Part 1: Specifications"* (A-weighting frequency response & Fast/Slow time weightings).
-  - WHO-ITU Global Standard **ITU-T H.870**, *"Guidelines for safe listening devices/systems"*, World Health Organization & International Telecommunication Union, 2018.
+  - [*IEC 61672-1:2013 — Electroacoustics — Sound level meters — Part 1: Specifications*](https://webstore.iec.ch/publication/5708) (A-weighting frequency response & Fast/Slow time weightings).
+  - WHO-ITU Global Standard [*ITU-T H.870 — Guidelines for safe listening devices/systems*](https://www.itu.int/rec/T-REC-H.870), World Health Organization & International Telecommunication Union, 2018.

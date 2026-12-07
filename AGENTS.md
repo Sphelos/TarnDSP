@@ -24,6 +24,13 @@ Personal hobby fork of [RootlessJamesDSP](https://github.com/ThePBone/RootlessJa
 - **Thread safety:** Never call Android UI/Toast APIs directly from background threads (`ContextExtensions.toast()` dispatches to the main `Looper`).
 - **Clean up daemons:** Run `./gradlew --stop` after builds to free RAM.
 
-## 4. Attribution
+## 4. Write-Ups, Changelogs & Rule Checks (Priority!)
+- **Priority:** Keeping `CHANGELOG.md`, `README.md`, `docs/DSP_ARCHITECTURE.md`, and GitHub Release notes fresh and clear is a top priority — update them alongside every meaningful change, using the `socratic-writeups` skill.
+- **Plain English, zero "technical vomit":** Explain what listeners actually hear, see, or feel first in everyday words. Avoid raw dev/DSP jargon walls; translate terms briefly when needed.
+- **Dedicated clean in-app changelog:** Put a short, plain-text summary at the very top of every GitHub Release body (using `•` bullets, **zero** `*`, `**`, `#`, backticks, or raw Markdown links, under ~850 chars) so both older (`v0.3.0`) and newer in-app update dialogs display a crisp, readable changelog with no mid-word cutoffs.
+- **Always include restructuring & paper links:** Cover behind-the-scenes code restructuring/cleanup clearly in plain English, and link every research paper or acoustic standard used with working URLs.
+- **Report rule conflicts:** If a request conflicts with any rule here or in global `~/.gemini/AGENTS.md`, report the conflict clearly right away before proceeding.
+
+## 5. Attribution
 - Keep upstream credits to `@ThePBone` (RootlessJamesDSP) and `@james34602` (libjamesdsp) intact in `README.md`, `LICENSE`, and About screens.
 - Add `Co-authored-by: Gemini <176961590+gemini-code-assist[bot]@users.noreply.github.com>` to AI-assisted commits.
