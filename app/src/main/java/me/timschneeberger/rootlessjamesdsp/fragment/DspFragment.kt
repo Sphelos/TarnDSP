@@ -6,77 +6,45 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.content.res.ColorStateList
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.chip.Chip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.FragmentDspBinding
-import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
-import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
-import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.unregisterLocalReceiver
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
 import timber.log.Timber
-import java.io.File
 import java.util.Locale
-import kotlin.math.roundToInt
 
 class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListener {
     private val prefsApp: Preferences.App by inject()
     private val prefsVar: Preferences.Var by inject()
 
     private lateinit var binding: FragmentDspBinding
+    private var hudController: LiveHudController? = null
     private var updateNoticeOnClick: (() -> Unit)? = null
     private var updateNoticeOnCloseClick: (() -> Unit)? = null
 
     private var deviceProfilesAttached = false
     private var advancedFragmentsAttached = false
-    private var activeQuickPresetName: String? = null
-    private var lastPresetNames: List<String> = emptyList()
 
     private val presetChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Constants.ACTION_PRESET_LOADED) {
-                refreshQuickPresetStrip(force = true)
+            if (intent?.action == Constants.ACTION_PRESET_LOADED && view != null) {
+                hudController?.refreshQuickPresetStrip(viewLifecycleOwner.lifecycleScope, force = true)
             }
-        }
-    }
-
-    private val hudHandler = Handler(Looper.getMainLooper())
-    private var lastHudStatus: String? = null
-    private var lastHudMetrics: String? = null
-    private var lastHudBypass: String? = null
-    private var lastHudDrops: String? = null
-    private var lastHudClipText: String? = null
-    private var lastHudDotState: Int = -1
-    private val hudTick = object : Runnable {
-        override fun run() {
-            updateLiveHud()
-            hudHandler.postDelayed(this, 180L)
         }
     }
 
@@ -88,190 +56,20 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
 
     override fun onResume() {
         super.onResume()
-        refreshQuickPresetStrip(force = false)
-        if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            RootlessAudioProcessorService.liveHudActive = true
-            hudHandler.removeCallbacks(hudTick)
-            hudHandler.post(hudTick)
-        }
+        hudController?.refreshQuickPresetStrip(viewLifecycleOwner.lifecycleScope, force = false)
+        hudController?.start()
     }
 
     override fun onPause() {
-        hudHandler.removeCallbacks(hudTick)
-        if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            RootlessAudioProcessorService.liveHudActive = false
-        }
+        hudController?.stop()
         super.onPause()
     }
 
-    private fun updateLiveHud() {
-        if (!::binding.isInitialized || !isAdded) return
-        if (!isRootless() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || BaseAudioProcessorService.activeServices <= 0) {
-            binding.liveTelemetryCard.isVisible = false
-            return
-        }
-        binding.liveTelemetryCard.isVisible = true
-        val bypassed = RootlessAudioProcessorService.liveBypassed
-        val idle = RootlessAudioProcessorService.liveIdleGated
-        val sr = RootlessAudioProcessorService.liveSampleRate
-        val lat = RootlessAudioProcessorService.liveLatencyMs
-        val peakL = RootlessAudioProcessorService.livePeakLeftDb
-        val peakR = RootlessAudioProcessorService.livePeakRightDb
-        val limGr = RootlessAudioProcessorService.liveLimiterGrDb
-        val clip = RootlessAudioProcessorService.liveClipping
-        val underruns = RootlessAudioProcessorService.liveUnderruns
-
-        val dotState = when {
-            bypassed -> 2
-            idle -> 1
-            else -> 0
-        }
-        if (dotState != lastHudDotState) {
-            lastHudDotState = dotState
-            val ctx = requireContext()
-            val dotColor = when (dotState) {
-                2 -> ctx.resolveColorAttribute(com.google.android.material.R.attr.colorSecondary)
-                1 -> ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOutline)
-                else -> ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
-            }
-            binding.hudStatusDot.backgroundTintList = ColorStateList.valueOf(dotColor)
-            binding.hudStatusText.setTextColor(dotColor)
-        }
-
-        val statusStr = when {
-            bypassed -> getString(R.string.hud_status_bypassed)
-            idle -> getString(R.string.hud_status_idle)
-            else -> getString(R.string.hud_status_active)
-        }
-        if (statusStr != lastHudStatus) {
-            lastHudStatus = statusStr
-            binding.hudStatusText.text = statusStr
-        }
-
-        val submixTag = if (RootlessAudioProcessorService.liveSubmixActive) " · Submix" else ""
-        val dropsStr = "· $underruns drops$submixTag"
-        if (dropsStr != lastHudDrops) {
-            lastHudDrops = dropsStr
-            binding.hudUnderrunBadge.text = dropsStr
-        }
-
-        val showClip = clip && !idle
-        if (binding.hudClipBadge.isVisible != showClip) {
-            binding.hudClipBadge.isVisible = showClip
-        }
-        if (showClip) {
-            val clipText = if (limGr <= -2.5f) {
-                "LIM ${limGr.roundToInt()}dB"
-            } else {
-                getString(R.string.hud_clip_badge)
-            }
-            if (clipText != lastHudClipText) {
-                lastHudClipText = clipText
-                binding.hudClipBadge.text = clipText
-            }
-        }
-
-        val bypassStr = getString(if (bypassed) R.string.action_resume_dsp else R.string.action_bypass)
-        if (bypassStr != lastHudBypass) {
-            lastHudBypass = bypassStr
-            binding.hudBypassBtn.text = bypassStr
-        }
-
-        val srStr = if (sr > 0) {
-            if (sr % 1000 == 0) "${sr / 1000}k" else String.format(Locale.ENGLISH, "%.1fk", sr / 1000f)
-        } else "--k"
-        val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.0fms", lat) else "--ms"
-        val peakStr = if (idle) "standby" else String.format(Locale.ENGLISH, "L %+.0f / R %+.0f dB", peakL, peakR)
-        val metricsStr = "$srStr · $latStr · $peakStr"
-        if (metricsStr != lastHudMetrics) {
-            lastHudMetrics = metricsStr
-            binding.hudMetricsText.text = metricsStr
-        }
-    }
-
     override fun onDestroy() {
-        hudHandler.removeCallbacks(hudTick)
+        hudController?.stop()
         prefsApp.unregisterOnSharedPreferenceChangeListener(this)
         try { requireContext().unregisterLocalReceiver(presetChangeReceiver) } catch (_: Exception) {}
         super.onDestroy()
-    }
-
-    private fun refreshQuickPresetStrip(force: Boolean) {
-        if (!::binding.isInitialized || !isAdded) return
-        val appCtx = requireContext().applicationContext
-        viewLifecycleOwner.lifecycleScope.launch {
-            val presetFiles = withContext(Dispatchers.IO) {
-                val dir = File(appCtx.getExternalFilesDir(null), "Presets")
-                dir.listFiles { f -> f.isFile && f.extension.equals("tar", ignoreCase = true) }
-                    ?.sortedBy { it.nameWithoutExtension.lowercase(Locale.ROOT) }
-                    ?: emptyList()
-            }
-            if (!isAdded || !::binding.isInitialized) return@launch
-            val names = presetFiles.map { it.nameWithoutExtension }
-            if (!force && names == lastPresetNames) return@launch
-            lastPresetNames = names
-
-            if (presetFiles.isEmpty()) {
-                binding.quickPresetStrip.isVisible = false
-                return@launch
-            }
-
-            val ctx = requireContext()
-            val surfaceColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorSurface)
-            val primaryColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
-            val outlineColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
-            val onSurface = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface)
-            val primaryContainer = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimaryContainer)
-
-            binding.quickPresetChips.removeAllViews()
-            presetFiles.forEach { file ->
-                val label = file.nameWithoutExtension
-                val isActive = label == activeQuickPresetName
-                val chip = Chip(ctx).apply {
-                    text = label
-                    isCheckable = true
-                    isChecked = isActive
-                    chipMinHeight = 32.dpToPx.toFloat()
-                    chipCornerRadius = 10.dpToPx.toFloat()
-                    chipStrokeWidth = 1.dpToPx.toFloat()
-                    chipStrokeColor = ColorStateList.valueOf(if (isActive) primaryColor else outlineColor)
-                    chipBackgroundColor = ColorStateList.valueOf(if (isActive) primaryContainer else surfaceColor)
-                    setTextColor(if (isActive) primaryColor else onSurface)
-                    textSize = 12f
-                    setEnsureMinTouchTargetSize(false)
-                    setOnClickListener {
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        loadQuickPreset(file.name, label)
-                    }
-                }
-                binding.quickPresetChips.addView(chip)
-            }
-            binding.quickPresetStrip.isVisible = true
-        }
-    }
-
-    private fun loadQuickPreset(fileName: String, displayName: String) {
-        val ctx = context ?: return
-        activeQuickPresetName = displayName
-        viewLifecycleOwner.lifecycleScope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                try {
-                    Preset(fileName).load()
-                    true
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Quick preset load failed: $fileName")
-                    false
-                }
-            }
-            if (!isAdded) return@launch
-            if (loaded) {
-                ctx.broadcastPresetLoadEvent()
-                ctx.toast(getString(R.string.filelibrary_preset_loaded, displayName), false)
-                refreshQuickPresetStrip(force = true)
-            } else {
-                ctx.toast(getString(R.string.filelibrary_preset_load_failed, displayName), false)
-            }
-        }
     }
 
     override fun onCreateView(
@@ -280,6 +78,19 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         savedInstanceState: Bundle?,
     ): View {
         binding = FragmentDspBinding.inflate(layoutInflater, container, false)
+
+        hudController = LiveHudController(
+            liveTelemetryCard = binding.liveTelemetryCard,
+            hudStatusDot = binding.hudStatusDot,
+            hudStatusText = binding.hudStatusText,
+            hudUnderrunBadge = binding.hudUnderrunBadge,
+            hudClipBadge = binding.hudClipBadge,
+            hudMetricsText = binding.hudMetricsText,
+            hudBypassBtn = binding.hudBypassBtn,
+            quickPresetStrip = binding.quickPresetStrip,
+            quickPresetChips = binding.quickPresetChips,
+            isAttached = { ::binding.isInitialized && isAdded },
+        )
 
         binding.translationNotice.setOnCloseClickListener(::hideTranslationNotice)
         binding.translationNotice.setOnRootClickListener {
@@ -296,7 +107,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
 
         binding.hudBypassBtn.setOnClickListener {
             requireContext().sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_TOGGLE_BYPASS))
-            hudHandler.postDelayed({ updateLiveHud() }, 50L)
+            hudController?.scheduleImmediateUpdate(50L)
         }
 
         binding.easyModeShowAllBtn.setOnClickListener {
@@ -312,7 +123,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         transition.enableTransitionType(LayoutTransition.CHANGING)
         binding.cardContainer.layoutTransition = transition
 
-        // Attach ONLY the core 7 Easy-mode DSP cards at startup (cuts cold-start RecyclerViews in half!)
+        // Attach ONLY the core Easy-mode DSP cards at startup (cuts cold-start RecyclerViews in half)
         val tx = childFragmentManager.beginTransaction()
         if (childFragmentManager.findFragmentById(R.id.card_output_control) == null) {
             tx.replace(R.id.card_output_control, PreferenceGroupFragment.newInstance(Constants.PREF_OUTPUT, R.xml.dsp_output_control_preferences))
@@ -327,7 +138,6 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         advancedFragmentsAttached = childFragmentManager.findFragmentById(R.id.card_compressor) != null
         tx.commit()
 
-        // Apply visibility and lazily attach optional/studio fragments only when enabled
         arrayOf(
             R.string.key_device_profiles_enable,
             R.string.key_appearance_advanced_mode,

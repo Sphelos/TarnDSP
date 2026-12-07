@@ -70,12 +70,8 @@ import me.timschneeberger.rootlessjamesdsp.utils.sdkAbove
 import org.koin.android.ext.android.inject
 import timber.log.Timber
 import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import kotlin.math.abs
-import kotlin.math.log10
 import kotlin.math.max
 
 
@@ -733,23 +729,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     notificationSessions,
                 )
 
-                val inBuf = ByteBuffer.allocateDirect(bufferSizeBytes).order(ByteOrder.nativeOrder())
-                val outBuf = ByteBuffer.allocateDirect(bufferSizeBytes).order(ByteOrder.nativeOrder())
-                val inFloatView = inBuf.asFloatBuffer()
-                val outFloatView = outBuf.asFloatBuffer()
-                val inShortView = inBuf.asShortBuffer()
-                val outShortView = outBuf.asShortBuffer()
+                val frameProcessor = AudioFrameProcessor(encoding, sampleRate, bufferSizeBytes, liveBypassed)
+                val inBuf = frameProcessor.inBuf
 
                 val silenceGateFramesThreshold = (sampleRate * 3) / 2 // 1.5s continuous silence
-                val crossfadeFrames = ((sampleRate * 12) / 1000).coerceAtLeast(128) // 12 ms click-free ramp
                 var silentFramesAccum = 0
                 var silenceGated = false
                 var consecutiveErrors = 0
-                var telemetryCounter = 0
-                var lastBypassState = liveBypassed
-                var bypassFadeRemaining = 0
-                var bypassFadeTarget = liveBypassed
-                var fadeInRemaining = crossfadeFrames
 
                 while (!isProcessorDisposing) {
                     if(recreateRecorderRequested) {
@@ -841,29 +827,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     val framesRead = bytesRead / frameSizeBytes
                     if (framesRead <= 0) continue
 
-                    // Fast decimated silence scan (every 8th stereo frame)
-                    var maxInAbs = 0f
-                    if (encoding == AudioEncoding.PcmShort) {
-                        val samples = framesRead * 2
-                        var i = 0
-                        while (i < samples) {
-                            val sL = abs(inShortView.get(i).toInt()) / 32768f
-                            val sR = abs(inShortView.get(i + 1).toInt()) / 32768f
-                            val m = max(sL, sR)
-                            if (m > maxInAbs) maxInAbs = m
-                            i += 16
-                        }
-                    } else {
-                        val samples = framesRead * 2
-                        var i = 0
-                        while (i < samples) {
-                            val sL = abs(inFloatView.get(i))
-                            val sR = abs(inFloatView.get(i + 1))
-                            val m = max(sL, sR)
-                            if (m > maxInAbs) maxInAbs = m
-                            i += 16
-                        }
-                    }
+                    val maxInAbs = frameProcessor.scanInputPeakAbs(framesRead)
 
                     if (maxInAbs < 1e-6f) {
                         silentFramesAccum += framesRead
@@ -892,7 +856,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         silenceGated = false
                         liveIdleGated = false
                         if (wasIdle) {
-                            fadeInRemaining = crossfadeFrames
+                            frameProcessor.requestFadeIn()
                             if (notifLiveMonitor && isScreenInteractive) {
                                 scheduleLiveNotifIfNeeded(immediate = true)
                             }
@@ -900,133 +864,17 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     }
 
                     // Resume track if paused/stopped
-                    if(track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                    if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
                         track.play()
                     }
 
-                    // Detect bypass toggles & preset/IR reloads for click-free 12 ms crossfades
-                    val curBypass = liveBypassed
-                    if (curBypass != lastBypassState) {
-                        bypassFadeTarget = curBypass
-                        bypassFadeRemaining = crossfadeFrames
-                        lastBypassState = curBypass
-                    }
-                    if (fadeInRequested) {
-                        fadeInRequested = false
-                        if (!curBypass) {
-                            fadeInRemaining = crossfadeFrames
-                        }
-                    }
-
-                    // Zero-copy native DSP processing (force-process during 12 ms bypass crossfade so we can blend wet <-> dry smoothly)
-                    val needWet = !curBypass || bypassFadeRemaining > 0
-                    val processed = if (needWet) {
-                        if (encoding == AudioEncoding.PcmShort) {
-                            engine.processInt16Direct(inBuf, outBuf, framesRead, forceProcess = true)
-                        } else {
-                            engine.processFloatDirect(inBuf, outBuf, framesRead, forceProcess = true)
-                        }
-                    } else {
-                        false
-                    }
-
-                    // Apply click-free 12 ms linear crossfade between dry (inBuf) and wet (outBuf)
-                    if (processed && bypassFadeRemaining > 0) {
-                        val nFade = minOf(framesRead, bypassFadeRemaining)
-                        val startDone = crossfadeFrames - bypassFadeRemaining
-                        val invLen = 1f / crossfadeFrames.toFloat()
-                        if (encoding == AudioEncoding.PcmShort) {
-                            for (f in 0 until nFade) {
-                                val t = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
-                                val wetGain = if (bypassFadeTarget) 1f - t else t
-                                val dryGain = 1f - wetGain
-                                val idx = f * 2
-                                val l = (inShortView.get(idx) * dryGain + outShortView.get(idx) * wetGain).toInt().coerceIn(-32768, 32767)
-                                val r = (inShortView.get(idx + 1) * dryGain + outShortView.get(idx + 1) * wetGain).toInt().coerceIn(-32768, 32767)
-                                outShortView.put(idx, l.toShort())
-                                outShortView.put(idx + 1, r.toShort())
-                            }
-                            if (bypassFadeTarget && nFade < framesRead) {
-                                for (idx in (nFade * 2) until (framesRead * 2)) {
-                                    outShortView.put(idx, inShortView.get(idx))
-                                }
-                            }
-                        } else {
-                            for (f in 0 until nFade) {
-                                val t = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
-                                val wetGain = if (bypassFadeTarget) 1f - t else t
-                                val dryGain = 1f - wetGain
-                                val idx = f * 2
-                                outFloatView.put(idx, inFloatView.get(idx) * dryGain + outFloatView.get(idx) * wetGain)
-                                outFloatView.put(idx + 1, inFloatView.get(idx + 1) * dryGain + outFloatView.get(idx + 1) * wetGain)
-                            }
-                            if (bypassFadeTarget && nFade < framesRead) {
-                                for (idx in (nFade * 2) until (framesRead * 2)) {
-                                    outFloatView.put(idx, inFloatView.get(idx))
-                                }
-                            }
-                        }
-                        bypassFadeRemaining -= nFade
-                    } else if (processed && fadeInRemaining > 0) {
-                        val nFade = minOf(framesRead, fadeInRemaining)
-                        val startDone = crossfadeFrames - fadeInRemaining
-                        val invLen = 1f / crossfadeFrames.toFloat()
-                        if (encoding == AudioEncoding.PcmShort) {
-                            for (f in 0 until nFade) {
-                                val g = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
-                                val idx = f * 2
-                                outShortView.put(idx, (outShortView.get(idx) * g).toInt().toShort())
-                                outShortView.put(idx + 1, (outShortView.get(idx + 1) * g).toInt().toShort())
-                            }
-                        } else {
-                            for (f in 0 until nFade) {
-                                val g = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
-                                val idx = f * 2
-                                outFloatView.put(idx, outFloatView.get(idx) * g)
-                                outFloatView.put(idx + 1, outFloatView.get(idx + 1) * g)
-                            }
-                        }
-                        fadeInRemaining -= nFade
-                    }
-
-                    val writeBuf = if (processed) outBuf else inBuf
+                    val triggerFade = fadeInRequested
+                    if (triggerFade) fadeInRequested = false
+                    val writeBuf = frameProcessor.processChunk(framesRead, liveBypassed, triggerFade, engine)
                     val writeBytes = framesRead * frameSizeBytes
 
-                    // Decimated live peak/clip + real limiter gain-reduction meter, ONLY when HUD or live notification is watching!
                     val needTelemetry = liveHudActive || (notifLiveMonitor && notifShowMeters && isScreenInteractive)
-                    if (needTelemetry && (++telemetryCounter and 1) == 0) {
-                        var peakL = 0f
-                        var peakR = 0f
-                        val samples = framesRead * 2
-                        if (encoding == AudioEncoding.PcmShort) {
-                            val view = if (processed) outShortView else inShortView
-                            var i = 0
-                            while (i < samples) {
-                                val l = abs(view.get(i).toInt()) / 32768f
-                                val r = abs(view.get(i + 1).toInt()) / 32768f
-                                if (l > peakL) peakL = l
-                                if (r > peakR) peakR = r
-                                i += 16
-                            }
-                        } else {
-                            val view = if (processed) outFloatView else inFloatView
-                            var i = 0
-                            while (i < samples) {
-                                val l = abs(view.get(i))
-                                val r = abs(view.get(i + 1))
-                                if (l > peakL) peakL = l
-                                if (r > peakR) peakR = r
-                                i += 16
-                            }
-                        }
-                        val limGr = if (processed) engine.getLimiterGainReductionDb() else 0f
-                        livePeakLeftDb = if (peakL > 1e-5f) (20f * log10(peakL)) else -96f
-                        livePeakRightDb = if (peakR > 1e-5f) (20f * log10(peakR)) else -96f
-                        liveLimiterGrDb = limGr
-                        liveClipping = peakL >= 0.995f || peakR >= 0.995f || limGr <= -2.5f
-                        val curUnderruns = try { track.underrunCount - initialUnderruns } catch (_: Exception) { 0 }
-                        liveUnderruns = if (curUnderruns > 0) curUnderruns else 0
-                    }
+                    frameProcessor.updateTelemetryIfWatched(framesRead, needTelemetry, track, initialUnderruns, engine)
 
                     writeBuf.position(0)
                     writeBuf.limit(writeBytes)
@@ -1187,23 +1035,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 applyEffectiveBypassState()
 
                 val initialUnderruns = try { track.underrunCount } catch (_: Exception) { 0 }
-                val inBuf = ByteBuffer.allocateDirect(bufferSizeBytes).order(ByteOrder.nativeOrder())
-                val outBuf = ByteBuffer.allocateDirect(bufferSizeBytes).order(ByteOrder.nativeOrder())
-                val inFloatView = inBuf.asFloatBuffer()
-                val outFloatView = outBuf.asFloatBuffer()
-                val inShortView = inBuf.asShortBuffer()
-                val outShortView = outBuf.asShortBuffer()
+                val frameProcessor = AudioFrameProcessor(encoding, sampleRate, bufferSizeBytes, liveBypassed)
+                val inBuf = frameProcessor.inBuf
 
                 val silenceGateFramesThreshold = (sampleRate * 3) / 2 // 1.5s continuous silence -> pause AudioTrack
                 val deepSleepFramesThreshold = sampleRate * 3 // 3.0s continuous silence -> release AudioPolicy & sleep at 0% CPU
-                val crossfadeFrames = ((sampleRate * 12) / 1000).coerceAtLeast(128)
                 var silentFramesAccum = 0
                 var silenceGated = false
-                var telemetryCounter = 0
-                var lastBypassState = liveBypassed
-                var bypassFadeRemaining = 0
-                var bypassFadeTarget = liveBypassed
-                var fadeInRemaining = crossfadeFrames
                 var lastAppliedExcludedUids: IntArray? = null
                 submixSuspended = false
                 submixHasActivePlayback = audioManager.activePlaybackConfigurations.any { cfg ->
@@ -1321,7 +1159,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         inStream = FileInputStream(readFd!!.fileDescriptor)
                         silentFramesAccum = 0
                         silenceGated = false
-                        fadeInRemaining = crossfadeFrames
+                        frameProcessor.requestFadeIn()
                         ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = true)
                     }
 
@@ -1347,28 +1185,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     val framesRead = totalBytes / frameSizeBytes
                     if (framesRead <= 0) continue
 
-                    // Fast decimated silence scan
-                    var maxInAbs = 0f
-                    val samples = framesRead * 2
-                    if (encoding == AudioEncoding.PcmShort) {
-                        var i = 0
-                        while (i < samples) {
-                            val sL = abs(inShortView.get(i).toInt()) / 32768f
-                            val sR = abs(inShortView.get(i + 1).toInt()) / 32768f
-                            val m = max(sL, sR)
-                            if (m > maxInAbs) maxInAbs = m
-                            i += 16
-                        }
-                    } else {
-                        var i = 0
-                        while (i < samples) {
-                            val sL = abs(inFloatView.get(i))
-                            val sR = abs(inFloatView.get(i + 1))
-                            val m = max(sL, sR)
-                            if (m > maxInAbs) maxInAbs = m
-                            i += 16
-                        }
-                    }
+                    val maxInAbs = frameProcessor.scanInputPeakAbs(framesRead)
 
                     if (maxInAbs < 1e-6f) {
                         silentFramesAccum += framesRead
@@ -1403,7 +1220,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         silenceGated = false
                         liveIdleGated = false
                         if (wasIdle) {
-                            fadeInRemaining = crossfadeFrames
+                            frameProcessor.requestFadeIn()
                             if (notifLiveMonitor && isScreenInteractive) {
                                 scheduleLiveNotifIfNeeded(immediate = true)
                             }
@@ -1414,117 +1231,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         track.play()
                     }
 
-                    // 12 ms click-free crossfade on Bypass or preset reload
-                    val curBypass = liveBypassed
-                    if (curBypass != lastBypassState) {
-                        bypassFadeTarget = curBypass
-                        bypassFadeRemaining = crossfadeFrames
-                        lastBypassState = curBypass
-                    }
-                    if (fadeInRequested) {
-                        fadeInRequested = false
-                        if (!curBypass) fadeInRemaining = crossfadeFrames
-                    }
-
-                    val needWet = !curBypass || bypassFadeRemaining > 0
-                    val processed = if (needWet) {
-                        if (encoding == AudioEncoding.PcmShort) {
-                            engine.processInt16Direct(inBuf, outBuf, framesRead, forceProcess = true)
-                        } else {
-                            engine.processFloatDirect(inBuf, outBuf, framesRead, forceProcess = true)
-                        }
-                    } else {
-                        false
-                    }
-
-                    if (processed && bypassFadeRemaining > 0) {
-                        val nFade = minOf(framesRead, bypassFadeRemaining)
-                        val startDone = crossfadeFrames - bypassFadeRemaining
-                        val invLen = 1f / crossfadeFrames.toFloat()
-                        if (encoding == AudioEncoding.PcmShort) {
-                            for (f in 0 until nFade) {
-                                val t = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
-                                val wetGain = if (bypassFadeTarget) 1f - t else t
-                                val dryGain = 1f - wetGain
-                                val idx = f * 2
-                                outShortView.put(idx, (inShortView.get(idx) * dryGain + outShortView.get(idx) * wetGain).toInt().coerceIn(-32768, 32767).toShort())
-                                outShortView.put(idx + 1, (inShortView.get(idx + 1) * dryGain + outShortView.get(idx + 1) * wetGain).toInt().coerceIn(-32768, 32767).toShort())
-                            }
-                            if (bypassFadeTarget && nFade < framesRead) {
-                                for (idx in (nFade * 2) until samples) outShortView.put(idx, inShortView.get(idx))
-                            }
-                        } else {
-                            for (f in 0 until nFade) {
-                                val t = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
-                                val wetGain = if (bypassFadeTarget) 1f - t else t
-                                val dryGain = 1f - wetGain
-                                val idx = f * 2
-                                outFloatView.put(idx, inFloatView.get(idx) * dryGain + outFloatView.get(idx) * wetGain)
-                                outFloatView.put(idx + 1, inFloatView.get(idx + 1) * dryGain + outFloatView.get(idx + 1) * wetGain)
-                            }
-                            if (bypassFadeTarget && nFade < framesRead) {
-                                for (idx in (nFade * 2) until samples) outFloatView.put(idx, inFloatView.get(idx))
-                            }
-                        }
-                        bypassFadeRemaining -= nFade
-                    } else if (processed && fadeInRemaining > 0) {
-                        val nFade = minOf(framesRead, fadeInRemaining)
-                        val startDone = crossfadeFrames - fadeInRemaining
-                        val invLen = 1f / crossfadeFrames.toFloat()
-                        if (encoding == AudioEncoding.PcmShort) {
-                            for (f in 0 until nFade) {
-                                val g = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
-                                val idx = f * 2
-                                outShortView.put(idx, (outShortView.get(idx) * g).toInt().toShort())
-                                outShortView.put(idx + 1, (outShortView.get(idx + 1) * g).toInt().toShort())
-                            }
-                        } else {
-                            for (f in 0 until nFade) {
-                                val g = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
-                                val idx = f * 2
-                                outFloatView.put(idx, outFloatView.get(idx) * g)
-                                outFloatView.put(idx + 1, outFloatView.get(idx + 1) * g)
-                            }
-                        }
-                        fadeInRemaining -= nFade
-                    }
-
-                    val writeBuf = if (processed) outBuf else inBuf
+                    val triggerFade = fadeInRequested
+                    if (triggerFade) fadeInRequested = false
+                    val writeBuf = frameProcessor.processChunk(framesRead, liveBypassed, triggerFade, engine)
                     val writeBytes = framesRead * frameSizeBytes
 
                     val needTelemetry = liveHudActive || (notifLiveMonitor && notifShowMeters && isScreenInteractive)
-                    if (needTelemetry && (++telemetryCounter and 1) == 0) {
-                        var peakL = 0f
-                        var peakR = 0f
-                        if (encoding == AudioEncoding.PcmShort) {
-                            val view = if (processed) outShortView else inShortView
-                            var i = 0
-                            while (i < samples) {
-                                val l = abs(view.get(i).toInt()) / 32768f
-                                val r = abs(view.get(i + 1).toInt()) / 32768f
-                                if (l > peakL) peakL = l
-                                if (r > peakR) peakR = r
-                                i += 16
-                            }
-                        } else {
-                            val view = if (processed) outFloatView else inFloatView
-                            var i = 0
-                            while (i < samples) {
-                                val l = abs(view.get(i))
-                                val r = abs(view.get(i + 1))
-                                if (l > peakL) peakL = l
-                                if (r > peakR) peakR = r
-                                i += 16
-                            }
-                        }
-                        val limGr = if (processed) engine.getLimiterGainReductionDb() else 0f
-                        livePeakLeftDb = if (peakL > 1e-5f) (20f * log10(peakL)) else -96f
-                        livePeakRightDb = if (peakR > 1e-5f) (20f * log10(peakR)) else -96f
-                        liveLimiterGrDb = limGr
-                        liveClipping = peakL >= 0.995f || peakR >= 0.995f || limGr <= -2.5f
-                        val curUnderruns = try { track.underrunCount - initialUnderruns } catch (_: Exception) { 0 }
-                        liveUnderruns = if (curUnderruns > 0) curUnderruns else 0
-                    }
+                    frameProcessor.updateTelemetryIfWatched(framesRead, needTelemetry, track, initialUnderruns, engine)
 
                     writeBuf.position(0)
                     writeBuf.limit(writeBytes)
