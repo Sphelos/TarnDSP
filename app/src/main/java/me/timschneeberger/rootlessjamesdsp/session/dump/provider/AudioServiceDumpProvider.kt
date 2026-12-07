@@ -19,41 +19,36 @@ class AudioServiceDumpProvider : ISessionDumpProvider {
     }
 
     private fun process(context: Context, dump: String): ISessionInfoDump {
-
-        // API 29 (No session id)
-        val playbackConfRegex29 = """ID:\d+.*u\/pid:(\d+)\/(\d+).*usage=(\w+).*content=(\w+)""".toRegex()
-        // API 30 (No session id)
-        val playbackConfRegex30 = """AudioPlaybackConfiguration.*u\/pid:(\d+)\/(\d+).*usage=(\w+).*content=(\w+)""".toRegex()
-        // API 31+
-        val playbackConfRegex31 = """AudioPlaybackConfiguration.*u\/pid:(\d+)\/(\d+).*usage=(\w+).*content=(\w+).*sessionId:(\d+)""".toRegex()
-
-        val sidPidLookupMap = mutableMapOf<Int /* pid */, Int /* sid */>()
-        val globalSessionRefs = AudioFlingerServiceDumpUtils.dump(context)
-        globalSessionRefs?.forEach {
-            if(sidPidLookupMap.contains(it.pid))
-            {
-                Timber.w("SID/PID map: Duplicated PID (pid=${it.pid}; sid=${it.sid})")
-            }
-            else
-            {
-                Timber.d("SID/PID map: AudioFlinger: pid=${it.pid}; sid=${it.sid}")
-            }
-
-            sidPidLookupMap[it.pid] = it.sid
-        }
-
         val sessions = hashMapOf<Int, AudioSessionDumpEntry>()
 
-        var matches = playbackConfRegex31.findAll(dump)
-        // Fallbacks
-        if(matches.count() <= 0)
-            matches = playbackConfRegex30.findAll(dump)
-        if(matches.count() <= 0)
-            matches = playbackConfRegex29.findAll(dump)
+        var matches = playbackConfRegex31.findAll(dump).toList()
+        var needsAudioFlingerFallback = false
+        if (matches.isEmpty()) {
+            matches = playbackConfRegex30.findAll(dump).toList()
+            needsAudioFlingerFallback = true
+        }
+        if (matches.isEmpty()) {
+            matches = playbackConfRegex29.findAll(dump).toList()
+            needsAudioFlingerFallback = true
+        }
 
-        // Note: API 29 & 30 lack a session id
+        // Only dump media.audio_flinger if sessionId wasn't already present (API 29/30)
+        val sidPidLookupMap = mutableMapOf<Int /* pid */, Int /* sid */>()
+        if (needsAudioFlingerFallback && matches.isNotEmpty()) {
+            val globalSessionRefs = AudioFlingerServiceDumpUtils.dump(context)
+            globalSessionRefs?.forEach {
+                sidPidLookupMap[it.pid] = it.sid
+            }
+        }
+
         matches.forEach next@ {
             try {
+                // Skip inactive/paused/stopped/idle tracks when state is present (Android 12+)
+                val line = it.value
+                if (line.contains("state:") && !line.contains("state:started")) {
+                    return@next
+                }
+
                 var uid: Int? = null
                 var pid: Int? = null
                 var usage: String? = null
@@ -81,16 +76,14 @@ class AudioServiceDumpProvider : ISessionDumpProvider {
                 catch(ex: Exception) {
                     null
                 }
-                if(sid == null && sidPidLookupMap.contains(pid))
+                if((sid == null || sid == 0) && sidPidLookupMap.contains(pid))
                 {
                     // Fallback to SID/PID table from AudioFlinger
                     sid = sidPidLookupMap[pid]
-                    Timber.d("Falling back to SID lookup via AudioFlinger (p/uid=$pid/$uid; usage=$usage; content=$content) => sid=$sid")
                 }
 
-                if(sid == null)
+                if(sid == null || sid <= 0)
                 {
-                    Timber.e("Failed to determine session id for p/uid: $pid/$uid (usage=$usage; content=$content)")
                     return@next
                 }
 
@@ -121,5 +114,10 @@ class AudioServiceDumpProvider : ISessionDumpProvider {
 
     companion object {
         const val TARGET_SERVICE = "audio"
+
+        // Pre-compiled regexes (avoids recompilation on every poll)
+        private val playbackConfRegex29 = """ID:\d+.*u/pid:(\d+)/(\d+).*usage=(\w+).*content=(\w+)""".toRegex()
+        private val playbackConfRegex30 = """AudioPlaybackConfiguration.*u/pid:(\d+)/(\d+).*usage=(\w+).*content=(\w+)""".toRegex()
+        private val playbackConfRegex31 = """AudioPlaybackConfiguration.*u/pid:(\d+)/(\d+).*usage=(\w+).*content=(\w+).*sessionId:(\d+)""".toRegex()
     }
 }

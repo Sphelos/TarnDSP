@@ -6,8 +6,7 @@ import me.timschneeberger.rootlessjamesdsp.interop.structure.EelVmVariable
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import timber.log.Timber
-import java.util.Timer
-import kotlin.concurrent.schedule
+import java.nio.ByteBuffer
 
 class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspCallbacks? = null) : JamesDspBaseEngine(context, callbacks) {
     var handle: JamesDspHandle = JamesDspWrapper.alloc(callbacks ?: DummyCallbacks())
@@ -19,6 +18,7 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
             context.sendLocalBroadcast(Intent(Constants.ACTION_SAMPLE_RATE_UPDATED))
         }
         get() = super.sampleRate
+    @Volatile
     override var enabled: Boolean = true
 
     init {
@@ -27,14 +27,33 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
     }
 
     override fun close() {
+        super.close()
         val oldHandle = handle
         handle = 0
 
-        // Make sure ongoing async calls to native have enough time to finish
-        Timer().schedule(100) {
+        if (oldHandle != 0L) {
             JamesDspWrapper.free(oldHandle)
             Timber.d("Handle $oldHandle has been freed")
         }
+    }
+
+    // Zero-copy direct ByteBuffer processing
+    fun processFloatDirect(input: ByteBuffer, output: ByteBuffer, frames: Int): Boolean {
+        val h = handle
+        if (!enabled || h == 0L || frames <= 0) {
+            return false
+        }
+        JamesDspWrapper.processFloatDirect(h, input, output, frames)
+        return true
+    }
+
+    fun processInt16Direct(input: ByteBuffer, output: ByteBuffer, frames: Int): Boolean {
+        val h = handle
+        if (!enabled || h == 0L || frames <= 0) {
+            return false
+        }
+        JamesDspWrapper.processInt16Direct(h, input, output, frames)
+        return true
     }
 
     // Processing

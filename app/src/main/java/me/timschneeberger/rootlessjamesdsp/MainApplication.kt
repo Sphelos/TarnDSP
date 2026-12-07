@@ -119,7 +119,7 @@ open class MainApplication : Application(), SharedPreferences.OnSharedPreference
                 FileLoggerTree.Builder()
                     .withFileName("application.log")
                     .withDirName(this.cacheDir.absolutePath)
-                    .withMinPriority(Log.VERBOSE)
+                    .withMinPriority(if (BuildConfig.DEBUG) Log.DEBUG else Log.WARN)
                     .withSizeLimit(2 * 1000000)
                     .withFileLimit(1)
                     .appendToFile(false)

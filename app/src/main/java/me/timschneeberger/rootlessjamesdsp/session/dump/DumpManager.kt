@@ -61,22 +61,40 @@ class DumpManager constructor(val context: Context): KoinComponent {
             Timber.e(ex)
         }
 
-        if(!allowFallback || (dump != null && dump.sessions.isNotEmpty()))
-        {
+        // A non-null dump with empty sessions is a valid "idle / no playback" result!
+        // Returning null here previously prevented RootlessSessionManager from clearing
+        // stale sessions and broke suspend-on-idle permanently.
+        if (dump != null && (!allowFallback || dump.sessions.isNotEmpty())) {
             return dump
         }
 
-        availableDumpMethods.forEach {
-                Timber.d("Falling back to method: ${it.key.name}")
+        var firstValidEmpty: ISessionInfoDump? = dump
 
-                if(it.key != activeDumpMethod)
-                {
-                    dump = it.value.dump(context)
+        if (allowFallback) {
+            availableDumpMethods.forEach {
+                if (it.key == activeDumpMethod || it.key == Method.AudioFlingerService) {
+                    return@forEach
                 }
-                if(dump != null && dump!!.sessions.isNotEmpty())
-                {
-                    return dump
+                Timber.d("Falling back to method: ${it.key.name}")
+                val fallback = try {
+                    it.value.dump(context)
+                } catch (ex: Exception) {
+                    Timber.e(ex, "Fallback dump failed for ${it.key.name}")
+                    null
                 }
+                if (fallback != null) {
+                    if (fallback.sessions.isNotEmpty()) {
+                        return fallback
+                    }
+                    if (firstValidEmpty == null) {
+                        firstValidEmpty = fallback
+                    }
+                }
+            }
+        }
+
+        if (firstValidEmpty != null) {
+            return firstValidEmpty
         }
 
         Timber.e("Failed to find session info using any method")

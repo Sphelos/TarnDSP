@@ -19,25 +19,23 @@ object DumpUtils {
             return null
 
         try {
-            val pipe = ParcelFileDescriptor.createPipe()
-            val readPipe = pipe[0]
-            val writePipe = pipe[1]
-
             val serviceBinder = SystemServiceHelper.getSystemService(service)
             if (serviceBinder == null) {
                 Timber.wtf("Service '$service' does not exist")
                 return null
             }
-            serviceBinder.dumpAsync(writePipe.fileDescriptor, args)
-            writePipe.close()
 
-            val fd = FileInputStream(readPipe.fileDescriptor)
-            val reader = InputStreamReader(fd, "UTF-8")
-            val dump = reader.readText()
-            reader.close()
-            readPipe.close()
-            fd.close()
-            return dump
+            val pipe = ParcelFileDescriptor.createPipe()
+            pipe[0].use { readPipe ->
+                pipe[1].use { writePipe ->
+                    serviceBinder.dumpAsync(writePipe.fileDescriptor, args)
+                }
+                FileInputStream(readPipe.fileDescriptor).use { fd ->
+                    InputStreamReader(fd, Charsets.UTF_8).use { reader ->
+                        return reader.readText()
+                    }
+                }
+            }
         }
         catch (ex: IOException)
         {

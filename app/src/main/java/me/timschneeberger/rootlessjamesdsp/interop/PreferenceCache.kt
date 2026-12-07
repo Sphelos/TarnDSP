@@ -49,12 +49,11 @@ class PreferenceCache(val context: Context) {
     }
 
     companion object {
-        @Suppress("DEPRECATION")
         fun getPreferences(
             context: Context,
             namespace: String,
         ): SharedPreferences {
-            return context.getSharedPreferences(namespace, Context.MODE_MULTI_PROCESS)
+            return context.getSharedPreferences(namespace, Context.MODE_PRIVATE)
         }
 
         @Suppress("UNCHECKED_CAST")

@@ -20,6 +20,8 @@ import androidx.core.content.getSystemService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -56,10 +58,11 @@ abstract class BaseSessionManager(protected val context: Context) : DumpManager.
         }
     private var pollingTimeout = 3000L
 
-    // Polling job
+    // Polling job (runs off main thread to avoid UI jank during binder dumps)
     private val pollingMutex = Mutex()
-    private val pollingScope = CoroutineScope(Dispatchers.Main)
+    private val pollingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var continuousPollingJob: Job? = null
+    private var debouncedPollJob: Job? = null
 
     // Callbacks
     private var audioPlaybackCallback: AudioManager.AudioPlaybackCallback? = null
@@ -79,7 +82,11 @@ abstract class BaseSessionManager(protected val context: Context) : DumpManager.
                 super.onPlaybackConfigChanged(configs)
 
                 Timber.d("Playback config changed")
-                pollOnce(false)
+                debouncedPollJob?.cancel()
+                debouncedPollJob = pollingScope.launch {
+                    delay(150L)
+                    pollSessionDump(false)
+                }
             }
         }
         audioManager.registerAudioPlaybackCallback(audioPlaybackCallback!!, Handler(Looper.getMainLooper()))
@@ -104,6 +111,11 @@ abstract class BaseSessionManager(protected val context: Context) : DumpManager.
     open fun destroy()
     {
         Timber.d("Destroying SessionDumpManager")
+
+        continuousPollingJob?.cancel()
+        debouncedPollJob?.cancel()
+        pollingScope.cancel()
+        preferences.unregisterOnSharedPreferenceChangeListener(preferencesListener)
 
         dumpManager.unregisterOnDumpMethodChangeListener(this)
 

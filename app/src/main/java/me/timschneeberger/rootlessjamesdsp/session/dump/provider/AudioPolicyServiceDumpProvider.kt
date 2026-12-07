@@ -21,30 +21,26 @@ class AudioPolicyServiceDumpProvider : ISessionDumpProvider {
     }
 
     private fun process(context: Context, dump: String): ISessionInfoDump {
-        // API 29+
-        val sessionRegex = """Session Id:\s*(\d+)\s+UID:\s*(\d+)[\S\s]*?Attributes:[\S\s]*?Content type:\s*(\w+)\s*Usage:\s*(\w+)""".toRegex()
-        // API 33+
-        val sessionRegex33 = """Session ID:\s*(\d+);\s*uid \s*(\d+);[\S\s]*?Attributes:[\S\s]*?Content type:\s*(\w+)\s*Usage:\s*(\w+)""".toRegex()
-        // General
-        val captureAllowedRegex = """allowPlaybackCapture=(\S+)(?:\s*,).+packageName=(\S+)""".toRegex()
-
         val sessions = hashMapOf<Int, AudioSessionDumpEntry>()
 
-        var matches = sessionRegex.findAll(dump)
-        if(matches.count() <= 0)
-        {
-            matches = sessionRegex33.findAll(dump)
+        var matches = sessionRegex33.findAll(dump).toList()
+        if (matches.isEmpty()) {
+            matches = sessionRegex.findAll(dump).toList()
         }
 
         matches.forEach next@ {
             try {
+                // Skip inactive sessions and our own remote-submix capture input
+                val block = it.value
+                if (block.contains("State: Inactive") || block.contains("AUDIO_SOURCE_REMOTE_SUBMIX")) {
+                    return@next
+                }
                 val sid = it.groups[1]?.value?.toInt()
                 val uid = it.groups[2]?.value?.toInt()
                 val content = it.groups[3]?.value ?: "CONTENT_TYPE_UNKNOWN"
                 val usage = it.groups[4]?.value
-                if(sid == null || uid == null || usage == null)
+                if(sid == null || sid <= 0 || uid == null || usage == null)
                 {
-                    Timber.e("Incomplete match at '${it.value}': uid=$uid; sid=$sid; content=$content; usage=$usage")
                     return@next
                 }
 
@@ -87,5 +83,9 @@ class AudioPolicyServiceDumpProvider : ISessionDumpProvider {
     companion object
     {
         const val TARGET_SERVICE = "media.audio_policy"
+
+        private val sessionRegex = """Session Id:\s*(\d+)\s+UID:\s*(\d+)[\S\s]*?Attributes:[\S\s]*?Content type:\s*(\w+)\s*Usage:\s*(\w+)""".toRegex()
+        private val sessionRegex33 = """Session ID:\s*(\d+);\s*uid \s*(\d+);[\S\s]*?Attributes:[\S\s]*?Content type:\s*(\w+)\s*Usage:\s*(\w+)""".toRegex()
+        private val captureAllowedRegex = """allowPlaybackCapture=(\S+)(?:\s*,).+packageName=(\S+)""".toRegex()
     }
 }

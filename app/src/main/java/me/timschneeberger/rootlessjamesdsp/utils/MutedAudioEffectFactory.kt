@@ -38,7 +38,15 @@ class MutedAudioEffectFactory {
             muteEffect = when (type) {
                 MuteEffects.DynamicsProcessing -> {
                     sdkAbove<AudioEffect?>(VERSION_CODES.P) {
-                        with(DynamicsProcessing(Int.MAX_VALUE, sid, null)) {
+                        val minimalConfig = DynamicsProcessing.Config.Builder(
+                            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                            2,
+                            false, 0,
+                            false, 0,
+                            false, 0,
+                            false
+                        ).build()
+                        with(DynamicsProcessing(Int.MAX_VALUE, sid, minimalConfig)) {
                             setInputGainAllChannelsTo(-200f)
                             this
                         }
