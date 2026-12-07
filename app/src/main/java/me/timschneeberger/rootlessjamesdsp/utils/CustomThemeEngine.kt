@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import androidx.annotation.ColorInt
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.ColorResourcesOverride
@@ -21,6 +22,10 @@ object CustomThemeEngine {
     const val DEFAULT_ACCENT = "#D9945E"
     const val DEFAULT_SECONDARY = "#7BA8A0"
     const val DEFAULT_CANVAS = "#16191C"
+
+    /** ColorResourcesOverride uses Android 11+ (API 30) ResourcesLoader. */
+    val isSupported: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     data class CustomPalette(
         val name: String,
@@ -221,12 +226,14 @@ object CustomThemeEngine {
 
     @SuppressLint("RestrictedApi")
     fun applyToActivity(context: Context, prefs: Preferences.App, isAmoled: Boolean) {
+        if (!isSupported) return
         val override = ColorResourcesOverride.getInstance() ?: return
         override.applyIfPossible(context, buildColorMap(context, prefs, isAmoled))
     }
 
     @SuppressLint("RestrictedApi")
     fun wrapPreviewContext(context: Context, prefs: Preferences.App, isAmoled: Boolean): Context {
+        if (!isSupported) return context
         val override = ColorResourcesOverride.getInstance() ?: return context
         return override.wrapContextIfPossible(context, buildColorMap(context, prefs, isAmoled))
     }

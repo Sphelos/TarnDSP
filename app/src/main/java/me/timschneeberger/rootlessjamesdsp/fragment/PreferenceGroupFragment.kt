@@ -7,12 +7,19 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.XmlRes
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.Slider
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
+import java.util.Locale
 import androidx.preference.Preference
 import androidx.preference.Preference.SummaryProvider
 import androidx.preference.PreferenceFragmentCompat
@@ -77,38 +84,101 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
             ?: (ctx.applicationContext as MainApplication).engineSampleRate.roundToInt())
             .takeIf { it in 44100..48000 } ?: 48000
 
-        ctx.toast(getString(R.string.convolver_autoeq_generating), false)
-        lifecycleScope.launch {
-            val savedFile = withContext(Dispatchers.IO) {
-                AutoEqImpulseGenerator.generateAndSaveWav(
-                    convolverDir = convolverDir,
-                    profileName = name,
-                    profileSource = source,
-                    graphicEqString = profile,
-                    sampleRate = targetRate,
+        fun applyAutoEq(bassDb: Double, trebleDb: Double) {
+            ctx.toast(getString(R.string.convolver_autoeq_generating), false)
+            lifecycleScope.launch {
+                val savedFile = withContext(Dispatchers.IO) {
+                    AutoEqImpulseGenerator.generateAndSaveWav(
+                        convolverDir = convolverDir,
+                        profileName = name,
+                        profileSource = source,
+                        graphicEqString = profile,
+                        sampleRate = targetRate,
+                        bassShelfDb = bassDb,
+                        trebleShelfDb = trebleDb,
+                    )
+                }
+                if (!isAdded) return@launch
+                if (savedFile == null) {
+                    requireContext().toast(R.string.convolver_autoeq_failed, false)
+                    return@launch
+                }
+                val relPath = savedFile.toRelativeString(externalRoot)
+                val filePref = findPreference<FileLibraryPreference>(getString(R.string.key_convolver_file))
+                filePref?.refresh()
+                filePref?.value = relPath
+                findPreference<SwitchPreferenceGroup>(getString(R.string.key_convolver_enable))?.setValue(true)
+                preferenceManager.sharedPreferences?.edit()
+                    ?.putString(getString(R.string.key_convolver_file), relPath)
+                    ?.putBoolean(getString(R.string.key_convolver_enable), true)
+                    ?.apply()
+                requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
+                convolverStatusUpdater?.invoke()
+                requireContext().toast(
+                    getString(R.string.convolver_autoeq_applied, savedFile.nameWithoutExtension),
+                    false
                 )
             }
-            if (!isAdded) return@launch
-            if (savedFile == null) {
-                requireContext().toast(R.string.convolver_autoeq_failed, false)
-                return@launch
-            }
-            val relPath = savedFile.toRelativeString(externalRoot)
-            val filePref = findPreference<FileLibraryPreference>(getString(R.string.key_convolver_file))
-            filePref?.refresh()
-            filePref?.value = relPath
-            findPreference<SwitchPreferenceGroup>(getString(R.string.key_convolver_enable))?.setValue(true)
-            preferenceManager.sharedPreferences?.edit()
-                ?.putString(getString(R.string.key_convolver_file), relPath)
-                ?.putBoolean(getString(R.string.key_convolver_enable), true)
-                ?.apply()
-            requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
-            convolverStatusUpdater?.invoke()
-            requireContext().toast(
-                getString(R.string.convolver_autoeq_applied, savedFile.nameWithoutExtension),
-                false
-            )
         }
+
+        // Offer optional Warmth (bass shelf) & Air (treble shelf) baked directly into the synthesized IR
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22.dpToPx, 10.dpToPx, 22.dpToPx, 4.dpToPx)
+        }
+        val subtitle = TextView(ctx).apply {
+            text = getString(R.string.convolver_autoeq_tune_subtitle)
+            textSize = 13f
+            setPadding(0, 0, 0, 12.dpToPx)
+        }
+        box.addView(subtitle)
+
+        fun addShelfSlider(labelRes: Int, minVal: Float, maxVal: Float): Slider {
+            val header = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val titleTv = TextView(ctx).apply {
+                text = getString(labelRes)
+                textSize = 14f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val valTv = TextView(ctx).apply {
+                text = "0.0 dB"
+                textSize = 13f
+                typeface = android.graphics.Typeface.MONOSPACE
+            }
+            header.addView(titleTv)
+            header.addView(valTv)
+            box.addView(header)
+
+            val slider = Slider(ctx).apply {
+                valueFrom = minVal
+                valueTo = maxVal
+                stepSize = 0.5f
+                value = 0f
+                addOnChangeListener { _, v, _ ->
+                    valTv.text = String.format(Locale.ENGLISH, "%+.1f dB", v)
+                }
+            }
+            box.addView(slider)
+            return slider
+        }
+
+        val bassSlider = addShelfSlider(R.string.convolver_autoeq_tune_warmth, -6f, 6f)
+        val trebleSlider = addShelfSlider(R.string.convolver_autoeq_tune_air, -4f, 4f)
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(getString(R.string.convolver_autoeq_tune_title, name.ifBlank { "AutoEQ" }))
+            .setView(box)
+            .setPositiveButton(R.string.convolver_autoeq_tune_apply) { _, _ ->
+                applyAutoEq(bassSlider.value.toDouble(), trebleSlider.value.toDouble())
+            }
+            .setNeutralButton(R.string.convolver_autoeq_tune_flat) { _, _ ->
+                applyAutoEq(0.0, 0.0)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private val listener =

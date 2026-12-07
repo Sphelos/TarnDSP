@@ -38,22 +38,28 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
     }
 
     // Zero-copy direct ByteBuffer processing
-    fun processFloatDirect(input: ByteBuffer, output: ByteBuffer, frames: Int): Boolean {
+    fun processFloatDirect(input: ByteBuffer, output: ByteBuffer, frames: Int, forceProcess: Boolean = false): Boolean {
         val h = handle
-        if (!enabled || h == 0L || frames <= 0) {
+        if ((!enabled && !forceProcess) || h == 0L || frames <= 0) {
             return false
         }
         JamesDspWrapper.processFloatDirect(h, input, output, frames)
         return true
     }
 
-    fun processInt16Direct(input: ByteBuffer, output: ByteBuffer, frames: Int): Boolean {
+    fun processInt16Direct(input: ByteBuffer, output: ByteBuffer, frames: Int, forceProcess: Boolean = false): Boolean {
         val h = handle
-        if (!enabled || h == 0L || frames <= 0) {
+        if ((!enabled && !forceProcess) || h == 0L || frames <= 0) {
             return false
         }
         JamesDspWrapper.processInt16Direct(h, input, output, frames)
         return true
+    }
+
+    fun getLimiterGainReductionDb(): Float {
+        val h = handle
+        if (!enabled || h == 0L) return 0f
+        return JamesDspWrapper.getLimiterGainReductionDb(h)
     }
 
     // Processing

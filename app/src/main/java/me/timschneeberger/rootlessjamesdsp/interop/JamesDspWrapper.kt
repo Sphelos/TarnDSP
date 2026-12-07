@@ -25,6 +25,7 @@ object JamesDspWrapper {
     external fun processFloat(self: JamesDspHandle, input: FloatArray, output: FloatArray, offset: Int = -1, length: Int = -1)
     external fun processFloatDirect(self: JamesDspHandle, input: ByteBuffer, output: ByteBuffer, frames: Int)
     external fun processInt16Direct(self: JamesDspHandle, input: ByteBuffer, output: ByteBuffer, frames: Int)
+    external fun getLimiterGainReductionDb(self: JamesDspHandle): Float
 
     // Engine config
     external fun setSamplingRate(self: JamesDspHandle, sampleRate: Float, forceRefresh: Boolean)

@@ -3,6 +3,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.TypedArray
 import android.util.AttributeSet
+import android.util.TypedValue
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -48,12 +50,23 @@ class MaterialSeekbarPreference : Preference {
     var mUpdatesContinuously/* synthetic access */ = false
 
     var valueLabelOverride: ((Float) -> String)? = null
+    private var lastDraggedValue: Float = Float.NaN
 
     /**
      * Listener reacting to the [SeekBar] changing value by the user
      */
     private val mSeekBarChangeListener =
         Slider.OnChangeListener { slider, value, fromUser ->
+            if (fromUser && mMin < 0f && mMax > 0f && !lastDraggedValue.isNaN()) {
+                val crossedZero = (lastDraggedValue < 0f && value >= 0f) || (lastDraggedValue > 0f && value <= 0f)
+                val hitZero = value == 0f && lastDraggedValue != 0f
+                if (crossedZero || hitZero) {
+                    slider.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                }
+            }
+            if (fromUser) {
+                lastDraggedValue = value
+            }
             if (fromUser && mUpdatesContinuously || !mTrackingTouch) {
                 syncValueInternal(slider)
             } else {
@@ -64,10 +77,12 @@ class MaterialSeekbarPreference : Preference {
     private val mSeekBarTouchListener = object :  Slider.OnSliderTouchListener {
         override fun onStartTrackingTouch(seekBar: Slider) {
             mTrackingTouch = true
+            lastDraggedValue = seekBar.value
         }
 
         override fun onStopTrackingTouch(seekBar: Slider) {
             mTrackingTouch = false
+            lastDraggedValue = Float.NaN
             if (seekBar.value != mSeekBarValue) {
                 syncValueInternal(seekBar)
             }
@@ -182,28 +197,24 @@ class MaterialSeekbarPreference : Preference {
         updateLabelValue(mSeekBarValue)
         mSeekBar.isEnabled = isEnabled
 
-        this.setOnPreferenceClickListener {
+        val openNumberInput: () -> Unit = {
             context.showInputAlert(
-                LayoutInflater.from(context), 
+                LayoutInflater.from(context),
                 context.getString(R.string.slider_dialog_title),
                 title?.toString(),
                 "%.${mPrecision}f".format(Locale.ROOT, getValue()),
                 true,
                 mUnit
-            ) {
-                it ?: return@showInputAlert
+            ) { raw ->
+                raw ?: return@showInputAlert
                 try {
-                    if(mSeekBar.stepSize <= 0 || valueLandsOnTick(it.toFloat())) {
-                        setValue(it.toFloat())
+                    val parsed = raw.trim().replace(',', '.').toFloat()
+                    val clamped = parsed.coerceIn(mMin, mMax)
+                    val target = if (mSeekBar.stepSize > 0f) validateValue(clamped) else clamped
+                    if (callChangeListener(target)) {
+                        setValue(target)
                     }
-                    else {
-                        context.toast(
-                            context.getString(R.string.slider_dialog_step_error, mSeekBar.stepSize.roundToInt()),
-                            false
-                        )
-                    }
-                }
-                catch (ex: Exception) {
+                } catch (ex: Exception) {
                     Timber.e("Failed to parse number input")
                     Timber.d(ex)
                     context.toast(
@@ -212,6 +223,19 @@ class MaterialSeekbarPreference : Preference {
                     )
                 }
             }
+        }
+
+        mSeekBarValueTextView?.let { valueTv ->
+            val outValue = TypedValue()
+            if (context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, outValue, true)) {
+                valueTv.setBackgroundResource(outValue.resourceId)
+            }
+            valueTv.isClickable = true
+            valueTv.setOnClickListener { openNumberInput() }
+        }
+
+        this.setOnPreferenceClickListener {
+            openNumberInput()
             true
         }
     }

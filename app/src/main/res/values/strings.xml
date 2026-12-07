@@ -571,10 +571,10 @@
     <string name="info_benchmark_body">Runs a quick 3-second test on your phone\'s processor to pick the fastest math path for Convolver impulse files. Safe to leave off on modern phones since the built-in NEON engine is already fast.</string>
 
     <string name="info_notif_live_title">Live monitor in notification</string>
-    <string name="info_notif_live_body">Turns the status notification into a mini audio monitor showing sample rate, latency, dropped frames, and the app currently playing.\n\nTo save battery, it updates once per second only while your screen is on and music is playing — and pauses completely when the screen locks.</string>
+    <string name="info_notif_live_body">Turns the status notification into a live audio monitor showing sample rate, latency, dropped frames, and the app currently playing.\n\nBy default it updates only when playback starts, pauses, or switches apps (0% extra background wakeups).</string>
 
     <string name="info_notif_meters_title">Live L/R level meters</string>
-    <string name="info_notif_meters_body">Shows tiny left/right loudness bars and dB peaks inside the live notification, plus a CLIP tag if your EQ is pushing the volume too hard.</string>
+    <string name="info_notif_meters_body">Shows tiny left/right loudness bars and dB peaks inside the live notification every 2 seconds while your screen is on and music is playing.\n\nLeave off for lowest SystemUI battery use.</string>
 
     <string name="info_notif_pinned_title">Keep notification pinned</string>
     <string name="info_notif_pinned_body">Marks the notification as persistent so you cannot accidentally swipe it away from your shade. Note: Android 14+ still lets you hide notifications from system notification settings if you prefer.</string>
@@ -635,6 +635,12 @@
     <string name="convolver_autoeq_generating">Synthesizing 48 kHz minimum-phase impulse…</string>
     <string name="convolver_autoeq_applied">Loaded AutoEQ impulse: %1$s</string>
     <string name="convolver_autoeq_failed">Could not generate impulse response from AutoEQ profile</string>
+    <string name="convolver_autoeq_tune_title">Tune %1$s</string>
+    <string name="convolver_autoeq_tune_subtitle">Optional warmth &amp; air baked directly into one clean impulse file with automatic headroom.</string>
+    <string name="convolver_autoeq_tune_warmth">Warmth (105 Hz bass shelf)</string>
+    <string name="convolver_autoeq_tune_air">Air (8 kHz treble shelf)</string>
+    <string name="convolver_autoeq_tune_apply">Generate &amp; load</string>
+    <string name="convolver_autoeq_tune_flat">Stock target</string>
     <string name="theme_tealturquoise">Teal &amp; Turquoise</string>
     <string name="theme_yinyang">Yin &amp; Yang</string>
     <string name="theme_yotsuba">Yotsuba</string>

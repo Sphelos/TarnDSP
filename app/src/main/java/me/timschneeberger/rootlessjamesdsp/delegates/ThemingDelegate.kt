@@ -43,7 +43,10 @@ class ThemingDelegateImpl : ThemingDelegate, KoinComponent {
     override fun applyAppTheme(activity: Activity) {
         val isAmoled = preferences.get<Boolean>(R.string.key_appearance_pure_black)
         val isMonoFont = preferences.get<Boolean>(R.string.key_appearance_mono_font)
-        val appTheme = AppTheme.fromNameSafe(preferences.get<String>(R.string.key_appearance_app_theme))
+        var appTheme = AppTheme.fromNameSafe(preferences.get<String>(R.string.key_appearance_app_theme))
+        if (appTheme == AppTheme.CUSTOM && !CustomThemeEngine.isSupported) {
+            appTheme = AppTheme.SAILOR_TANGERINE
+        }
         if (appTheme == AppTheme.CUSTOM) {
             CustomThemeEngine.applyToActivity(activity, preferences, isAmoled)
         }

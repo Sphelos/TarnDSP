@@ -50,29 +50,42 @@ object AutoEqImpulseGenerator {
     fun synthesizeMinimumPhaseIr(
         graphicEqString: String,
         sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        bassShelfDb: Double = 0.0,
+        trebleShelfDb: Double = 0.0,
     ): FloatArray? {
         val points = parseGraphicEq(graphicEqString)
         if (points.size < 2) return null
 
         val logFreqs = DoubleArray(points.size) { ln(points[it].freqHz) }
         val gains = DoubleArray(points.size) { points[it].gainDb }
+        val bassDb = bassShelfDb.coerceIn(-6.0, 6.0)
+        val trebleDb = trebleShelfDb.coerceIn(-4.0, 4.0)
 
-        // Compute headroom offset so peak EQ boost stays below 0 dBFS
+        val half = FFT_SIZE / 2
+        val targetDb = DoubleArray(half + 1)
         var maxBoostDb = 0.0
-        for (g in gains) {
-            if (g > maxBoostDb) maxBoostDb = g
+        for (k in 0..half) {
+            val freq = if (k == 0) points.first().freqHz else (k.toDouble() * sampleRate) / FFT_SIZE
+            var db = interpolateLogDb(freq, logFreqs, gains)
+            if (abs(bassDb) > 1e-4) {
+                val r = freq / 105.0
+                db += bassDb / (1.0 + r * r)
+            }
+            if (abs(trebleDb) > 1e-4) {
+                val r = 8000.0 / max(freq, 20.0)
+                db += trebleDb / (1.0 + r * r)
+            }
+            targetDb[k] = db
+            if (db > maxBoostDb) maxBoostDb = db
         }
         val headroomDb = -(maxBoostDb + 0.3)
 
-        val half = FFT_SIZE / 2
         val re = DoubleArray(FFT_SIZE)
         val im = DoubleArray(FFT_SIZE)
         val dbToLn = ln(10.0) / 20.0
 
         for (k in 0..half) {
-            val freq = if (k == 0) points.first().freqHz else (k.toDouble() * sampleRate) / FFT_SIZE
-            val db = interpolateLogDb(freq, logFreqs, gains) + headroomDb
-            val logMag = db * dbToLn
+            val logMag = (targetDb[k] + headroomDb) * dbToLn
             re[k] = logMag
             if (k in 1 until half) {
                 re[FFT_SIZE - k] = logMag
@@ -138,10 +151,23 @@ object AutoEqImpulseGenerator {
         profileSource: String?,
         graphicEqString: String,
         sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        bassShelfDb: Double = 0.0,
+        trebleShelfDb: Double = 0.0,
     ): File? {
-        val ir = synthesizeMinimumPhaseIr(graphicEqString, sampleRate) ?: return null
+        val ir = synthesizeMinimumPhaseIr(graphicEqString, sampleRate, bassShelfDb, trebleShelfDb) ?: return null
         if (!convolverDir.exists()) convolverDir.mkdirs()
 
+        val tuneSuffix = buildString {
+            val hasB = abs(bassShelfDb) >= 0.05
+            val hasT = abs(trebleShelfDb) >= 0.05
+            if (hasB || hasT) {
+                append(" [")
+                if (hasB) append(String.format(java.util.Locale.ENGLISH, "B%+.1f", bassShelfDb))
+                if (hasB && hasT) append(" ")
+                if (hasT) append(String.format(java.util.Locale.ENGLISH, "T%+.1f", trebleShelfDb))
+                append("]")
+            }
+        }
         val rawLabel = buildString {
             append("AutoEQ - ")
             append(profileName.ifBlank { "Headphones" })
@@ -150,6 +176,7 @@ object AutoEqImpulseGenerator {
                 append(profileSource)
                 append(")")
             }
+            append(tuneSuffix)
         }
         val safeName = rawLabel
             .replace(Regex("[\\\\/:*?\"<>|]"), "_")

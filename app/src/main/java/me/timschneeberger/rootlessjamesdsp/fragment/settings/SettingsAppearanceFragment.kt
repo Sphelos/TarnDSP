@@ -25,7 +25,10 @@ class SettingsAppearanceFragment : SettingsBaseFragment() {
         preferenceManager.sharedPreferencesName = Constants.PREF_APP
         setPreferencesFromResource(R.xml.app_appearance_preferences, rootKey)
 
-        appTheme?.entries = AppTheme.values().toList()
+        appTheme?.entries = AppTheme.values().filter {
+            it != AppTheme.CUSTOM || CustomThemeEngine.isSupported
+        }
+        customEdit?.isVisible = CustomThemeEngine.isSupported
 
         customEdit?.setOnPreferenceClickListener {
             CustomThemeDialog.show(requireContext(), prefsApp) {

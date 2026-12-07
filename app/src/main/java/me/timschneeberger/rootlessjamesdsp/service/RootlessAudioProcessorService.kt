@@ -13,6 +13,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioPlaybackConfiguration
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.projection.MediaProjection
@@ -82,22 +83,39 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private lateinit var audioManager: AudioManager
     private var powerManager: PowerManager? = null
 
-    // Cheap, screen-aware live notification monitor (1 Hz only when playing + screen ON)
+    // Cheap, screen-aware live notification monitor (0 Hz event-driven by default; 0.5 Hz when live bars enabled + screen ON)
     @Volatile
     private var notifLiveMonitor = true
     @Volatile
-    private var notifShowMeters = true
+    private var notifShowMeters = false
     @Volatile
     private var isScreenInteractive = true
+    @Volatile
+    private var fadeInRequested = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val liveNotifTick: Runnable = object : Runnable {
         override fun run() {
-            if (isServiceDisposing || !isRunning || !notifLiveMonitor || !isScreenInteractive) {
+            if (isServiceDisposing || !isRunning || !notifLiveMonitor || !notifShowMeters || !isScreenInteractive) {
                 return
             }
             ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions)
             if (!liveIdleGated) {
                 mainHandler.postDelayed(this, LIVE_NOTIF_INTERVAL_MS)
+            }
+        }
+    }
+    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+            if (isServiceDisposing) return
+            // Event-driven wake hint: when system playback starts/stops, nudge session polling immediately
+            val hasMedia = configs?.any { cfg ->
+                val usage = cfg.audioAttributes.usage
+                usage == AudioAttributes.USAGE_MEDIA ||
+                    usage == AudioAttributes.USAGE_GAME ||
+                    usage == AudioAttributes.USAGE_UNKNOWN
+            } == true
+            if (hasMedia && isProcessorIdle) {
+                sessionManager.pollOnce(false)
             }
         }
     }
@@ -236,6 +254,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         loadFromPreferences(getString(R.string.key_notif_keep_pinned))
 
         routingObserver.registerOnRoutingChangeListener(routingCallback)
+        audioManager.registerAudioPlaybackCallback(playbackCallback, mainHandler)
 
         // Setup database observer
         blockedApps.observeForever(blockedAppObserver)
@@ -332,6 +351,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_STOPPED))
 
         // Unregister database observer & routing observer
+        try { audioManager.unregisterAudioPlaybackCallback(playbackCallback) } catch (_: Exception) {}
         routingObserver.unregisterOnRoutingChangeListener(routingCallback)
         blockedApps.removeObserver(blockedAppObserver)
 
@@ -382,9 +402,18 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private val broadcastReceiver: BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                ACTION_SAMPLE_RATE_UPDATED -> engine.syncWithPreferences(arrayOf(Constants.PREF_CONVOLVER))
-                ACTION_PREFERENCES_UPDATED -> engine.syncWithPreferences()
-                ACTION_SERVICE_RELOAD_LIVEPROG -> engine.syncWithPreferences(arrayOf(Constants.PREF_LIVEPROG))
+                ACTION_SAMPLE_RATE_UPDATED -> {
+                    fadeInRequested = true
+                    engine.syncWithPreferences(arrayOf(Constants.PREF_CONVOLVER))
+                }
+                ACTION_PREFERENCES_UPDATED -> {
+                    fadeInRequested = true
+                    engine.syncWithPreferences()
+                }
+                ACTION_SERVICE_RELOAD_LIVEPROG -> {
+                    fadeInRequested = true
+                    engine.syncWithPreferences(arrayOf(Constants.PREF_LIVEPROG))
+                }
                 ACTION_SERVICE_HARD_REBOOT_CORE -> restartRecording()
                 ACTION_SERVICE_SOFT_REBOOT_CORE -> requestAudioRecordRecreation()
                 ACTION_SERVICE_TOGGLE_BYPASS -> toggleManualBypass()
@@ -548,12 +577,15 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         if (force) {
             ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = true)
         }
-        if (notifLiveMonitor && isScreenInteractive && isRunning && !liveIdleGated) {
+        if (notifLiveMonitor && notifShowMeters && isScreenInteractive && isRunning && !liveIdleGated) {
             if (immediate) {
                 mainHandler.post(liveNotifTick)
             } else {
                 mainHandler.postDelayed(liveNotifTick, LIVE_NOTIF_INTERVAL_MS)
             }
+        } else if (notifLiveMonitor && isScreenInteractive && isRunning) {
+            // Event-driven 0 Hz update when meters are disabled (zero SystemUI polling overhead)
+            ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions)
         }
     }
 
@@ -649,10 +681,15 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 val outShortView = outBuf.asShortBuffer()
 
                 val silenceGateFramesThreshold = (sampleRate * 3) / 2 // 1.5s continuous silence
+                val crossfadeFrames = ((sampleRate * 12) / 1000).coerceAtLeast(128) // 12 ms click-free ramp
                 var silentFramesAccum = 0
                 var silenceGated = false
                 var consecutiveErrors = 0
                 var telemetryCounter = 0
+                var lastBypassState = liveBypassed
+                var bypassFadeRemaining = 0
+                var bypassFadeTarget = liveBypassed
+                var fadeInRemaining = crossfadeFrames
 
                 while (!isProcessorDisposing) {
                     if(recreateRecorderRequested) {
@@ -794,8 +831,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         silentFramesAccum = 0
                         silenceGated = false
                         liveIdleGated = false
-                        if (wasIdle && notifLiveMonitor && isScreenInteractive) {
-                            scheduleLiveNotifIfNeeded(immediate = true)
+                        if (wasIdle) {
+                            fadeInRemaining = crossfadeFrames
+                            if (notifLiveMonitor && isScreenInteractive) {
+                                scheduleLiveNotifIfNeeded(immediate = true)
+                            }
                         }
                     }
 
@@ -804,16 +844,95 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         track.play()
                     }
 
-                    // Zero-copy native DSP processing (or direct pass-through when bypassed)
-                    val processed = if (encoding == AudioEncoding.PcmShort) {
-                        engine.processInt16Direct(inBuf, outBuf, framesRead)
-                    } else {
-                        engine.processFloatDirect(inBuf, outBuf, framesRead)
+                    // Detect bypass toggles & preset/IR reloads for click-free 12 ms crossfades
+                    val curBypass = liveBypassed
+                    if (curBypass != lastBypassState) {
+                        bypassFadeTarget = curBypass
+                        bypassFadeRemaining = crossfadeFrames
+                        lastBypassState = curBypass
                     }
+                    if (fadeInRequested) {
+                        fadeInRequested = false
+                        if (!curBypass) {
+                            fadeInRemaining = crossfadeFrames
+                        }
+                    }
+
+                    // Zero-copy native DSP processing (force-process during 12 ms bypass crossfade so we can blend wet <-> dry smoothly)
+                    val needWet = !curBypass || bypassFadeRemaining > 0
+                    val processed = if (needWet) {
+                        if (encoding == AudioEncoding.PcmShort) {
+                            engine.processInt16Direct(inBuf, outBuf, framesRead, forceProcess = true)
+                        } else {
+                            engine.processFloatDirect(inBuf, outBuf, framesRead, forceProcess = true)
+                        }
+                    } else {
+                        false
+                    }
+
+                    // Apply click-free 12 ms linear crossfade between dry (inBuf) and wet (outBuf)
+                    if (processed && bypassFadeRemaining > 0) {
+                        val nFade = minOf(framesRead, bypassFadeRemaining)
+                        val startDone = crossfadeFrames - bypassFadeRemaining
+                        val invLen = 1f / crossfadeFrames.toFloat()
+                        if (encoding == AudioEncoding.PcmShort) {
+                            for (f in 0 until nFade) {
+                                val t = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
+                                val wetGain = if (bypassFadeTarget) 1f - t else t
+                                val dryGain = 1f - wetGain
+                                val idx = f * 2
+                                val l = (inShortView.get(idx) * dryGain + outShortView.get(idx) * wetGain).toInt().coerceIn(-32768, 32767)
+                                val r = (inShortView.get(idx + 1) * dryGain + outShortView.get(idx + 1) * wetGain).toInt().coerceIn(-32768, 32767)
+                                outShortView.put(idx, l.toShort())
+                                outShortView.put(idx + 1, r.toShort())
+                            }
+                            if (bypassFadeTarget && nFade < framesRead) {
+                                for (idx in (nFade * 2) until (framesRead * 2)) {
+                                    outShortView.put(idx, inShortView.get(idx))
+                                }
+                            }
+                        } else {
+                            for (f in 0 until nFade) {
+                                val t = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
+                                val wetGain = if (bypassFadeTarget) 1f - t else t
+                                val dryGain = 1f - wetGain
+                                val idx = f * 2
+                                outFloatView.put(idx, inFloatView.get(idx) * dryGain + outFloatView.get(idx) * wetGain)
+                                outFloatView.put(idx + 1, inFloatView.get(idx + 1) * dryGain + outFloatView.get(idx + 1) * wetGain)
+                            }
+                            if (bypassFadeTarget && nFade < framesRead) {
+                                for (idx in (nFade * 2) until (framesRead * 2)) {
+                                    outFloatView.put(idx, inFloatView.get(idx))
+                                }
+                            }
+                        }
+                        bypassFadeRemaining -= nFade
+                    } else if (processed && fadeInRemaining > 0) {
+                        val nFade = minOf(framesRead, fadeInRemaining)
+                        val startDone = crossfadeFrames - fadeInRemaining
+                        val invLen = 1f / crossfadeFrames.toFloat()
+                        if (encoding == AudioEncoding.PcmShort) {
+                            for (f in 0 until nFade) {
+                                val g = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
+                                val idx = f * 2
+                                outShortView.put(idx, (outShortView.get(idx) * g).toInt().toShort())
+                                outShortView.put(idx + 1, (outShortView.get(idx + 1) * g).toInt().toShort())
+                            }
+                        } else {
+                            for (f in 0 until nFade) {
+                                val g = ((startDone + f + 1) * invLen).coerceIn(0f, 1f)
+                                val idx = f * 2
+                                outFloatView.put(idx, outFloatView.get(idx) * g)
+                                outFloatView.put(idx + 1, outFloatView.get(idx + 1) * g)
+                            }
+                        }
+                        fadeInRemaining -= nFade
+                    }
+
                     val writeBuf = if (processed) outBuf else inBuf
                     val writeBytes = framesRead * frameSizeBytes
 
-                    // Decimated live peak/clip meter (~20-25 Hz), ONLY computed when HUD or live notification is watching!
+                    // Decimated live peak/clip + real limiter gain-reduction meter, ONLY when HUD or live notification is watching!
                     val needTelemetry = liveHudActive || (notifLiveMonitor && notifShowMeters && isScreenInteractive)
                     if (needTelemetry && (++telemetryCounter and 1) == 0) {
                         var peakL = 0f
@@ -840,9 +959,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                                 i += 16
                             }
                         }
+                        val limGr = if (processed) engine.getLimiterGainReductionDb() else 0f
                         livePeakLeftDb = if (peakL > 1e-5f) (20f * log10(peakL)) else -96f
                         livePeakRightDb = if (peakR > 1e-5f) (20f * log10(peakR)) else -96f
-                        liveClipping = peakL >= 0.995f || peakR >= 0.995f
+                        liveLimiterGrDb = limGr
+                        liveClipping = peakL >= 0.995f || peakR >= 0.995f || limGr <= -2.5f
                         val curUnderruns = try { track.underrunCount - initialUnderruns } catch (_: Exception) { 0 }
                         liveUnderruns = if (curUnderruns > 0) curUnderruns else 0
                     }
@@ -1003,6 +1124,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             .coerceAtLeast(1024)
         val targetRecBytes = (((bufferSizeBytes * 3) / 2) / frameSizeInBytes) * frameSizeInBytes
         val recBufferSize = max(targetRecBytes, minRecBytes)
+        Timber.i("buildAudioRecord: target=$targetRecBytes, min=$minRecBytes, using=$recBufferSize")
 
         return AudioRecord.Builder()
             .setAudioFormat(format)
@@ -1027,12 +1149,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
     companion object {
         const val SESSION_LOSS_MAX_RETRIES = 1
-        private const val LIVE_NOTIF_INTERVAL_MS = 1000L
+        private const val LIVE_NOTIF_INTERVAL_MS = 2000L
 
         // Live telemetry for HUD / Quick Tile / Live Notification (lock-free volatile reads)
         @Volatile var liveHudActive: Boolean = false
         @Volatile var livePeakLeftDb: Float = -96f
         @Volatile var livePeakRightDb: Float = -96f
+        @Volatile var liveLimiterGrDb: Float = 0f
         @Volatile var liveClipping: Boolean = false
         @Volatile var liveLatencyMs: Float = 0f
         @Volatile var liveSampleRate: Int = 0

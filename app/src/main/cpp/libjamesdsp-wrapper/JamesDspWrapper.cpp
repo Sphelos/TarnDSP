@@ -372,6 +372,22 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16Dir
     dsp->processInt16Multiplexd(dsp, input, output, static_cast<size_t>(frames));
 }
 
+extern "C" JNIEXPORT jfloat JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_getLimiterGainReductionDb(JNIEnv *env, jobject obj, jlong self)
+{
+    if (self == 0)
+        return 0.0f;
+    auto *dsp = reinterpret_cast<JamesDSPLib *>(self);
+    float envVal = dsp->limiter.envOverThreshold;
+    float thresh = dsp->limiter.threshold;
+    if (envVal <= thresh || thresh <= 1e-9f)
+        return 0.0f;
+    float gr = thresh / envVal;
+    if (gr >= 0.9999f)
+        return 0.0f;
+    return 20.0f * log10f(gr);
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setLimiter(JNIEnv *env, jobject obj, jlong self, jfloat threshold, jfloat release)
 {

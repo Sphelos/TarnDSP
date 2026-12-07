@@ -60,7 +60,7 @@
 
     <!-- Live Notification Monitor -->
     <bool name="default_notif_live_monitor" translatable="false" tools:keep="@bool/default_notif_live_monitor">true</bool>
-    <bool name="default_notif_show_meters" translatable="false" tools:keep="@bool/default_notif_show_meters">true</bool>
+    <bool name="default_notif_show_meters" translatable="false" tools:keep="@bool/default_notif_show_meters">false</bool>
     <bool name="default_notif_keep_pinned" translatable="false" tools:keep="@bool/default_notif_keep_pinned">true</bool>
 
     <!-- Backups -->
