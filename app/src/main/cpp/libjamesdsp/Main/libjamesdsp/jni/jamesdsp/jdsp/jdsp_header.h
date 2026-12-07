@@ -1,7 +1,7 @@
 #ifndef _EEL_JDSP_HD_H_
 #define _EEL_JDSP_HD_H_
 #include <stdint.h>
-#include "../cpthread.h"
+#include "Effects/eel2/cpthread.h"
 #include "generalDSP/interpolation.h"
 #include "Effects/eel2/numericSys/libsamplerate/samplerate.h"
 #include "generalDSP/TwoStageFFTConvolver.h"

@@ -1,11 +1,7 @@
-import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("kotlin-kapt")
-    id("com.google.gms.google-services")
-    id("com.google.firebase.crashlytics")
     id("com.google.devtools.ksp") version AndroidConfig.kspVersion
     id("dev.rikka.tools.refine") version AndroidConfig.rikkaRefineVersion
     id("org.jetbrains.kotlin.plugin.serialization") version "2.1.0"
@@ -57,15 +53,8 @@ android {
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-${getCommitCount()}"
-            manifestPlaceholders["crashlyticsCollectionEnabled"] = "false"
         }
         getByName("release") {
-            manifestPlaceholders += mapOf("crashlyticsCollectionEnabled" to "true")
-            configure<CrashlyticsExtension> {
-                nativeSymbolUploadEnabled = true
-                mappingFileUploadEnabled = false
-            }
-
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -73,14 +62,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.getByName("debug")
-        }
-        create("preview") {
-            initWith(getByName("release"))
-            buildConfigField("boolean", "PREVIEW", "true")
-
-            val debugType = getByName("debug")
-            versionNameSuffix = debugType.versionNameSuffix
-            matchingFallbacks.add("release")
         }
     }
 
@@ -92,10 +73,6 @@ android {
             buildConfigField("boolean", "FOSS_ONLY", "true")
             android.defaultConfig.externalNativeBuild.cmake.arguments += "-DNO_CRASHLYTICS=1"
         }
-        create("full") {
-            dimension = "dependencies"
-            buildConfigField("boolean", "FOSS_ONLY", "false")
-        }
 
         create("rootless") {
             dimension = "version"
@@ -106,25 +83,6 @@ android {
             minSdk = AndroidConfig.minSdk
             buildConfigField("boolean", "ROOTLESS", "true")
             buildConfigField("boolean", "PLUGIN", "false")
-        }
-        create("root") {
-            dimension = "version"
-
-            manifestPlaceholders["label"] = "JamesDSP"
-            project.setProperty("archivesBaseName", "JamesDSP-v${AndroidConfig.versionName}-${AndroidConfig.versionCode}")
-            applicationId = "james.dsp"
-            AndroidConfig.minSdk = 26
-            minSdk = AndroidConfig.minSdk
-            buildConfigField("boolean", "ROOTLESS", "false")
-            buildConfigField("boolean", "PLUGIN", "false")
-        }
-        create("plugin") {
-            dimension = "version"
-
-            AndroidConfig.minSdk = 26
-            minSdk = AndroidConfig.minSdk
-            buildConfigField("boolean", "ROOTLESS", "false")
-            buildConfigField("boolean", "PLUGIN", "true")
         }
     }
 
@@ -175,17 +133,6 @@ android {
     namespace = "me.timschneeberger.rootlessjamesdsp"
 }
 
-// Hooks to upload native symbols to crashlytics automatically
-afterEvaluate {
-    getTasksByName("bundleRootlessFullRelease", false).firstOrNull()?.finalizedBy("uploadCrashlyticsSymbolFileRootlessFullRelease")
-    getTasksByName("bundleRootFullRelease", false).firstOrNull()?.finalizedBy("uploadCrashlyticsSymbolFileRootFullRelease")
-    getTasksByName("assembleRootlessFullRelease", false).firstOrNull()?.finalizedBy("uploadCrashlyticsSymbolFileRootlessFullRelease")
-    getTasksByName("assembleRootFullRelease", false).firstOrNull()?.finalizedBy("uploadCrashlyticsSymbolFileRootFullRelease")
-
-    getTasksByName("assembleRootlessFullPreview", false).firstOrNull()?.finalizedBy("uploadCrashlyticsSymbolFileRootlessFullRelease")
-    getTasksByName("assembleRootFullPreview", false).firstOrNull()?.finalizedBy("uploadCrashlyticsSymbolFileRootFullRelease")
-}
-
 dependencies {
     // Kotlin extensions
     implementation("org.jetbrains.kotlin:kotlin-reflect:2.0.20")
@@ -211,14 +158,7 @@ dependencies {
 
     // Dependency injection
     implementation("io.insert-koin:koin-android:3.3.3")
-    implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
-
-    // Firebase
-    "fullImplementation"(platform("com.google.firebase:firebase-bom:33.7.0"))
-    "fullImplementation"("com.google.firebase:firebase-analytics-ktx")
-    "fullImplementation"("com.google.firebase:firebase-crashlytics-ktx")
-    "fullImplementation"("com.google.firebase:firebase-crashlytics-ndk")
 
     // Web API client
     implementation("com.google.code.gson:gson:2.11.0")
@@ -250,9 +190,6 @@ dependencies {
     // Used for backup file access
     implementation("com.github.tachiyomiorg:unifile:17bec43")
 
-    // Root APIs
-    "rootImplementation"("com.github.topjohnwu.libsu:core:5.0.4")
-
     // Hidden APIs
     implementation("dev.rikka.tools.refine:runtime:${AndroidConfig.rikkaRefineVersion}")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
@@ -262,22 +199,12 @@ dependencies {
     // Debug utilities
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.10")
     debugImplementation("com.plutolib:pluto:2.0.9")
-    "previewImplementation"("com.plutolib:pluto-no-op:2.0.9")
     releaseImplementation("com.plutolib:pluto-no-op:2.0.9")
     debugImplementation("com.plutolib.plugins:bundle-core:2.0.9")
-    "previewImplementation"("com.plutolib.plugins:bundle-core-no-op:2.0.9")
     releaseImplementation("com.plutolib.plugins:bundle-core-no-op:2.0.9")
 
     // Unit tests
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
-}
-
-// F-Droid / FOSS builds (and side-by-side fieldtest builds) do not use Google Services
-tasks.configureEach {
-    if (name.contains("GoogleServices", ignoreCase = true) &&
-        (name.contains("Fdroid", ignoreCase = true) || project.findProperty("fieldtest")?.toString()?.toBoolean() == true)) {
-        enabled = false
-    }
 }

@@ -152,7 +152,7 @@ void mps(fftData *fd, float *x, float *y)
 	free(padded);
 	free(ceptrum);
 }
-#include "cpthread.h"
+#include <Effects/eel2/cpthread.h>
 typedef struct
 {
 	int rangeMin, rangeMax;
@@ -216,13 +216,11 @@ void checkStartEnd(float **signal, int channels, int nsamples, float normalizedD
 	range[0] = firstSmpsPrevious != (nsamples - 1) ? firstSmpsPrevious : 0;
 	range[1] = lastSmpsPrevious + 1;
 }
-#include "../libsamplerate/samplerate.h"
+#include <Effects/eel2/numericSys/libsamplerate/samplerate.h>
 #define DRMP3_IMPLEMENTATION
-#include "../dr_mp3.h"
-#define DR_FLAC_IMPLEMENTATION
-#include "../dr_flac.h"
-#define DR_WAV_IMPLEMENTATION
-#include "../dr_wav.h"
+#include <Effects/eel2/dr_mp3.h>
+#include <Effects/eel2/dr_flac.h>
+#include <Effects/eel2/dr_wav.h>
 const char *get_filename_ext(const char *filename)
 {
     const char *dot = strrchr(filename, '.');
