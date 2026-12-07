@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matte botanical palette: Hydrangea (Hydrangea Blue #223A88, Orchid Pink #B5508D, Pale Lime #C3BF8D) — Dark -->
+<resources>
+    <color name="hydrangea_primary">#D47EB2</color>
+    <color name="hydrangea_onPrimary">#360D27</color>
+    <color name="hydrangea_primaryContainer">#223A88</color>
+    <color name="hydrangea_onPrimaryContainer">#EDF0FC</color>
+    <color name="hydrangea_secondary">#C3BF8D</color>
+    <color name="hydrangea_onSecondary">#28260E</color>
+    <color name="hydrangea_secondaryContainer">#3D3B22</color>
+    <color name="hydrangea_onSecondaryContainer">#ECE9CA</color>
+    <color name="hydrangea_tertiary">#8FA4E8</color>
+    <color name="hydrangea_onTertiary">#0D1B4D</color>
+    <color name="hydrangea_tertiaryContainer">#1E2E68</color>
+    <color name="hydrangea_onTertiaryContainer">#DCE4FC</color>
+    <color name="hydrangea_background">#12182B</color>
+    <color name="hydrangea_onBackground">#E9EAF0</color>
+    <color name="hydrangea_surface">#1A223B</color>
+    <color name="hydrangea_onSurface">#E9EAF0</color>
+    <color name="hydrangea_surfaceVariant">#273254</color>
+    <color name="hydrangea_onSurfaceVariant">#A9B0C7</color>
+    <color name="hydrangea_surfaceContainerHigh">#212B4A</color>
+    <color name="hydrangea_outline">#566185</color>
+    <color name="hydrangea_outlineVariant">#2E3A61</color>
+    <color name="hydrangea_inverseOnSurface">#12182B</color>
+    <color name="hydrangea_inverseSurface">#E9EAF0</color>
+    <color name="hydrangea_primaryInverse">#223A88</color>
+    <color name="hydrangea_elevationOverlay">#223A88</color>
+</resources>

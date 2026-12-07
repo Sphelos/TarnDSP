@@ -60,7 +60,7 @@ class ThemesPreferenceAdapter(private val clickListener: OnItemClickListener) :
             // For rounded corners
             binding.badges.clipToOutline = true
 
-            val storedAppTheme = AppTheme.valueOf(preferences.get(R.string.key_appearance_app_theme))
+            val storedAppTheme = AppTheme.fromNameSafe(preferences.get<String>(R.string.key_appearance_app_theme))
             val isSelected = storedAppTheme == appTheme
             binding.themeCard.isChecked = isSelected
             binding.themeCard.strokeColor = if (isSelected) selectedColor else unselectedColor

@@ -1,5 +1,6 @@
 package me.timschneeberger.rootlessjamesdsp.fragment
 
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,20 +9,27 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.XmlRes
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.Preference.SummaryProvider
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceScreen
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
+import me.timschneeberger.rootlessjamesdsp.activity.AeqSelectorActivity
 import me.timschneeberger.rootlessjamesdsp.activity.GraphicEqualizerActivity
 import me.timschneeberger.rootlessjamesdsp.activity.LiveprogEditorActivity
 import me.timschneeberger.rootlessjamesdsp.activity.ParametricEqualizerActivity
 import me.timschneeberger.rootlessjamesdsp.activity.LiveprogParamsActivity
 import me.timschneeberger.rootlessjamesdsp.adapter.RoundedRipplePreferenceGroupAdapter
+import me.timschneeberger.rootlessjamesdsp.contract.AutoEqSelectorContract
 import me.timschneeberger.rootlessjamesdsp.liveprog.EelParser
 import me.timschneeberger.rootlessjamesdsp.preference.CompanderPreference
 import me.timschneeberger.rootlessjamesdsp.preference.EqualizerPreference
@@ -29,10 +37,12 @@ import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
 import me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
 import me.timschneeberger.rootlessjamesdsp.utils.AudioSampleRateDetector
+import me.timschneeberger.rootlessjamesdsp.utils.AutoEqImpulseGenerator
 import me.timschneeberger.rootlessjamesdsp.utils.ConvolverSampleRateFiles
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.unregisterLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.core.component.KoinComponent
@@ -48,6 +58,57 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
     private var recyclerView: RecyclerView? = null
     private var reportedProcessingSampleRate: Int? = null
     private var convolverStatusUpdater: (() -> Unit)? = null
+
+    private val convolverAutoEqLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val data = result.data ?: return@registerForActivityResult
+        val profile = data.getStringExtra(AutoEqSelectorContract.EXTRA_RESULT).orEmpty()
+        val name = data.getStringExtra(AutoEqSelectorContract.EXTRA_NAME).orEmpty()
+        val source = data.getStringExtra(AutoEqSelectorContract.EXTRA_SOURCE)
+        if (profile.isBlank()) return@registerForActivityResult
+
+        val ctx = context ?: return@registerForActivityResult
+        val externalRoot = ctx.getExternalFilesDir(null) ?: return@registerForActivityResult
+        val convolverDir = File(externalRoot, "Convolver")
+        val targetRate = (reportedProcessingSampleRate
+            ?: (ctx.applicationContext as MainApplication).engineSampleRate.roundToInt())
+            .takeIf { it in 44100..48000 } ?: 48000
+
+        ctx.toast(getString(R.string.convolver_autoeq_generating), false)
+        lifecycleScope.launch {
+            val savedFile = withContext(Dispatchers.IO) {
+                AutoEqImpulseGenerator.generateAndSaveWav(
+                    convolverDir = convolverDir,
+                    profileName = name,
+                    profileSource = source,
+                    graphicEqString = profile,
+                    sampleRate = targetRate,
+                )
+            }
+            if (!isAdded) return@launch
+            if (savedFile == null) {
+                requireContext().toast(R.string.convolver_autoeq_failed, false)
+                return@launch
+            }
+            val relPath = savedFile.toRelativeString(externalRoot)
+            val filePref = findPreference<FileLibraryPreference>(getString(R.string.key_convolver_file))
+            filePref?.refresh()
+            filePref?.value = relPath
+            findPreference<SwitchPreferenceGroup>(getString(R.string.key_convolver_enable))?.setValue(true)
+            preferenceManager.sharedPreferences?.edit()
+                ?.putString(getString(R.string.key_convolver_file), relPath)
+                ?.putBoolean(getString(R.string.key_convolver_enable), true)
+                ?.apply()
+            requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
+            convolverStatusUpdater?.invoke()
+            requireContext().toast(
+                getString(R.string.convolver_autoeq_applied, savedFile.nameWithoutExtension),
+                false
+            )
+        }
+    }
 
     private val listener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -100,7 +161,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         })
 
         when(args.getInt(BUNDLE_XML_RES)) {
-            R.xml.dsp_convolver_preferences -> setupConvolverSampleRateFiles()
+            R.xml.dsp_convolver_preferences -> {
+                setupConvolverSampleRateFiles()
+                findPreference<Preference>(getString(R.string.key_convolver_autoeq))?.setOnPreferenceClickListener {
+                    convolverAutoEqLauncher.launch(Intent(requireContext(), AeqSelectorActivity::class.java))
+                    true
+                }
+            }
             R.xml.dsp_compander_preferences -> {
                 findPreference<MaterialSeekbarPreference>(getString(R.string.key_compander_granularity))?.valueLabelOverride =
                     fun(it: Float): String {

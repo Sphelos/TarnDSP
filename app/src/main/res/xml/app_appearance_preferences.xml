@@ -31,6 +31,20 @@
             android:title="@string/appearance_show_icons"
             app:iconSpaceReserved="false" />
 
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_mono_font"
+            android:defaultValue="@bool/default_appearance_mono_font"
+            android:title="@string/appearance_mono_font"
+            android:summary="@string/appearance_mono_font_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_advanced_mode"
+            android:defaultValue="@bool/default_appearance_advanced_mode"
+            android:title="@string/appearance_advanced_mode"
+            android:summary="@string/appearance_advanced_mode_summary"
+            app:iconSpaceReserved="false" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

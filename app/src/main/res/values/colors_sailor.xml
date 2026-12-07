@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matte architectural palette: Sailor Blue (#0F445C) & Tangerine Dream (#FF8449) — Light -->
+<resources>
+    <color name="sailor_primary">#0F445C</color>
+    <color name="sailor_onPrimary">#F7F5F2</color>
+    <color name="sailor_primaryContainer">#D3E6EE</color>
+    <color name="sailor_onPrimaryContainer">#092836</color>
+    <color name="sailor_secondary">#C95B26</color>
+    <color name="sailor_onSecondary">#FFFFFF</color>
+    <color name="sailor_secondaryContainer">#FFE0CF</color>
+    <color name="sailor_onSecondaryContainer">#3D1705</color>
+    <color name="sailor_tertiary">#3B6A7E</color>
+    <color name="sailor_onTertiary">#FFFFFF</color>
+    <color name="sailor_tertiaryContainer">#CFE5EE</color>
+    <color name="sailor_onTertiaryContainer">#0D2631</color>
+    <color name="sailor_background">#F3F1ED</color>
+    <color name="sailor_onBackground">#16242B</color>
+    <color name="sailor_surface">#EAE7E1</color>
+    <color name="sailor_onSurface">#16242B</color>
+    <color name="sailor_surfaceVariant">#DFDBD4</color>
+    <color name="sailor_onSurfaceVariant">#495962</color>
+    <color name="sailor_surfaceContainerHigh">#E2DFD9</color>
+    <color name="sailor_outline">#7A8A92</color>
+    <color name="sailor_outlineVariant">#C9C5BD</color>
+    <color name="sailor_inverseOnSurface">#EFECE8</color>
+    <color name="sailor_inverseSurface">#16242B</color>
+    <color name="sailor_primaryInverse">#FF8449</color>
+    <color name="sailor_elevationOverlay">#0F445C</color>
+</resources>

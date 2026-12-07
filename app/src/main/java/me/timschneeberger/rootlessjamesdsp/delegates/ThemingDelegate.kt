@@ -11,9 +11,13 @@ interface ThemingDelegate {
     fun applyAppTheme(activity: Activity)
 
     companion object {
-        fun getThemeResIds(appTheme: AppTheme, isAmoled: Boolean): List<Int> {
+        fun getThemeResIds(appTheme: AppTheme, isAmoled: Boolean, isMonoFont: Boolean = false): List<Int> {
             val resIds = mutableListOf<Int>()
             resIds += when (appTheme) {
+                AppTheme.SAILOR_TANGERINE -> R.style.Theme_RootlessJamesDSP_SailorTangerine
+                AppTheme.RIVER_DELTA -> R.style.Theme_RootlessJamesDSP_RiverDelta
+                AppTheme.AMETHYST -> R.style.Theme_RootlessJamesDSP_Amethyst
+                AppTheme.HYDRANGEA -> R.style.Theme_RootlessJamesDSP_Hydrangea
                 AppTheme.MONET -> R.style.Theme_RootlessJamesDSP_Monet
                 AppTheme.GREEN_APPLE -> R.style.Theme_RootlessJamesDSP_GreenApple
                 AppTheme.STRAWBERRY_DAIQUIRI -> R.style.Theme_RootlessJamesDSP_StrawberryDaiquiri
@@ -29,6 +33,10 @@ interface ThemingDelegate {
                 resIds += R.style.ThemeOverlay_RootlessJamesDSP_Amoled
             }
 
+            if (isMonoFont) {
+                resIds += R.style.ThemeOverlay_RootlessJamesDSP_MonoFont
+            }
+
             return resIds
         }
     }
@@ -39,7 +47,8 @@ class ThemingDelegateImpl : ThemingDelegate, KoinComponent {
 
     override fun applyAppTheme(activity: Activity) {
         val isAmoled = preferences.get<Boolean>(R.string.key_appearance_pure_black)
-        val appTheme = AppTheme.valueOf(preferences.get((R.string.key_appearance_app_theme)))
-        ThemingDelegate.getThemeResIds(appTheme, isAmoled).forEach { activity.setTheme(it) }
+        val isMonoFont = preferences.get<Boolean>(R.string.key_appearance_mono_font)
+        val appTheme = AppTheme.fromNameSafe(preferences.get<String>(R.string.key_appearance_app_theme))
+        ThemingDelegate.getThemeResIds(appTheme, isAmoled, isMonoFont).forEach { activity.setTheme(it) }
     }
 }

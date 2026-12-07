@@ -488,7 +488,38 @@
     <string name="theme_monet">Dynamic</string>
     <string name="theme_greenapple">Green Apple</string>
     <string name="theme_strawberrydaiquiri">Strawberry Daiquiri</string>
+    <string name="theme_sailor_tangerine">Sailor &amp; Tangerine</string>
+    <string name="theme_river_delta">River Delta</string>
+    <string name="theme_amethyst">Amethyst Mineral</string>
+    <string name="theme_hydrangea">Hydrangea Matte</string>
     <string name="theme_honey">Honey</string>
+
+    <string name="appearance_mono_font">Full monospace typography</string>
+    <string name="appearance_mono_font_summary">Use JetBrains Mono across the entire interface instead of Swiss Sans + Mono readouts</string>
+    <string name="appearance_advanced_mode">Full DSP studio mode</string>
+    <string name="appearance_advanced_mode_summary">Show Compander, Multimodal EQ, Graphic EQ, ViPER-DDC, Liveprog scripts, and Reverb</string>
+
+    <string name="onboarding_turbo_subtitle">Precision matte audio processing for your headphones — zero root required.</string>
+    <string name="onboarding_pick_palette">Choose a matte finish</string>
+    <string name="onboarding_mode_title">Choose your workspace</string>
+    <string name="onboarding_mode_subtitle">Keep things calm for everyday listening, or open every studio DSP module right away.</string>
+    <string name="onboarding_mode_easy_title">Easy listening</string>
+    <string name="onboarding_mode_recommended">Recommended</string>
+    <string name="onboarding_mode_easy_body">Focused daily essentials without lab clutter. Hides 6 deep DSP modules until you want them.</string>
+    <string name="onboarding_mode_easy_modules">HUD · Bass · PEQ · Convolver + AutoEQ · Tube · Stereo</string>
+    <string name="onboarding_mode_advanced_title">Full DSP studio</string>
+    <string name="onboarding_mode_advanced_body">Every effect unlocked from the start, including EEL2 scripting, ViPER-DDC, Compander, and low-level tuning.</string>
+    <string name="onboarding_mode_advanced_modules">All 13 DSP modules · Liveprog · DDC · Compander · Reverb</string>
+    <string name="onboarding_mode_footnote">You can switch between Easy and Full studio anytime in Settings → Appearance or at the bottom of the DSP screen.</string>
+
+    <string name="easy_mode_footer_text">6 studio modules hidden in Easy mode</string>
+    <string name="easy_mode_footer_action">Show all</string>
+
+    <string name="convolver_autoeq_title">Browse AutoEQ headphones</string>
+    <string name="convolver_autoeq_summary">Search 5,000+ headphones and generate a minimum-phase FIR impulse automatically</string>
+    <string name="convolver_autoeq_generating">Synthesizing 48 kHz minimum-phase impulse…</string>
+    <string name="convolver_autoeq_applied">Loaded AutoEQ impulse: %1$s</string>
+    <string name="convolver_autoeq_failed">Could not generate impulse response from AutoEQ profile</string>
     <string name="theme_tealturquoise">Teal &amp; Turquoise</string>
     <string name="theme_yinyang">Yin &amp; Yang</string>
     <string name="theme_yotsuba">Yotsuba</string>

@@ -52,6 +52,8 @@
     <string name="key_appearance_app_theme" translatable="false">appearance_app_theme</string>
     <string name="key_appearance_nav_hide" translatable="false">appearance_nav_hide</string>
     <string name="key_appearance_show_icons" translatable="false">appearance_show_icons</string>
+    <string name="key_appearance_mono_font" translatable="false">appearance_mono_font</string>
+    <string name="key_appearance_advanced_mode" translatable="false">appearance_advanced_mode</string>
 
     <!-- Backups -->
     <string name="key_backup_frequency" translatable="false">backup_frequency</string>
@@ -120,6 +122,7 @@
 
     <string name="key_convolver_enable" translatable="false">convolver_enable</string>
     <string name="key_convolver_file" translatable="false">convolver_file</string>
+    <string name="key_convolver_autoeq" translatable="false">convolver_autoeq</string>
     <string name="key_convolver_sample_rate_files" translatable="false">convolver_sample_rate_files</string>
     <string name="key_convolver_processing_rate" translatable="false">convolver_processing_rate</string>
     <string name="key_convolver_mode" translatable="false">convolver_mode</string>

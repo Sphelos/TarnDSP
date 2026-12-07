@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matte mineral palette: Amethyst (Deep Violet #4D2657, Quartz White #E0DBD9, Bronze #8F5F2C) — Dark -->
+<resources>
+    <color name="amethyst_primary">#C7935B</color>
+    <color name="amethyst_onPrimary">#2B1907</color>
+    <color name="amethyst_primaryContainer">#4D2657</color>
+    <color name="amethyst_onPrimaryContainer">#F2EBF4</color>
+    <color name="amethyst_secondary">#C99ED4</color>
+    <color name="amethyst_onSecondary">#2B1232</color>
+    <color name="amethyst_secondaryContainer">#3D2245</color>
+    <color name="amethyst_onSecondaryContainer">#EDDDF2</color>
+    <color name="amethyst_tertiary">#B08B63</color>
+    <color name="amethyst_onTertiary">#241709</color>
+    <color name="amethyst_tertiaryContainer">#47331D</color>
+    <color name="amethyst_onTertiaryContainer">#F3E2CE</color>
+    <color name="amethyst_background">#19101D</color>
+    <color name="amethyst_onBackground">#E0DBD9</color>
+    <color name="amethyst_surface">#231729</color>
+    <color name="amethyst_onSurface">#E0DBD9</color>
+    <color name="amethyst_surfaceVariant">#33223B</color>
+    <color name="amethyst_onSurfaceVariant">#B6AAB8</color>
+    <color name="amethyst_surfaceContainerHigh">#2D1E35</color>
+    <color name="amethyst_outline">#6B5773</color>
+    <color name="amethyst_outlineVariant">#3E2A47</color>
+    <color name="amethyst_inverseOnSurface">#19101D</color>
+    <color name="amethyst_inverseSurface">#E0DBD9</color>
+    <color name="amethyst_primaryInverse">#4D2657</color>
+    <color name="amethyst_elevationOverlay">#4D2657</color>
+</resources>

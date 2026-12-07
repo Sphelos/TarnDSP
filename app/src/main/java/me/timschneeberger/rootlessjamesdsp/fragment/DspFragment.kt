@@ -151,6 +151,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             hudHandler.postDelayed({ updateLiveHud() }, 50L)
         }
 
+        binding.easyModeShowAllBtn.setOnClickListener {
+            prefsApp.set(R.string.key_appearance_advanced_mode, true)
+        }
+
         // Should show notice?
         Timber.e(Locale.getDefault().language.toString())
         binding.translationNotice.isVisible =
@@ -219,7 +223,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             .commit()
 
         // Load initial preferences
-        arrayOf(R.string.key_device_profiles_enable).forEach {
+        arrayOf(
+            R.string.key_device_profiles_enable,
+            R.string.key_appearance_advanced_mode,
+        ).forEach {
             onSharedPreferenceChanged(null, getString(it))
         }
 
@@ -231,6 +238,20 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             getString(R.string.key_device_profiles_enable) -> {
                 (binding.cardDeviceProfiles.parent as ViewGroup).isVisible =
                     prefsApp.get<Boolean>(R.string.key_device_profiles_enable)
+            }
+            getString(R.string.key_appearance_advanced_mode) -> {
+                val showAdvanced = prefsApp.get<Boolean>(R.string.key_appearance_advanced_mode)
+                listOf(
+                    binding.cardCompressor,
+                    binding.cardEq,
+                    binding.cardGeq,
+                    binding.cardDdc,
+                    binding.cardLiveprog,
+                    binding.cardReverb,
+                ).forEach { container ->
+                    (container.parent as ViewGroup).isVisible = showAdvanced
+                }
+                binding.easyModeFooterCard.isVisible = !showAdvanced
             }
         }
     }

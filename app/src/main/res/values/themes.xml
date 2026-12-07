@@ -10,6 +10,8 @@
         <!-- Ripples -->
         <!--<item name="colorControlHighlight">?attr/colorSurfaceVariant</item>-->
 
+        <item name="android:fontFamily">@font/liberation_sans</item>
+        <item name="fontFamily">@font/liberation_sans</item>
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
         <item name="alertDialogTheme">@style/AppTheme.AlertDialogTheme</item>
         <item name="materialCardViewStyle">@style/Theme.RootlessJamesDSP.CardView</item>
@@ -51,6 +53,11 @@
 
     <style name="ThemeOverlay.RootlessJamesDSP.Amoled" parent="" />
 
+    <style name="ThemeOverlay.RootlessJamesDSP.MonoFont" parent="">
+        <item name="android:fontFamily">@font/turbo_mono</item>
+        <item name="fontFamily">@font/turbo_mono</item>
+    </style>
+
     <style name="AppTheme.AlertDialogTheme" parent="@style/ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="dialogCornerRadius">28dp</item>
         <item name="colorBackgroundFloating">?attr/colorSurface</item>
@@ -62,7 +69,126 @@
         <item name="android:background">?attr/actionBarItemBackground</item>
     </style>
 
-    <style name="Theme.RootlessJamesDSP.CardView" parent="Widget.Material3.CardView.Elevated" />
+    <style name="Theme.RootlessJamesDSP.CardView" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="cardBackgroundColor">?attr/colorSurface</item>
+        <item name="cardCornerRadius">@dimen/corner_radius</item>
+    </style>
+
+    <!-- === Matte Mineral Studio Palettes === -->
+    <style name="Theme.RootlessJamesDSP.SailorTangerine">
+        <item name="colorPrimary">@color/sailor_primary</item>
+        <item name="colorOnPrimary">@color/sailor_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/sailor_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/sailor_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/sailor_secondary</item>
+        <item name="colorOnSecondary">@color/sailor_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/sailor_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/sailor_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/sailor_tertiary</item>
+        <item name="colorOnTertiary">@color/sailor_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/sailor_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/sailor_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/sailor_background</item>
+        <item name="colorOnBackground">@color/sailor_onBackground</item>
+        <item name="colorSurface">@color/sailor_surface</item>
+        <item name="colorOnSurface">@color/sailor_onSurface</item>
+        <item name="colorSurfaceVariant">@color/sailor_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/sailor_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/sailor_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/sailor_outline</item>
+        <item name="colorOutlineVariant">@color/sailor_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/sailor_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/sailor_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/sailor_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/sailor_elevationOverlay</item>
+    </style>
+
+    <style name="Theme.RootlessJamesDSP.RiverDelta">
+        <item name="colorPrimary">@color/riverdelta_primary</item>
+        <item name="colorOnPrimary">@color/riverdelta_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/riverdelta_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/riverdelta_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/riverdelta_secondary</item>
+        <item name="colorOnSecondary">@color/riverdelta_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/riverdelta_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/riverdelta_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/riverdelta_tertiary</item>
+        <item name="colorOnTertiary">@color/riverdelta_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/riverdelta_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/riverdelta_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/riverdelta_background</item>
+        <item name="colorOnBackground">@color/riverdelta_onBackground</item>
+        <item name="colorSurface">@color/riverdelta_surface</item>
+        <item name="colorOnSurface">@color/riverdelta_onSurface</item>
+        <item name="colorSurfaceVariant">@color/riverdelta_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/riverdelta_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/riverdelta_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/riverdelta_outline</item>
+        <item name="colorOutlineVariant">@color/riverdelta_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/riverdelta_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/riverdelta_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/riverdelta_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/riverdelta_elevationOverlay</item>
+    </style>
+
+    <style name="Theme.RootlessJamesDSP.Amethyst">
+        <item name="colorPrimary">@color/amethyst_primary</item>
+        <item name="colorOnPrimary">@color/amethyst_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/amethyst_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/amethyst_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/amethyst_secondary</item>
+        <item name="colorOnSecondary">@color/amethyst_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/amethyst_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/amethyst_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/amethyst_tertiary</item>
+        <item name="colorOnTertiary">@color/amethyst_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/amethyst_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/amethyst_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/amethyst_background</item>
+        <item name="colorOnBackground">@color/amethyst_onBackground</item>
+        <item name="colorSurface">@color/amethyst_surface</item>
+        <item name="colorOnSurface">@color/amethyst_onSurface</item>
+        <item name="colorSurfaceVariant">@color/amethyst_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/amethyst_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/amethyst_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/amethyst_outline</item>
+        <item name="colorOutlineVariant">@color/amethyst_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/amethyst_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/amethyst_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/amethyst_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/amethyst_elevationOverlay</item>
+    </style>
+
+    <style name="Theme.RootlessJamesDSP.Hydrangea">
+        <item name="colorPrimary">@color/hydrangea_primary</item>
+        <item name="colorOnPrimary">@color/hydrangea_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/hydrangea_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/hydrangea_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/hydrangea_secondary</item>
+        <item name="colorOnSecondary">@color/hydrangea_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/hydrangea_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/hydrangea_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/hydrangea_tertiary</item>
+        <item name="colorOnTertiary">@color/hydrangea_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/hydrangea_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/hydrangea_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/hydrangea_background</item>
+        <item name="colorOnBackground">@color/hydrangea_onBackground</item>
+        <item name="colorSurface">@color/hydrangea_surface</item>
+        <item name="colorOnSurface">@color/hydrangea_onSurface</item>
+        <item name="colorSurfaceVariant">@color/hydrangea_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/hydrangea_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/hydrangea_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/hydrangea_outline</item>
+        <item name="colorOutlineVariant">@color/hydrangea_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/hydrangea_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/hydrangea_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/hydrangea_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/hydrangea_elevationOverlay</item>
+    </style>
 
     <!-- === Custom themes taken from Tachiyomi: https://github.com/tachiyomiorg/tachiyomi === -->
     <style name="Theme.RootlessJamesDSP.Monet" />

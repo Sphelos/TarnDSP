@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matte mineral palette: River Delta (Glacial Turquoise #2F9F96, Volcanic Sand #3C3F41, Amber Edge #DF923A) — Dark -->
+<resources>
+    <color name="riverdelta_primary">#3CB3A9</color>
+    <color name="riverdelta_onPrimary">#072926</color>
+    <color name="riverdelta_primaryContainer">#1E4D49</color>
+    <color name="riverdelta_onPrimaryContainer">#D2F2EE</color>
+    <color name="riverdelta_secondary">#DF923A</color>
+    <color name="riverdelta_onSecondary">#2E1902</color>
+    <color name="riverdelta_secondaryContainer">#4A341C</color>
+    <color name="riverdelta_onSecondaryContainer">#FCE3C2</color>
+    <color name="riverdelta_tertiary">#9BA3A6</color>
+    <color name="riverdelta_onTertiary">#1F2224</color>
+    <color name="riverdelta_tertiaryContainer">#3C3F41</color>
+    <color name="riverdelta_onTertiaryContainer">#E5E7E8</color>
+    <color name="riverdelta_background">#1D2022</color>
+    <color name="riverdelta_onBackground">#EAE8E3</color>
+    <color name="riverdelta_surface">#26292B</color>
+    <color name="riverdelta_onSurface">#EAE8E3</color>
+    <color name="riverdelta_surfaceVariant">#34383A</color>
+    <color name="riverdelta_onSurfaceVariant">#A8AEAF</color>
+    <color name="riverdelta_surfaceContainerHigh">#303436</color>
+    <color name="riverdelta_outline">#5B6063</color>
+    <color name="riverdelta_outlineVariant">#3C3F41</color>
+    <color name="riverdelta_inverseOnSurface">#1D2022</color>
+    <color name="riverdelta_inverseSurface">#EAE8E3</color>
+    <color name="riverdelta_primaryInverse">#1F7D75</color>
+    <color name="riverdelta_elevationOverlay">#2F9F96</color>
+</resources>

@@ -97,9 +97,11 @@ class AeqSelectorActivity : BaseActivity() {
 
             autoEqClient.getProfile(
                 it.id!!,
-                onResponse = { profile, _  ->
+                onResponse = { profile, meta ->
                     val response = Intent()
                     response.putExtra(AutoEqSelectorContract.EXTRA_RESULT, profile)
+                    response.putExtra(AutoEqSelectorContract.EXTRA_NAME, meta.name ?: it.name ?: "")
+                    response.putExtra(AutoEqSelectorContract.EXTRA_SOURCE, meta.source ?: it.source ?: "")
                     setResult(RESULT_OK, response)
                     finish()
                 },

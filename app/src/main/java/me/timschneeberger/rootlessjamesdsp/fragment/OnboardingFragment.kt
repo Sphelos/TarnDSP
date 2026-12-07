@@ -12,6 +12,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.TextView
+import com.google.android.material.card.MaterialCardView
+import me.timschneeberger.rootlessjamesdsp.model.preference.AppTheme
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
@@ -54,6 +57,7 @@ class OnboardingFragment : Fragment() {
 
     private val pageMap = mutableMapOf(
         PAGE_WELCOME                to R.id.onboarding_page1,
+        PAGE_MODE_SELECT            to R.id.onboarding_page_mode,
         PAGE_LIMITATIONS            to R.id.onboarding_page2,
         PAGE_METHOD_SELECT          to R.id.onboarding_page3,
         PAGE_ADB_SETUP              to R.id.onboarding_page4,
@@ -73,6 +77,7 @@ class OnboardingFragment : Fragment() {
 
     private lateinit var backButton: Button
     private lateinit var nextButton: Button
+    private lateinit var stepIndicator: TextView
     private lateinit var runtimePermissionLauncher: ActivityResultLauncher<Array<String>>
 
     private var useRoot: Boolean = false
@@ -131,8 +136,13 @@ class OnboardingFragment : Fragment() {
         container = view.findViewById(R.id.onboarding_container)
         backButton = controlsLayout.findViewById(R.id.back_button)
         nextButton = controlsLayout.findViewById(R.id.next_button)
+        stepIndicator = controlsLayout.findViewById(R.id.step_indicator)
         backButton.setOnClickListener { changePage(false) }
         nextButton.setOnClickListener { changePage(true) }
+
+        setupWelcomePaletteSwatches()
+        setupExperienceModeCards()
+        updateStepIndicator(currentPage)
 
         if(useRoot || redoAdbSetup) {
             pageMap.remove(PAGE_RUNTIME_PERMISSIONS)
@@ -421,6 +431,65 @@ class OnboardingFragment : Fragment() {
 
         backButton.isEnabled = !isFirstPage
         nextButton.text = getString(if (isLastPage) R.string.onboarding_finish else R.string.onboarding_next)
+        updateStepIndicator(currentPage)
+    }
+
+    private fun updateStepIndicator(page: Int) {
+        if (::stepIndicator.isInitialized) {
+            val total = pageMap.size
+            stepIndicator.text = "$page / $total"
+        }
+    }
+
+    private fun setupWelcomePaletteSwatches() {
+        val welcome = binding.welcomePage
+        val swatches = listOf(
+            welcome.swatchSailor to AppTheme.SAILOR_TANGERINE,
+            welcome.swatchRiverdelta to AppTheme.RIVER_DELTA,
+            welcome.swatchAmethyst to AppTheme.AMETHYST,
+            welcome.swatchHydrangea to AppTheme.HYDRANGEA,
+        )
+        val activeTheme = AppTheme.fromNameSafe(prefsApp.get<String>(R.string.key_appearance_app_theme))
+        val selectedStroke = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+        val defaultStroke = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+        val dp = resources.displayMetrics.density
+
+        swatches.forEach { (card, theme) ->
+            val selected = theme == activeTheme
+            card.strokeColor = if (selected) selectedStroke else defaultStroke
+            card.strokeWidth = ((if (selected) 2f else 1f) * dp).toInt()
+            card.setOnClickListener {
+                if (AppTheme.fromNameSafe(prefsApp.get<String>(R.string.key_appearance_app_theme)) != theme) {
+                    prefsApp.set(R.string.key_appearance_app_theme, theme.name)
+                }
+            }
+        }
+    }
+
+    private fun setupExperienceModeCards() {
+        val modePage = binding.modeSelect
+        val easyCard = modePage.modeEasyCard
+        val advCard = modePage.modeAdvancedCard
+        val selectedStroke = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+        val defaultStroke = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+        val dp = resources.displayMetrics.density
+
+        fun renderSelection(isAdvanced: Boolean) {
+            easyCard.strokeColor = if (!isAdvanced) selectedStroke else defaultStroke
+            easyCard.strokeWidth = ((if (!isAdvanced) 2f else 1f) * dp).toInt()
+            advCard.strokeColor = if (isAdvanced) selectedStroke else defaultStroke
+            advCard.strokeWidth = ((if (isAdvanced) 2f else 1f) * dp).toInt()
+        }
+
+        renderSelection(prefsApp.get<Boolean>(R.string.key_appearance_advanced_mode))
+        easyCard.setOnClickListener {
+            prefsApp.set(R.string.key_appearance_advanced_mode, false)
+            renderSelection(false)
+        }
+        advCard.setOnClickListener {
+            prefsApp.set(R.string.key_appearance_advanced_mode, true)
+            renderSelection(true)
+        }
     }
 
     private fun changePage(forward: Boolean, ignoreConditions: Boolean = false) {
@@ -673,10 +742,11 @@ class OnboardingFragment : Fragment() {
         const val REQUEST_CODE_SHIZUKU_GRANT = 1
 
         const val PAGE_WELCOME = 1
-        const val PAGE_LIMITATIONS = 2
-        const val PAGE_METHOD_SELECT = 3
-        const val PAGE_ADB_SETUP = 4
-        const val PAGE_RUNTIME_PERMISSIONS = 5
-        const val PAGE_READY = 6
+        const val PAGE_MODE_SELECT = 2
+        const val PAGE_LIMITATIONS = 3
+        const val PAGE_METHOD_SELECT = 4
+        const val PAGE_ADB_SETUP = 5
+        const val PAGE_RUNTIME_PERMISSIONS = 6
+        const val PAGE_READY = 7
     }
 }

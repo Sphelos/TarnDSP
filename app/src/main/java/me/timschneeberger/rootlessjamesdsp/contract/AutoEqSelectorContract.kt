@@ -20,5 +20,7 @@ class AutoEqSelectorContract : ActivityResultContract<Int, String?>() {
 
     companion object {
         const val EXTRA_RESULT = "result"
+        const val EXTRA_NAME = "profile_name"
+        const val EXTRA_SOURCE = "profile_source"
     }
 }
