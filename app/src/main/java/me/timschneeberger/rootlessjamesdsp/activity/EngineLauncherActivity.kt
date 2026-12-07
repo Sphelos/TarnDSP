@@ -7,8 +7,10 @@ import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.getSystemService
+import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.service.RootAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
+import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
 import me.timschneeberger.rootlessjamesdsp.utils.isRoot
 import me.timschneeberger.rootlessjamesdsp.utils.sdkAbove
@@ -33,6 +35,12 @@ class EngineLauncherActivity : BaseActivity() {
         }
 
         sdkAbove(Build.VERSION_CODES.Q) {
+            if (prefsApp.get<Boolean>(R.string.key_shizuku_submix_mode) && ShizukuSubmixClient.isShizukuReady()) {
+                Timber.d("Starting service directly in Shizuku Submix mode (no MediaProjection)")
+                RootlessAudioProcessorService.startSubmix(this)
+                finish()
+                return
+            }
             // If projection token available, start immediately
             // Note: Android >=14 doesn't allow token reuse
             if(app.mediaProjectionStartIntent != null && !SdkCheck.isUpsideDownCake) {

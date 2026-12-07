@@ -1,0 +1,173 @@
+package me.timschneeberger.rootlessjamesdsp.service
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.Binder
+import android.os.IBinder
+import android.os.Parcel
+import android.os.ParcelFileDescriptor
+import me.timschneeberger.rootlessjamesdsp.BuildConfig
+import rikka.shizuku.Shizuku
+import timber.log.Timber
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Manages binding to [ShizukuSubmixUserService] and opening/closing the
+ * AudioPolicy LOOP_BACK (or fallback REMOTE_SUBMIX) PCM pipe cleanly.
+ */
+class ShizukuSubmixClient(
+    private val context: Context,
+    private val onRemoteDied: () -> Unit,
+) {
+    data class CaptureHandle(
+        val readFd: ParcelFileDescriptor,
+        val policyMode: Boolean,
+    )
+
+    @Volatile
+    private var remoteBinder: IBinder? = null
+    private var boundArgs: Shizuku.UserServiceArgs? = null
+    private var connectLatch: CountDownLatch? = null
+    private val clientToken = Binder()
+
+    private val deathRecipient = IBinder.DeathRecipient {
+        Timber.w("ShizukuSubmixClient: remote UserService died")
+        remoteBinder = null
+        onRemoteDied()
+    }
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            Timber.i("ShizukuSubmixClient: UserService connected")
+            remoteBinder = service
+            try {
+                service?.linkToDeath(deathRecipient, 0)
+            } catch (_: Throwable) {}
+            connectLatch?.countDown()
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            Timber.w("ShizukuSubmixClient: UserService disconnected")
+            remoteBinder = null
+            onRemoteDied()
+        }
+    }
+
+    fun ensureConnected(timeoutMs: Long = 5000L): Boolean {
+        if (remoteBinder?.isBinderAlive == true) return true
+        if (!isShizukuReady()) return false
+
+        val latch = CountDownLatch(1)
+        connectLatch = latch
+
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context.packageName, ShizukuSubmixUserService::class.java.name)
+        )
+            .daemon(false)
+            .processNameSuffix("submix")
+            .debuggable(BuildConfig.DEBUG)
+            .version(BuildConfig.VERSION_CODE)
+
+        boundArgs = args
+        return try {
+            Shizuku.bindUserService(args, connection)
+            latch.await(timeoutMs, TimeUnit.MILLISECONDS) && remoteBinder?.isBinderAlive == true
+        } catch (t: Throwable) {
+            Timber.e(t, "ShizukuSubmixClient: bindUserService failed")
+            false
+        }
+    }
+
+    fun startCapture(
+        sampleRate: Int,
+        encoding: Int,
+        chunkBytes: Int,
+        excludedUids: IntArray,
+    ): CaptureHandle? {
+        val binder = remoteBinder?.takeIf { it.isBinderAlive } ?: return null
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(ShizukuSubmixUserService.DESCRIPTOR)
+            data.writeInt(sampleRate)
+            data.writeInt(encoding)
+            data.writeInt(chunkBytes)
+            data.writeIntArray(excludedUids)
+            data.writeStrongBinder(clientToken)
+            binder.transact(ShizukuSubmixUserService.TX_START_CAPTURE, data, reply, 0)
+            reply.readException()
+            if (reply.readInt() != 0) {
+                val policyMode = reply.readInt() != 0
+                val pfd = ParcelFileDescriptor.CREATOR.createFromParcel(reply)
+                CaptureHandle(pfd, policyMode)
+            } else {
+                null
+            }
+        } catch (t: Throwable) {
+            Timber.e(t, "ShizukuSubmixClient: startCapture transact failed")
+            null
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+
+    fun stopCapture() {
+        val binder = remoteBinder?.takeIf { it.isBinderAlive } ?: return
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(ShizukuSubmixUserService.DESCRIPTOR)
+            binder.transact(ShizukuSubmixUserService.TX_STOP_CAPTURE, data, reply, 0)
+            reply.readException()
+        } catch (t: Throwable) {
+            Timber.w(t, "ShizukuSubmixClient: stopCapture failed")
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+
+    fun unbind() {
+        stopCapture()
+        val binder = remoteBinder
+        if (binder?.isBinderAlive == true) {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                binder.transact(ShizukuSubmixUserService.TX_SHIZUKU_DESTROY, data, reply, IBinder.FLAG_ONEWAY)
+            } catch (_: Throwable) {
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+        try {
+            remoteBinder?.unlinkToDeath(deathRecipient, 0)
+        } catch (_: Throwable) {}
+        remoteBinder = null
+        boundArgs?.let { args ->
+            try {
+                Shizuku.unbindUserService(args, connection, true)
+            } catch (t: Throwable) {
+                Timber.w(t, "ShizukuSubmixClient: unbindUserService failed")
+            }
+        }
+        boundArgs = null
+    }
+
+    companion object {
+        fun isShizukuReady(): Boolean {
+            return try {
+                Shizuku.pingBinder() &&
+                    !Shizuku.isPreV11() &&
+                    Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+}

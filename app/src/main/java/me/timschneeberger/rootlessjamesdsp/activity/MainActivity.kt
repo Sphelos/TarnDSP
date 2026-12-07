@@ -52,6 +52,7 @@ import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
+import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.Result
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
@@ -619,6 +620,15 @@ class MainActivity : BaseActivity() {
 
     @RequiresApi(Build.VERSION_CODES.Q)
     fun requestCapturePermission() {
+        if (isRootless() && prefsApp.get<Boolean>(R.string.key_shizuku_submix_mode)) {
+            if (ShizukuSubmixClient.isShizukuReady()) {
+                binding.powerToggle.isToggled = true
+                RootlessAudioProcessorService.startSubmix(this)
+                return
+            } else {
+                toast(getString(R.string.shizuku_submix_unavailable), false)
+            }
+        }
         if(app.mediaProjectionStartIntent != null && isRootless() && !SdkCheck.isVanillaIceCream) {
             binding.powerToggle.isToggled = true
             RootlessAudioProcessorService.start(this, app.mediaProjectionStartIntent)

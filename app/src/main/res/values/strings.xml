@@ -136,7 +136,7 @@
     <string name="audio_format_bypass_speaker_summary">Pass audio straight through when using built-in speakers</string>
     <string name="hud_status_active">Active</string>
     <string name="hud_status_idle">Idle • 0% DSP</string>
-    <string name="hud_status_bypassed">Bypassed (A/B)</string>
+    <string name="hud_status_bypassed">Bypassed</string>
     <string name="hud_clip_badge">CLIP</string>
     <string name="peq_reset">Reset</string>
     <string name="peq_reset_confirm_title">Are you sure?</string>
@@ -532,6 +532,12 @@
     <string name="notif_show_meters_summary">Compact live dB bar readout while music plays</string>
     <string name="notif_keep_pinned_title">Keep notification pinned</string>
     <string name="notif_keep_pinned_summary">Prevent accidental swipe-away while the audio engine is running</string>
+
+    <string name="shizuku_submix_title">Shizuku Submix mode (Beta)</string>
+    <string name="shizuku_submix_summary">Capture all apps (including stock Spotify) via Shizuku with zero screen-share prompt</string>
+    <string name="shizuku_submix_unavailable">Shizuku is not running or permission not granted — falling back to normal capture</string>
+    <string name="info_shizuku_submix_title">Shizuku Submix mode (Beta)</string>
+    <string name="info_shizuku_submix_body">Uses Shizuku\'s elevated audio capture to grab the master output stream directly.\n\n• Works on unpatched Spotify, Chrome, and apps that block normal screen-capture audio.\n• Needs no Screen Share permission or casting icon.\n• Requires Shizuku running in the background; automatically pauses during phone calls.</string>
 
     <!-- Simplified Settings Labels -->
     <string name="settings_look_title">Look &amp; feel</string>

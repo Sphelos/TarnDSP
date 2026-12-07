@@ -375,9 +375,7 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16Dir
 extern "C" JNIEXPORT jfloat JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_getLimiterGainReductionDb(JNIEnv *env, jobject obj, jlong self)
 {
-    if (self == 0)
-        return 0.0f;
-    auto *dsp = reinterpret_cast<JamesDSPLib *>(self);
+    DECLARE_DSP(0.0f)
     float envVal = dsp->limiter.envOverThreshold;
     float thresh = dsp->limiter.threshold;
     if (envVal <= thresh || thresh <= 1e-9f)

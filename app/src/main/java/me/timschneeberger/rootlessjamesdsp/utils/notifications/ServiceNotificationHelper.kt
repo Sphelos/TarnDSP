@@ -163,6 +163,7 @@ object ServiceNotificationHelper: KoinComponent {
                 else -> context.getString(R.string.hud_status_active)
             }
 
+            val submixTag = if (RootlessAudioProcessorService.liveSubmixActive) " • Submix" else ""
             val title = buildString {
                 append(statusLabel)
                 if (apps.isNotBlank() && !idle) {
@@ -173,6 +174,9 @@ object ServiceNotificationHelper: KoinComponent {
                     append(srStr)
                     append(" ")
                     append(latStr)
+                    append(submixTag)
+                } else if (submixTag.isNotEmpty()) {
+                    append(submixTag)
                 }
             }
 

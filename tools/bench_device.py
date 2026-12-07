@@ -5,9 +5,11 @@ Repeatable ADB benchmark & telemetry harness for RootlessJamesDSP Turbo.
 Measures:
   - Cold-start launch time (am start -W)
   - Memory footprint (dumpsys meminfo: Total PSS, Native Heap Alloc, SwapPss)
+    for both the main app AND any Shizuku :submix UserService process
   - AudioFlinger live capture & output track latency, FastMixer flag, standby, underruns
-  - Per-thread CPU % for Turbo + com.android.systemui over a fixed sampling window
-  - Notification post/wakeup impact (Live Notif ON vs OFF comparison when requested)
+  - Per-thread CPU % + wakeups/sec (voluntary context switches) for:
+    main app, :submix UserService, audioserver, and com.android.systemui
+  - Combined CPU & estimated relative battery impact (CPU ms/sec + wakeups/sec)
 
 Usage:
   python3 tools/bench_device.py [--serial SERIAL] [--pkg PKG] [--duration 10] [--cold-start]
@@ -16,7 +18,6 @@ Usage:
 import argparse
 import re
 import subprocess
-import sys
 import time
 
 
@@ -64,8 +65,8 @@ def measure_cold_start(serial: str, pkg: str) -> dict:
     }
 
 
-def read_meminfo(serial: str, pkg: str) -> dict:
-    out = adb(serial, "shell", "dumpsys", "meminfo", pkg)
+def read_meminfo(serial: str, target: str) -> dict:
+    out = adb(serial, "shell", "dumpsys", "meminfo", target)
     total_pss = re.search(r"TOTAL PSS:\s*(\d+)", out)
     swap_pss = re.search(r"TOTAL SWAP PSS:\s*(\d+)", out)
     native = re.search(r"Native Heap\s+(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+(\d+)", out)
@@ -77,7 +78,7 @@ def read_meminfo(serial: str, pkg: str) -> dict:
     }
 
 
-def read_audio_flinger(serial: str, pid: str) -> dict:
+def read_audio_flinger(serial: str, pids: list[str]) -> dict:
     out = adb(serial, "shell", "dumpsys", "media.audio_flinger")
     info = {
         "output_tracks": [],
@@ -94,7 +95,7 @@ def read_audio_flinger(serial: str, pid: str) -> dict:
             m = re.search(r"Standby:\s*(\w+)", line)
             if m:
                 info["capture_standby"] = m.group(1)
-        if f"{pid}/" in line and "AT::add" not in line and "removeTrack" not in line:
+        if any(f"{pid}/" in line for pid in pids) and "AT::add" not in line and "removeTrack" not in line:
             clean = " ".join(line.split())
             if cur_section == "out":
                 info["output_tracks"].append(clean)
@@ -103,10 +104,15 @@ def read_audio_flinger(serial: str, pid: str) -> dict:
     return info
 
 
-def read_proc_ticks(serial: str, pid: str) -> tuple[int, dict[str, int]]:
+def read_proc_stats(serial: str, pid: str) -> tuple[int, int, dict[str, int]]:
     script = f"""
     if [ ! -d /proc/{pid} ]; then exit 0; fi
     awk '{{print "PROC", $14+$15}}' /proc/{pid}/stat 2>/dev/null
+    awk '
+      /^voluntary_ctxt_switches:/ {{v += $2}}
+      /^nonvoluntary_ctxt_switches:/ {{nv += $2}}
+      END {{print "CTXT", v+nv}}
+    ' /proc/{pid}/task/*/status 2>/dev/null
     for t in /proc/{pid}/task/*/stat; do
         awk '{{
             name=$2; gsub(/[()]/, "", name);
@@ -116,49 +122,78 @@ def read_proc_ticks(serial: str, pid: str) -> tuple[int, dict[str, int]]:
     """
     out = adb(serial, "shell", script)
     proc_ticks = 0
+    ctxt = 0
     threads: dict[str, int] = {}
     for line in out.splitlines():
         parts = line.split()
         if len(parts) >= 2 and parts[0] == "PROC":
             proc_ticks = int(parts[1])
+        elif len(parts) >= 2 and parts[0] == "CTXT":
+            ctxt = int(parts[1])
         elif len(parts) >= 3 and parts[0] == "TID":
             name = parts[1]
             threads[name] = threads.get(name, 0) + int(parts[2])
-    return proc_ticks, threads
+    return proc_ticks, ctxt, threads
+
+
+def find_pid(serial: str, proc_name: str) -> str | None:
+    out = adb(serial, "shell", "pidof", proc_name).strip().split()
+    return out[0] if out else None
 
 
 def sample_cpu(serial: str, pkg: str, duration: float) -> dict:
-    pid_pkg = adb(serial, "shell", "pidof", pkg).strip().split()
-    pid_sysui = adb(serial, "shell", "pidof", "com.android.systemui").strip().split()
+    p_app = find_pid(serial, pkg)
+    p_submix = find_pid(serial, f"{pkg}:submix")
+    p_sysui = find_pid(serial, "com.android.systemui")
+    p_audio = find_pid(serial, "audioserver")
     hz_out = adb(serial, "shell", "getconf", "CLK_TCK").strip()
     clk_tck = int(hz_out) if hz_out.isdigit() else 100
 
-    p1 = pid_pkg[0] if pid_pkg else None
-    s1 = pid_sysui[0] if pid_sysui else None
-
     t0 = time.monotonic()
-    pkg_t0, pkg_th0 = read_proc_ticks(serial, p1) if p1 else (0, {})
-    sys_t0, _ = read_proc_ticks(serial, s1) if s1 else (0, {})
+    app0 = read_proc_stats(serial, p_app) if p_app else (0, 0, {})
+    sub0 = read_proc_stats(serial, p_submix) if p_submix else (0, 0, {})
+    sys0 = read_proc_stats(serial, p_sysui) if p_sysui else (0, 0, {})
+    aud0 = read_proc_stats(serial, p_audio) if p_audio else (0, 0, {})
     time.sleep(duration)
     dt = time.monotonic() - t0
-    pkg_t1, pkg_th1 = read_proc_ticks(serial, p1) if p1 else (0, {})
-    sys_t1, _ = read_proc_ticks(serial, s1) if s1 else (0, {})
+    app1 = read_proc_stats(serial, p_app) if p_app else (0, 0, {})
+    sub1 = read_proc_stats(serial, p_submix) if p_submix else (0, 0, {})
+    sys1 = read_proc_stats(serial, p_sysui) if p_sysui else (0, 0, {})
+    aud1 = read_proc_stats(serial, p_audio) if p_audio else (0, 0, {})
 
     def to_pct(delta_ticks: int) -> float:
         return round((delta_ticks / clk_tck) / dt * 100.0, 2)
 
-    thread_pcts = {}
-    for name, ticks1 in pkg_th1.items():
-        pct = to_pct(max(0, ticks1 - pkg_th0.get(name, 0)))
-        if pct >= 0.05:
-            thread_pcts[name] = pct
+    def to_hz(delta_ctxt: int) -> float:
+        return round(max(0, delta_ctxt) / dt, 1)
+
+    def top_threads(th0: dict[str, int], th1: dict[str, int]) -> dict[str, float]:
+        res = {}
+        for name, ticks1 in th1.items():
+            pct = to_pct(max(0, ticks1 - th0.get(name, 0)))
+            if pct >= 0.05:
+                res[name] = pct
+        return dict(sorted(res.items(), key=lambda kv: kv[1], reverse=True)[:8])
+
+    app_cpu = to_pct(max(0, app1[0] - app0[0])) if p_app else 0.0
+    sub_cpu = to_pct(max(0, sub1[0] - sub0[0])) if p_submix else 0.0
+    app_wkp = to_hz(app1[1] - app0[1]) if p_app else 0.0
+    sub_wkp = to_hz(sub1[1] - sub0[1]) if p_submix else 0.0
 
     return {
-        "pid": p1,
+        "pid": p_app,
+        "submix_pid": p_submix,
         "window_s": round(dt, 2),
-        "pkg_cpu_pct": to_pct(max(0, pkg_t1 - pkg_t0)) if p1 else None,
-        "systemui_cpu_pct": to_pct(max(0, sys_t1 - sys_t0)) if s1 else None,
-        "top_threads": dict(sorted(thread_pcts.items(), key=lambda kv: kv[1], reverse=True)[:8]),
+        "pkg_cpu_pct": app_cpu,
+        "submix_cpu_pct": sub_cpu if p_submix else None,
+        "combined_cpu_pct": round(app_cpu + sub_cpu, 2),
+        "pkg_wakeups_hz": app_wkp,
+        "submix_wakeups_hz": sub_wkp if p_submix else None,
+        "combined_wakeups_hz": round(app_wkp + sub_wkp, 1),
+        "audioserver_cpu_pct": to_pct(max(0, aud1[0] - aud0[0])) if p_audio else None,
+        "systemui_cpu_pct": to_pct(max(0, sys1[0] - sys0[0])) if p_sysui else None,
+        "top_threads": top_threads(app0[2], app1[2]),
+        "submix_threads": top_threads(sub0[2], sub1[2]) if p_submix else {},
     }
 
 
@@ -166,7 +201,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--serial", default=None)
     ap.add_argument("--pkg", default="me.timschneeberger.rootlessjamesdsp.turbo")
-    ap.add_argument("--duration", type=float, default=8.0)
+    ap.add_argument("--duration", type=float, default=10.0)
     ap.add_argument("--cold-start", action="store_true")
     args = ap.parse_args()
 
@@ -182,18 +217,36 @@ def main():
 
     mem = read_meminfo(serial, args.pkg)
     print(
-        f"Memory: TotalPSS={mem['total_pss_mb']}MB | NativePSS={mem['native_pss_mb']}MB "
+        f"Memory (App): TotalPSS={mem['total_pss_mb']}MB | NativePSS={mem['native_pss_mb']}MB "
         f"| NativeAlloc={mem['native_alloc_mb']}MB | SwapPss={mem['swap_pss_mb']}MB"
     )
 
+    sub_pid = find_pid(serial, f"{args.pkg}:submix")
+    if sub_pid:
+        smem = read_meminfo(serial, sub_pid)
+        tot = round((mem["total_pss_mb"] or 0) + (smem["total_pss_mb"] or 0), 1)
+        print(
+            f"Memory (Submix pid={sub_pid}): TotalPSS={smem['total_pss_mb']}MB "
+            f"| NativePSS={smem['native_pss_mb']}MB | CombinedPSS={tot}MB"
+        )
+
     cpu = sample_cpu(serial, args.pkg, args.duration)
     print(
-        f"CPU ({cpu['window_s']}s): app={cpu['pkg_cpu_pct']}% | SystemUI={cpu['systemui_cpu_pct']}% "
-        f"| threads={cpu['top_threads']}"
+        f"CPU ({cpu['window_s']}s): app={cpu['pkg_cpu_pct']}% | submix={cpu['submix_cpu_pct']}% "
+        f"| COMBINED={cpu['combined_cpu_pct']}% | audioserver={cpu['audioserver_cpu_pct']}% "
+        f"| SystemUI={cpu['systemui_cpu_pct']}%"
     )
+    print(
+        f"Wakeups ({cpu['window_s']}s): app={cpu['pkg_wakeups_hz']}/s | submix={cpu['submix_wakeups_hz']}/s "
+        f"| COMBINED={cpu['combined_wakeups_hz']}/s"
+    )
+    print(f"App threads: {cpu['top_threads']}")
+    if cpu["submix_threads"]:
+        print(f"Submix threads: {cpu['submix_threads']}")
 
-    if cpu["pid"]:
-        af = read_audio_flinger(serial, cpu["pid"])
+    pids = [p for p in [cpu["pid"], cpu["submix_pid"]] if p]
+    if pids:
+        af = read_audio_flinger(serial, pids)
         print(f"AudioFlinger: out_tracks={len(af['output_tracks'])} in_tracks={len(af['capture_tracks'])}")
         for t in af["output_tracks"]:
             print(f"  OUT: {t}")

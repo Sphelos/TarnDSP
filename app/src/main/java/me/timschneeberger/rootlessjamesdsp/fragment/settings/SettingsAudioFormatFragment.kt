@@ -1,9 +1,12 @@
 package me.timschneeberger.rootlessjamesdsp.fragment.settings
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import rikka.shizuku.Shizuku
+import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +41,32 @@ class SettingsAudioFormatFragment : SettingsBaseFragment() {
     private val benchmarkRefresh by lazy { findPreference<Preference>(getString(R.string.key_audioformat_optimization_refresh)) }
 
     private val preferences: Preferences.App by inject()
+    private var submixPrefRef: MaterialSwitchPreference? = null
+
+    private val shizukuPermListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == 2001) {
+            Handler(Looper.getMainLooper()).post {
+                val ctx = context ?: return@post
+                if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    submixPrefRef?.isChecked = true
+                    ctx.toast("Shizuku Submix permission granted!", false)
+                } else {
+                    submixPrefRef?.isChecked = false
+                    ctx.toast(R.string.shizuku_submix_unavailable, false)
+                }
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Shizuku.addRequestPermissionResultListener(shizukuPermListener)
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(shizukuPermListener)
+        super.onDestroy()
+    }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceManager.sharedPreferencesName = Constants.PREF_APP
@@ -47,6 +76,31 @@ class SettingsAudioFormatFragment : SettingsBaseFragment() {
         findPreference<Preference>(getString(R.string.key_notif_live_monitor))?.parent?.isVisible = isRootless()
         findPreference<Preference>(getString(R.string.key_audioformat_bypass_games))?.parent?.isVisible = isRootless()
         findPreference<Preference>(getString(R.string.key_powersave_suspend))?.isVisible = isRootless()
+        val submixPref = findPreference<MaterialSwitchPreference>(getString(R.string.key_shizuku_submix_mode))
+        submixPrefRef = submixPref
+        submixPref?.isVisible = isRootless()
+        submixPref?.setOnPreferenceChangeListener { _, newValue ->
+            val enable = newValue as? Boolean ?: false
+            if (enable && !ShizukuSubmixClient.isShizukuReady()) {
+                try {
+                    if (Shizuku.pingBinder() && !Shizuku.isPreV11() &&
+                        Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        Shizuku.requestPermission(2001)
+                    } else {
+                        requireContext().toast(R.string.shizuku_submix_unavailable, false)
+                    }
+                } catch (_: Throwable) {
+                    requireContext().toast(R.string.shizuku_submix_unavailable, false)
+                }
+            }
+            if (me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService.activeServices > 0 &&
+                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+            ) {
+                me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService.stop(requireContext())
+            }
+            true
+        }
 
         // Root: Hide audio format & benchmark items
         encoding?.isVisible = isRootless()

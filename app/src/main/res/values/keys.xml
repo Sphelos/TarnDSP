@@ -67,6 +67,7 @@
     <string name="key_notif_live_monitor" translatable="false">notif_live_monitor</string>
     <string name="key_notif_show_meters" translatable="false">notif_show_meters</string>
     <string name="key_notif_keep_pinned" translatable="false">notif_keep_pinned</string>
+    <string name="key_shizuku_submix_mode" translatable="false">shizuku_submix_mode</string>
 
     <!-- Backups -->
     <string name="key_backup_frequency" translatable="false">backup_frequency</string>

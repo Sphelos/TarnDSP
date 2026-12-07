@@ -28,7 +28,9 @@
 -keep class me.timschneeberger.hiddenapi_impl.** { *; }
 -keep class dev.rikka.shizuku.** { *; }
 -keep class rikka.shizuku.** { *; }
+-keep class moe.shizuku.server.** { *; }
 -keep class org.lsposed.hiddenapibypass.** { *; }
+-keep class me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixUserService { *; }
 
 -keep,allowoptimization class me.timschneeberger.rootlessjamesdsp.interop.** { *; }
 -keep,allowoptimization class me.timschneeberger.rootlessjamesdsp.fragment.** { *; }

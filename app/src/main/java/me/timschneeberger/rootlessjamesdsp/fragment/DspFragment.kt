@@ -148,7 +148,8 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             binding.hudStatusText.text = statusStr
         }
 
-        val dropsStr = "· $underruns drops"
+        val submixTag = if (RootlessAudioProcessorService.liveSubmixActive) " · Submix" else ""
+        val dropsStr = "· $underruns drops$submixTag"
         if (dropsStr != lastHudDrops) {
             lastHudDrops = dropsStr
             binding.hudUnderrunBadge.text = dropsStr
