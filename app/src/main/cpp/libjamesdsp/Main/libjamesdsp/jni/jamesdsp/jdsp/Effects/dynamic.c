@@ -6,18 +6,190 @@
 #include "eel2/numericSys/codelet.h"
 #include "eel2/ns-eel.h"
 #include "../jdsp_header.h"
+/*
+ * Lookahead True-Peak Brickwall Limiter (ITU-R BS.1770 inspired)
+ * - 4x Catmull-Rom cubic inter-sample peak (ISP) detector catches peaks
+ *   between discrete samples that otherwise clip DACs and Bluetooth codecs.
+ * - O(1) amortized monotonic-deque sliding window maximum over 3 ms lookahead
+ *   ramps gain down smoothly ahead of transients, eliminating hard-step crunch.
+ * - Optional classic 0 ms mode preserved via JLimiterSetTruePeak(jdsp, 0).
+ */
+static inline float catmullRomTruePeak4x(float y0, float y1, float y2, float y3)
+{
+	float pk = fabsf(y1);
+	const float a2 = fabsf(y2);
+	if (a2 > pk) pk = a2;
+	// Exact Catmull-Rom cubic interpolation at t = 0.25, 0.50, 0.75 between y1 and y2
+	const float p25 = fabsf(-0.0703125f * y0 + 0.8671875f * y1 + 0.2265625f * y2 - 0.0234375f * y3);
+	const float p50 = fabsf(-0.0625f    * y0 + 0.5625f    * y1 + 0.5625f    * y2 - 0.0625f    * y3);
+	const float p75 = fabsf(-0.0234375f * y0 + 0.2265625f * y1 + 0.8671875f * y2 - 0.0703125f * y3);
+	if (p25 > pk) pk = p25;
+	if (p50 > pk) pk = p50;
+	if (p75 > pk) pk = p75;
+	return pk;
+}
+
+static void jlimiterResetBuffers(JLimiter *lim, double fs)
+{
+	int la = (int)round(0.003 * fs); // 3.0 ms lookahead (144 samples @ 48 kHz)
+	if (la < 16) la = 16;
+	if (la >= JLIMITER_MAX_LOOKAHEAD) la = JLIMITER_MAX_LOOKAHEAD - 1;
+	lim->lookaheadSamples = la;
+	lim->attCoef = (float)exp(-4.0 / (double)la);
+	lim->delayPos = 0;
+	lim->dequeHead = 0;
+	lim->dequeTail = 0;
+	lim->sampleCounter = 0;
+	memset(lim->delayL, 0, sizeof(lim->delayL));
+	memset(lim->delayR, 0, sizeof(lim->delayR));
+	memset(lim->histL, 0, sizeof(lim->histL));
+	memset(lim->histR, 0, sizeof(lim->histR));
+	memset(lim->peakRing, 0, sizeof(lim->peakRing));
+}
+
 void JLimiterSetCoefficients(JamesDSPLib *jdsp, double thresholddB, double msRelease)
 {
 	if (msRelease < 1.5)
 		msRelease = 1.5;
+	const double fs = (jdsp->fs > 1000.0f) ? round((double)jdsp->fs) : 48000.0;
 	jdsp->limiter.thresholdDb = thresholddB;
 	jdsp->limiter.releaseMs = msRelease;
-	jdsp->limiter.relCoef = (float)exp(-1000.0 / (msRelease * round((double)jdsp->fs)));
+	jdsp->limiter.relCoef = (float)exp(-1000.0 / (msRelease * fs));
 	jdsp->limiter.threshold = (float)pow(10.0, thresholddB / 20.0);
+	int targetLa = (int)round(0.003 * fs);
+	if (targetLa < 16) targetLa = 16;
+	if (targetLa >= JLIMITER_MAX_LOOKAHEAD) targetLa = JLIMITER_MAX_LOOKAHEAD - 1;
+	if (jdsp->limiter.lookaheadSamples != targetLa)
+		jlimiterResetBuffers(&jdsp->limiter, fs);
 }
+
+void JLimiterSetTruePeak(JamesDSPLib *jdsp, int enable)
+{
+	int flag = enable ? 1 : 0;
+	if (jdsp->limiter.truePeakEnabled != flag)
+	{
+		jdsp->limiter.truePeakEnabled = flag;
+		jlimiterResetBuffers(&jdsp->limiter, (jdsp->fs > 1000.0f) ? (double)jdsp->fs : 48000.0);
+		jdsp->limiter.envOverThreshold = jdsp->limiter.threshold;
+	}
+}
+
 void JLimiterInit(JamesDSPLib *jdsp)
 {
-	jdsp->limiter.envOverThreshold = 0.0f;
+	memset(&jdsp->limiter, 0, sizeof(jdsp->limiter));
+	jdsp->limiter.truePeakEnabled = 1;
+	jdsp->limiter.threshold = 1.0f;
+	jdsp->limiter.envOverThreshold = 1.0f;
+	jlimiterResetBuffers(&jdsp->limiter, (jdsp->fs > 1000.0f) ? (double)jdsp->fs : 48000.0);
+}
+
+void JLimiterProcess(JamesDSPLib *jdsp, size_t n)
+{
+	JLimiter *lim = &jdsp->limiter;
+	float *bufL = jdsp->tmpBuffer[0];
+	float *bufR = jdsp->tmpBuffer[1];
+	const float postGain = jdsp->postGain;
+	const float thresh = lim->threshold;
+	const float relCoef = lim->relCoef;
+
+	if (!lim->truePeakEnabled)
+	{
+		float env = lim->envOverThreshold;
+		if (env < thresh) env = thresh;
+		for (size_t i = 0; i < n; i++)
+		{
+			const float xL = bufL[i] * postGain;
+			const float xR = bufR[i] * postGain;
+			float maxLR = fabsf(xL);
+			const float rAbs = fabsf(xR);
+			if (rAbs > maxLR) maxLR = rAbs;
+			if (maxLR < thresh) maxLR = thresh;
+			if (maxLR > env)
+				env = maxLR;
+			else
+				env = maxLR + relCoef * (env - maxLR);
+			const float gR = thresh / env;
+			bufL[i] = xL * gR;
+			bufR[i] = xR * gR;
+		}
+		lim->envOverThreshold = env;
+		return;
+	}
+
+	const int la = lim->lookaheadSamples;
+	const int mask = JLIMITER_MAX_LOOKAHEAD - 1;
+	const float attCoef = lim->attCoef;
+	float env = lim->envOverThreshold;
+	if (env < thresh) env = thresh;
+	int pos = lim->delayPos;
+	int head = lim->dequeHead;
+	int tail = lim->dequeTail;
+	uint64_t sc = lim->sampleCounter;
+
+	for (size_t i = 0; i < n; i++)
+	{
+		const float xL = bufL[i] * postGain;
+		const float xR = bufR[i] * postGain;
+
+		// 4x Catmull-Rom cubic inter-sample true peak estimate
+		const float tpL = catmullRomTruePeak4x(lim->histL[0], lim->histL[1], lim->histL[2], xL);
+		const float tpR = catmullRomTruePeak4x(lim->histR[0], lim->histR[1], lim->histR[2], xR);
+		lim->histL[0] = lim->histL[1]; lim->histL[1] = lim->histL[2]; lim->histL[2] = xL;
+		lim->histR[0] = lim->histR[1]; lim->histR[1] = lim->histR[2]; lim->histR[2] = xR;
+		float tp = (tpL > tpR) ? tpL : tpR;
+		if (tp < thresh) tp = thresh;
+
+		// Read delayed stereo sample (3 ms behind true-peak detector)
+		const int readPos = (pos - la) & mask;
+		const float dL = lim->delayL[readPos];
+		const float dR = lim->delayR[readPos];
+		const float dPeak = lim->peakRing[readPos];
+
+		// Write current sample + true peak into ring buffers
+		lim->delayL[pos] = xL;
+		lim->delayR[pos] = xR;
+		lim->peakRing[pos] = tp;
+
+		// Maintain O(1) amortized monotonic decreasing deque over [sc - la + 1, sc]
+		// Note: pos == (int)(sc & mask) because both start at 0 and increment together.
+		const uint32_t sc32 = (uint32_t)sc;
+		while (head != tail && (uint32_t)(sc32 - (uint32_t)lim->dequeIdx[head]) >= (uint32_t)la)
+			head = (head + 1) & mask;
+		while (head != tail)
+		{
+			const int backSlot = (tail - 1) & mask;
+			const int backPos = lim->dequeIdx[backSlot] & mask;
+			if (lim->peakRing[backPos] <= tp)
+				tail = backSlot;
+			else
+				break;
+		}
+		lim->dequeIdx[tail] = (int)sc32;
+		tail = (tail + 1) & mask;
+
+		const float winMax = lim->peakRing[lim->dequeIdx[head] & mask];
+		float target = (winMax > thresh) ? winMax : thresh;
+		if (target > env)
+			env = target + attCoef * (env - target);
+		else
+			env = target + relCoef * (env - target);
+		// Hard brickwall safety guard: guarantee zero overshoot on the delayed sample's true peak
+		if (dPeak > env)
+			env = dPeak;
+
+		const float gR = thresh / env;
+		bufL[i] = dL * gR;
+		bufR[i] = dR * gR;
+
+		pos = (pos + 1) & mask;
+		sc++;
+	}
+
+	lim->envOverThreshold = env;
+	lim->delayPos = pos;
+	lim->dequeHead = head;
+	lim->dequeTail = tail;
+	lim->sampleCounter = sc;
 }
 #ifndef M_PI
 #define M_PI 3.14159265358979323846

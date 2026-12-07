@@ -135,6 +135,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     isScreenInteractive = true
                     scheduleLiveNotifIfNeeded(immediate = true)
                 }
+                "android.media.VOLUME_CHANGED_ACTION" -> {
+                    updateDynamicLoudnessVolume()
+                }
             }
         }
     }
@@ -245,6 +248,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction("android.media.VOLUME_CHANGED_ACTION")
             }
         )
 
@@ -269,6 +273,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         // Setup core engine
         engine = JamesDspLocalEngine(this, ProcessorMessageHandler())
         engine.syncWithPreferences()
+        updateDynamicLoudnessVolume()
 
         // Setup general-purpose broadcast receiver
         val filter = IntentFilter()
@@ -487,11 +492,33 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         liveBypassed = effectiveBypass
         if (::engine.isInitialized) {
             engine.enabled = !effectiveBypass
+            updateDynamicLoudnessVolume()
         }
         ServiceNotificationHelper.pushServiceNotification(
             applicationContext,
             notificationSessions
         )
+    }
+
+    private fun updateDynamicLoudnessVolume() {
+        if (!::engine.isInitialized || !::audioManager.isInitialized) return
+        val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, maxVol)
+        val deviceType = findBestPhysicalOutputDevice()?.type ?: AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        val rawDb = try {
+            audioManager.getStreamVolumeDb(AudioManager.STREAM_MUSIC, curVol, deviceType)
+        } catch (_: Exception) {
+            Float.NaN
+        }
+        val attenuationDb = if (rawDb.isFinite() && rawDb <= 0f && rawDb >= -60f && curVol < maxVol) {
+            (-rawDb).toDouble().coerceIn(0.0, 45.0)
+        } else if (curVol >= maxVol) {
+            0.0
+        } else {
+            val ratio = curVol.toDouble() / maxVol.toDouble()
+            ((1.0 - ratio) * 40.0).coerceIn(0.0, 45.0)
+        }
+        engine.setDynamicLoudnessVolumeAttenuation(attenuationDb)
     }
 
     // Session loss listener

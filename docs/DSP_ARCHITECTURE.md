@@ -1,0 +1,132 @@
+# TarnDSP — Architecture & DSP Paper References
+
+A concise, self-contained guide to TarnDSP's codebase layout, real-time audio signal chain, and the peer-reviewed audio DSP literature backing its algorithms. Designed for both human contributors and AI coding agents.
+
+---
+
+## 1. Repository Map
+
+```text
+app/src/main/
+├── cpp/
+│   ├── CMakeLists.txt                       # -O3 -ftree-vectorize, 16 KB ELF alignment
+│   ├── libjamesdsp/.../jdsp/                # Vendored & patched C11 DSP engine
+│   │   ├── jdspController.c                 # Signal chain dispatch & lifecycle
+│   │   ├── jdsp_header.h                    # Core structs (JLimiter, ParametricEQ, VacuumTube, DynamicLoudness)
+│   │   └── Effects/
+│   │       ├── parametricEQ.c               # Vicanek (2016) matched 64-bit biquad PEQ
+│   │       ├── loudness.c                   # ISO 226:2023 Dynamic Loudness (Zavalishin TPT/ZDF)
+│   │       ├── vacuumTube.c                 # ADAA-1 (DAFx-16) NEON stereo vacuum tube
+│   │       ├── dynamic.c                    # 3 ms Lookahead True-Peak Limiter + FFT Compander
+│   │       ├── dbb.c                        # Fast-path Dynamic Bass Boost
+│   │       ├── convolver1D.c                # NEON PFFFT partitioned convolver
+│   │       └── eel2/                        # Lazy-loaded EEL2 VM + shared dr_flac/dr_wav/dr_mp3/libsamplerate
+│   ├── libjamesdsp-wrapper/                 # JNI zero-copy direct ByteBuffer bridge
+│   └── libjdspimptoolbox/                   # Impulse response loader/resampler (shares codecs from libjamesdsp)
+├── java/.../rootlessjamesdsp/
+│   ├── service/
+│   │   ├── RootlessAudioProcessorService.kt # Capture lifecycle (MediaProjection & Shizuku Submix) + volume hook
+│   │   ├── AudioFrameProcessor.kt           # Shared zero-copy silence gate, 12 ms crossfade & telemetry
+│   │   └── ShizukuSubmixUserService.kt      # AudioPolicy LOOP_BACK capture with 0% CPU idle sleep
+│   ├── interop/
+│   │   ├── JamesDspBaseEngine.kt            # Preference cache -> native engine synchronization
+│   │   └── JamesDspLocalEngine.kt           # JNI handle owner
+│   ├── fragment/
+│   │   ├── DspFragment.kt                   # Grouped DSP cards, category filter & responsive split layout
+│   │   ├── LiveHudController.kt             # 180 ms telemetry HUD & 1-tap quick preset strip
+│   │   └── PreferenceGroupFragment.kt       # Card preference host + AutoEQ Convolver synthesis
+│   └── utils/
+│       ├── SettingsInfoHelper.kt            # Shared plain-English (i) explainers for DSP cards & Settings
+│       ├── AutoEqImpulseGenerator.kt        # On-device 4096-tap minimum-phase FIR generator
+│       └── SurfaceTextureEngine.kt          # GPU-cached procedural matte textures
+└── res/
+    ├── layout/                              # Portrait phone layouts
+    ├── layout-w600dp/                       # Adaptive landscape & tablet two-pane / constrained layouts
+    └── xml/                                 # DSP card & Settings preference schemas
+
+tools/
+├── dsp_regression_test.c                    # 12 host-side mathematical & stability regression tests
+├── run_dsp_tests.sh                         # One-command gcc test runner (used in CI)
+└── bench_device.py                          # Real-device latency, CPU, RAM & underrun harness
+```
+
+---
+
+## 2. Real-Time Audio Signal Chain
+
+```text
+System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
+  │
+  ▼  Zero-copy Direct ByteBuffer + Fast Silence Gate (AudioFrameProcessor.kt)
+  ├─ Vacuum Tube (NEON 6-band LR crossover + ADAA-1 harmonics)
+  ├─ Dynamic Range Compander (lazy-allocated FFT)
+  ├─ Dynamic Bass Boost (specialized SVFPeak)
+  ├─ Multimodal EQ / Arbitrary Response Graphic EQ
+  ├─ Parametric EQ (64-band 64-bit Vicanek Matched Biquads + Auto-Preamp)
+  ├─ Convolver (NEON PFFFT + AutoEQ 4096-tap minimum-phase FIR)
+  ├─ ViPER-DDC / Liveprog (lazy 64 MiB EEL2 VM)
+  ├─ Crossfeed (BS2B / HRTF) -> Stereo Widener -> Reverb
+  ├─ Dynamic Equal-Loudness (ISO 226:2023 + Zavalishin TPT/ZDF Shelving SVF)
+  └─ Output Limiter (3 ms Lookahead + 4× Catmull-Rom True-Peak Brickwall)
+  │
+  ▼  12 ms Click-Free Dry/Wet Bypass Crossfade -> Low-Latency AudioTrack
+```
+
+---
+
+## 3. Research & Paper Sources
+
+### 3.1 De-Cramped Matched Second-Order Biquad PEQ
+- **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/parametricEQ.c` (`computePeqBiquad`)
+- **Problem solved:** Standard RBJ Audio EQ Cookbook filters use the bilinear transform (`s -> z`), which compresses the frequency axis near Nyquist (`fs / 2`). At 44.1 / 48 kHz, high-frequency peaking and shelf bands above ~8 kHz (especially AutoEQ air corrections at 10–16 kHz) cramp prematurely toward 0 dB.
+- **Technique:** Impulse-invariant pole mapping combined with exact magnitude-squared matching at DC (`ω = 0`), Nyquist (`ω = π`, matching the true analog prototype magnitude `|H_a(j·π/ω₀)|²`), and center frequency (`ω₀`). Runs inside the exact same 5-coefficient 64-bit DF2T inner loop (**0% extra per-sample CPU**), with automatic fallback to RBJ only for degenerate edge cases.
+- **Verification:** Test #8 (`vicanek_peq_hf_decramp`) verifies `0.000 dB` peak error at 12 kHz (`+6 dB`, `Q = 1.4`) and accurate analog response at 16 kHz for a 10 kHz high shelf.
+- **Sources:**
+  - Martin Vicanek, *"Matched Second Order Digital Filters"*, Technical Note, 2016 (`https://vicanek.de/articles/BiquadFits.pdf`).
+  - Sophocles J. Orfanidis, *"Digital Parametric Equalizer Design with Prescribed Nyquist-Frequency Gain"*, *Journal of the Audio Engineering Society (JAES)*, vol. 45, no. 6, pp. 444–455, June 1997.
+
+### 3.2 Lookahead True-Peak Brickwall Limiter
+- **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/dynamic.c` (`JLimiterProcess`, `catmullRomTruePeak4x`)
+- **Problem solved:** Zero-lookahead sample-peak limiters step gain down instantaneously when a transient arrives (causing harmonic distortion/crunch) and miss **inter-sample peaks (ISPs)** — continuous analog wave overshoots between discrete samples that clip DACs and lossy Bluetooth codecs (AAC/LDAC/SBC) by 1–3 dB even below `0 dBFS`.
+- **Technique:**
+  1. **4× Catmull-Rom Cubic Inter-Sample Peak Estimator** evaluates `t = 0.25, 0.50, 0.75` between consecutive samples with 12 multiply-adds per sample.
+  2. **O(1) Amortized Monotonic-Deque Sliding-Window Maximum** tracks the maximum true peak across a **3.0 ms lookahead horizon** (`144` samples @ 48 kHz).
+  3. **Smooth Attack + Configurable Release Envelope** ramps gain reduction ahead of the delayed transient, with a hard ceiling guard (`env >= delayedPeak`) guaranteeing `0.00 dB` overshoot.
+  4. Classic 0 ms mode remains user-selectable in Output Control for ultra-low-latency rhythm games.
+- **Verification:** Test #9 (`true_peak_lookahead_isp`) drives a worst-case `Fs/4` 45°-phase sine wave (discrete peaks `-0.45 dBFS`, true continuous peak `+2.56 dBTP`) against a `-1.0 dBTP` (`0.8913`) ceiling and verifies output 4× true peak `<= 0.8913`.
+- **Sources:**
+  - ITU-R Recommendation BS.1770-4 / BS.1770-5, *"Algorithms to measure audio programme loudness and true-peak audio level"*, International Telecommunication Union.
+  - S. Mansbridge, S. Finn, and J. D. Reiss, *"Implementation and Evaluation of Autonomous Multi-Track Fader Control"* & AES/DAFx true-peak lookahead limiter design literature.
+
+### 3.3 Antiderivative Antialiasing (ADAA-1) for Vacuum Tube Saturation
+- **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/vacuumTube.c` (`adaa1_square_vec`, `adaa1_square_scalar`)
+- **Problem solved:** Applying `f(x) = x²` directly in discrete time folds high-frequency harmonics back across Nyquist as harsh digital aliasing. Previously, `vacuumTube.c` ran **2× oversampling** across all 15 Linkwitz-Riley crossover biquads at 44.1 / 48 kHz to suppress aliasing.
+- **Technique:** For the quadratic harmonic generator `f(x) = x²`, its antiderivative is `F₁(x) = x³ / 3`. First-order ADAA simplifies algebraically with exact cancellation:
+  ```text
+  (F₁(x[n]) - F₁(x[n-1])) / (x[n] - x[n-1]) = (x[n]² + x[n]·x[n-1] + x[n-1]²) / 3
+  ```
+  Zero divisions, zero epsilon branches, vectorized directly in ARM64 NEON (`float64x2_t`). Because the saturated bands (`b1..b4`) are already crossover-limited below 6 kHz, ADAA-1 removes the need for 2× oversampling at `>= 40 kHz`, cutting Vacuum Tube CPU roughly in half while keeping warm 2nd-harmonic saturation clean.
+- **Verification:** Test #10 (`adaa1_vacuum_tube_warmth`) confirms `needOversample == 0` at 48 kHz and clean 2nd-harmonic generation (`H2/H1 ≈ -37.3 dB` on a 1 kHz sine).
+- **Sources:**
+  - Julian D. Parker, Vadim Zavalishin, and Efflam Le Bivic, *"Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution"*, *Proceedings of the 19th International Conference on Digital Audio Effects (DAFx-16)*, Brno, Czech Republic, Sept. 2016.
+
+### 3.4 ISO 226:2023 Dynamic Equal-Loudness with Zavalishin TPT/ZDF Shelving Filters
+- **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/loudness.c` + live `AudioManager.getStreamVolumeDb()` tracking in `RootlessAudioProcessorService.kt`
+- **Problem solved:** Human hearing loses sensitivity to low bass and upper treble much faster than midrange as playback volume drops (Fletcher-Munson / ISO 226 contours), making music sound thin at quiet night-listening volumes.
+- **Technique:**
+  1. Tracks real-time media volume attenuation (`0–45 dB` below reference listening level) via Android's `AudioManager.getStreamVolumeDb()` and `VOLUME_CHANGED_ACTION`.
+  2. Maps loudness attenuation along **ISO 226:2023** contour slopes into a smooth low shelf (`85 Hz`, `Q = 0.65`, up to `+12 dB`) and subtle air high shelf (`9.5 kHz`, `Q = 0.70`, up to `+3.5 dB`), keeping `1 kHz` midrange at exact `0 dB` reference and scaled by user strength (`0–100%`).
+  3. Uses **Zavalishin Topology-Preserving Transform / Zero-Delay Feedback (TPT/ZDF) State-Variable Shelving Filters** with 25 ms exponential parameter slewing so rapid hardware volume rocker sweeps remain 100% click-free, zipper-free, and unconditionally stable.
+- **Verification:** Test #11 (`iso226_loudness_contour`) verifies `0.00 dB` flatness at full volume and `+6.36 dB` (60 Hz) / `+1.67 dB` (12 kHz) contour at `-25 dB` attenuation; Test #12 (`iso226_zdf_zipper_free`) sweeps volume attenuation between `0 dB` and `-35 dB` every 128 samples with zero instability or clicks.
+- **Sources:**
+  - ISO 226:2023, *"Acoustics — Normal equal-loudness-level contours"*, International Organization for Standardization, 2023.
+  - Leonardo Fierro, Jussi Rämö, and Vesa Välimäki, *"Adaptive Loudness Compensation in Music Listening"*, *Proceedings of the Sound and Music Computing Conference (SMC)*, Aalto University, 2019.
+  - Pradeep Prasad, *"A Low Complexity Approach for Loudness Compensation"*, *129th AES Convention*, San Francisco, 2010.
+  - Vadim Zavalishin, *"The Art of VA Filter Design"*, Native Instruments, rev. 2.1.2 (TPT/ZDF State-Variable Filter formulation).
+
+### 3.5 Partitioned NEON PFFFT Convolution & AutoEQ Minimum-Phase FIR
+- **Implementation:** `convolver1D.c`, `TwoStageFFTConvolver.c`, `pffft/`, `AutoEqImpulseGenerator.kt`
+- **Sources:**
+  - William G. Gardner, *"Efficient Convolution without Input/Output Delay"*, *JAES*, vol. 43, no. 3, pp. 127–136, March 1995.
+  - Julien Pommier, *PFFFT (Pretty Fast FFT)* — SIMD NEON real/complex FFT.
+  - Jaakko Pasanen, *AutoEq* (MIT License) — real-cepstrum Hilbert minimum-phase FIR synthesis at 48 kHz / 4096 taps.

@@ -6,7 +6,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-static void computePeqBiquad(
+static void computePeqBiquadRbjFallback(
 	double fs,
 	double freq,
 	double gainDb,
@@ -63,6 +63,146 @@ static void computePeqBiquad(
 	out->b2 = b2 * invA0;
 	out->a1 = a1 * invA0;
 	out->a2 = a2 * invA0;
+}
+
+/*
+ * De-cramped Matched Second-Order Digital Filters
+ * Based on:
+ *   - Martin Vicanek, "Matched Second Order Digital Filters" (2016)
+ *   - Sophocles J. Orfanidis, "Digital Parametric Equalizer Design with
+ *     Prescribed Nyquist-Frequency Gain", J. Audio Eng. Soc. (1997)
+ *
+ * Eliminates bilinear-transform Nyquist frequency cramping above ~8 kHz while
+ * running in the exact same 5-coefficient DF2T biquad loop (0% extra CPU).
+ */
+static int solveMatchedNumerator(
+	double a1,
+	double a2,
+	double omega0,
+	double dcMagSq,
+	double nyqMagSq,
+	double w0MagSq,
+	PeqBiquad *out
+)
+{
+	const double s = sin(0.5 * omega0);
+	const double phi1 = s * s;
+	const double phi0 = 1.0 - phi1;
+	const double phi2 = 4.0 * phi0 * phi1;
+	if (phi2 < 1e-12)
+		return 0;
+
+	const double A0 = (1.0 + a1 + a2) * (1.0 + a1 + a2);
+	const double A1 = (1.0 - a1 + a2) * (1.0 - a1 + a2);
+	const double A2 = -4.0 * a2;
+
+	const double B0 = A0 * dcMagSq;
+	const double B1 = A1 * nyqMagSq;
+	const double denomAtW0 = A0 * phi0 + A1 * phi1 + A2 * phi2;
+	const double B2 = (w0MagSq * denomAtW0 - B0 * phi0 - B1 * phi1) / phi2;
+
+	if (B0 < 0.0 || B1 < 0.0)
+		return 0;
+	const double sqrtB0 = sqrt(B0);
+	const double sqrtB1 = sqrt(B1);
+	const double W = 0.5 * (sqrtB0 + sqrtB1);
+	const double disc = W * W + B2;
+	if (disc < 0.0)
+		return 0;
+
+	const double b0 = 0.5 * (W + sqrt(disc));
+	const double b1 = 0.5 * (sqrtB0 - sqrtB1);
+	const double b2 = W - b0;
+	if (!isfinite(b0) || !isfinite(b1) || !isfinite(b2) || !isfinite(a1) || !isfinite(a2))
+		return 0;
+
+	out->b0 = b0;
+	out->b1 = b1;
+	out->b2 = b2;
+	out->a1 = a1;
+	out->a2 = a2;
+	return 1;
+}
+
+static void mapImpulseInvariantPoles(double omegaP, double damping, double *a1Out, double *a2Out)
+{
+	const double decay = exp(-damping * omegaP);
+	double a1;
+	if (damping <= 1.0)
+		a1 = -2.0 * decay * cos(sqrt(1.0 - damping * damping) * omegaP);
+	else
+		a1 = -2.0 * decay * cosh(sqrt(damping * damping - 1.0) * omegaP);
+	*a1Out = a1;
+	*a2Out = decay * decay;
+}
+
+static void computePeqBiquad(
+	double fs,
+	double freq,
+	double gainDb,
+	double q,
+	int type,
+	PeqBiquad *out
+)
+{
+	const double omega0 = 2.0 * M_PI * freq / fs;
+	const double G = pow(10.0, gainDb / 20.0);
+	const double A = sqrt(G); // 10^(gainDb/40)
+	const double uNyq = M_PI / omega0; // analog normalized Nyquist frequency
+	const double u2 = uNyq * uNyq;
+	double a1, a2;
+
+	if (type == 0) // PEAKING (Vicanek 2016 matched peaking EQ)
+	{
+		// Symmetric RBJ analog prototype:
+		// H(s) = (s^2 + (A/Q)s + 1) / (s^2 + (1/(A*Q))s + 1)
+		const double qPole = q * A;
+		const double qZero = q / A;
+		const double dampP = 1.0 / (2.0 * qPole);
+		mapImpulseInvariantPoles(omega0, dampP, &a1, &a2);
+
+		const double t = 1.0 - u2;
+		const double numNyq = t * t + (uNyq / qZero) * (uNyq / qZero);
+		const double denNyq = t * t + (uNyq / qPole) * (uNyq / qPole);
+		const double nyqMagSq = numNyq / denNyq;
+
+		if (solveMatchedNumerator(a1, a2, omega0, 1.0, nyqMagSq, G * G, out))
+			return;
+	}
+	else if (type == 1) // LOW_SHELF (matched 2nd-order low shelf)
+	{
+		// Analog prototype: H(s) = A * (s^2 + (sqrt(A)/Q)s + A) / (A*s^2 + (sqrt(A)/Q)s + 1)
+		// Poles at omega_p = omega0 / sqrt(A), damping = 1 / (2*Q)
+		const double omegaP = omega0 / sqrt(A);
+		const double dampP = 1.0 / (2.0 * q);
+		mapImpulseInvariantPoles(omegaP, dampP, &a1, &a2);
+
+		const double numRe = A - u2;
+		const double denRe = 1.0 - A * u2;
+		const double imSq = A * (uNyq / q) * (uNyq / q);
+		const double nyqMagSq = (G * (numRe * numRe + imSq)) / (denRe * denRe + imSq);
+
+		if (solveMatchedNumerator(a1, a2, omega0, G * G, nyqMagSq, G, out))
+			return;
+	}
+	else if (type == 2) // HIGH_SHELF (matched 2nd-order high shelf)
+	{
+		// Analog prototype: H(s) = A * (A*s^2 + (sqrt(A)/Q)s + 1) / (s^2 + (sqrt(A)/Q)s + A)
+		// Poles at omega_p = omega0 * sqrt(A), damping = 1 / (2*Q)
+		const double omegaP = omega0 * sqrt(A);
+		const double dampP = 1.0 / (2.0 * q);
+		mapImpulseInvariantPoles(omegaP, dampP, &a1, &a2);
+
+		const double numRe = 1.0 - A * u2;
+		const double denRe = A - u2;
+		const double imSq = A * (uNyq / q) * (uNyq / q);
+		const double nyqMagSq = (G * (numRe * numRe + imSq)) / (denRe * denRe + imSq);
+
+		if (solveMatchedNumerator(a1, a2, omega0, 1.0, nyqMagSq, G, out))
+			return;
+	}
+
+	computePeqBiquadRbjFallback(fs, freq, gainDb, q, type, out);
 }
 
 void ParametricEqConstructor(JamesDSPLib *jdsp)

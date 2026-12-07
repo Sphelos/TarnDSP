@@ -545,7 +545,7 @@
     <string name="settings_experimental_header">Experimental</string>
     <string name="shizuku_submix_title">Shizuku Submix mode</string>
     <string name="shizuku_submix_summary">Capture all media apps via Shizuku without Screen Share</string>
-    <string name="shizuku_submix_explainer">Routes media audio directly through Shizuku\'s AudioPolicy loopback instead of Android\'s Screen Share capture.\n\n• Works on unpatched Play Store Spotify and other apps that normally block audio capture.\n• Needs no Screen Share dialog and shows no casting icon in your status bar.\n• Hardware volume buttons, Bluetooth/USB/speaker switching, App Blocklist, and phone calls work normally.\n• Sleeps at 0% CPU after 3 seconds of silence and wakes automatically when playback starts.\n\nRequires Shizuku running in the background. After a phone reboot (before Shizuku is started again), Turbo automatically falls back to normal capture.</string>
+    <string name="shizuku_submix_explainer">Routes media audio directly through Shizuku\'s AudioPolicy loopback instead of Android\'s Screen Share capture.\n\n• Works on unpatched Play Store Spotify and other apps that normally block audio capture.\n• Needs no Screen Share dialog and shows no casting icon in your status bar.\n• Hardware volume buttons, Bluetooth/USB/speaker switching, App Blocklist, and phone calls work normally.\n• Sleeps at 0% CPU after 3 seconds of silence and wakes automatically when playback starts.\n\nRequires Shizuku running in the background. After a phone reboot (before Shizuku is started again), TarnDSP automatically falls back to normal capture.</string>
     <string name="shizuku_submix_unavailable">Shizuku is not running or permission not granted — falling back to normal capture</string>
     <string name="info_shizuku_submix_title">Shizuku Submix mode</string>
     <string name="info_shizuku_submix_body">Uses Shizuku\'s elevated audio capture to grab the master output stream directly.</string>
@@ -917,4 +917,47 @@ Tap on \'Tutorial\' below for detailed instructions.</string>
     <string name="android_15_screenshare_keyguard_warning">Android 15 introduces a restriction that stops screen sharing when the device is locked. To workaround this issue, the \'PROJECT_MEDIA\' permission must be granted using Shizuku or ADB.
 
 Please press \'Continue\' below to re-do the setup wizard.</string>
+
+    <!-- Batch B & C DSP features -->
+    <string name="output_limiter_true_peak">Lookahead true-peak limiting</string>
+    <string name="output_limiter_true_peak_summary">3 ms lookahead + 4× inter-sample peak guard (prevents DAC &amp; Bluetooth clipping)</string>
+
+    <string name="loudness_enable">Dynamic loudness (ISO 226)</string>
+    <string name="loudness_strength">Compensation strength</string>
+    <string name="loudness_reference_spl">Normal listening level</string>
+
+    <!-- DSP Navigation Categories -->
+    <string name="dsp_cat_all">All</string>
+    <string name="dsp_cat_tone">Tone &amp; EQ</string>
+    <string name="dsp_cat_dynamics">Dynamics</string>
+    <string name="dsp_cat_space">Space</string>
+    <string name="dsp_cat_studio">Studio</string>
+    <string name="dsp_section_dynamics">Output &amp; dynamics</string>
+    <string name="dsp_section_tone">Tone &amp; equalization</string>
+    <string name="dsp_section_space">Space &amp; imaging</string>
+    <string name="dsp_section_studio">Studio &amp; labs</string>
+
+    <!-- Plain-English DSP Card Explainers -->
+    <string name="info_dsp_output_title">Output control &amp; true-peak limiter</string>
+    <string name="info_dsp_output_body">Sets your final output loudness and protects your headphones from harsh digital clipping.\n\nWith Lookahead True-Peak Limiting on, TarnDSP peeks 3 ms ahead and checks 4× between digital samples (inspired by ITU-R BS.1770) so sudden drums stay punchy and Bluetooth AAC/LDAC codecs do not clip.\n\nTurn True-Peak off only if you want 0 ms limiter delay for rhythm games.</string>
+    <string name="info_dsp_true_peak_title">Lookahead true-peak limiting</string>
+    <string name="info_dsp_true_peak_body">Even when digital audio stays under 0 dBFS, the smooth analog wave reconstructed by your DAC or Bluetooth codec can overshoot between samples by 1–3 dB.\n\nThis mode adds a tiny 3 ms lookahead buffer and 4× cubic peak detection so gain ramps down smoothly before a transient hits — cleaner kicks, zero crunch, and zero inter-sample clipping.</string>
+    <string name="info_dsp_loudness_title">Dynamic loudness (ISO 226:2023)</string>
+    <string name="info_dsp_loudness_body">Human ears lose sensitivity to deep bass and airy highs when you turn the volume down — that is why music sounds thin late at night.\n\nTarnDSP watches your phone\'s real-time media volume and gently adds smooth bass (85 Hz) and subtle air (9.5 kHz) following the ISO 226:2023 equal-loudness curves, using click-free Zavalishin state-variable filters. At full volume it stays completely flat (0 dB).</string>
+    <string name="info_dsp_peq_title">Parametric EQ (Vicanek matched)</string>
+    <string name="info_dsp_peq_body">Precision 64-bit equalizer supporting up to 64 bands, EqualizerAPO imports, and 1-tap Auto-Preamp.\n\nTarnDSP uses Vicanek (2016) matched digital biquads instead of basic bilinear filters, eliminating high-frequency cramping above 8 kHz so treble and AutoEQ air bands stay accurate all the way to 20 kHz with zero extra CPU.</string>
+    <string name="info_dsp_tube_title">Analog modelling (ADAA-1 tube)</string>
+    <string name="info_dsp_tube_body">Adds warm, subtle even-order (2nd harmonic) glow across midrange bands like a class-A triode preamp.\n\nUses first-order Antiderivative Antialiasing (Parker, Zavalishin &amp; Le Bivic, DAFx-16) so harmonics stay smooth and alias-free without needing heavy oversampling — cutting CPU roughly in half.</string>
+    <string name="info_dsp_bass_title">Dynamic bass boost</string>
+    <string name="info_dsp_bass_body">Boosts low-end punch automatically when bass is quiet and eases off on heavy hits so vocals stay clean and headphones do not distort.</string>
+    <string name="info_dsp_convolver_title">Convolver &amp; built-in AutoEQ</string>
+    <string name="info_dsp_convolver_body">Applies studio impulse responses or AutoEQ headphone correction curves using an ARM64 NEON PFFFT engine.\n\nTap Browse AutoEQ headphones to search 5,000+ measured IEMs and headphones and synthesize a 4096-tap minimum-phase correction filter right on your phone.</string>
+    <string name="info_dsp_stereowide_title">Soundstage wideness</string>
+    <string name="info_dsp_stereowide_body">Adjusts stereo side-channel width across five frequency bands. Higher values open up the soundstage; lower values focus vocals closer to the center.</string>
+    <string name="info_dsp_crossfeed_title">Headphone crossfeed</string>
+    <string name="info_dsp_crossfeed_body">Blends a tiny, frequency-shaped amount of left audio into the right ear (and vice versa) like listening to speakers in a room — great for reducing ear fatigue on hard-panned classic rock or jazz.</string>
+    <string name="info_dsp_compander_title">Dynamic range compander</string>
+    <string name="info_dsp_compander_body">A multiband compressor/expander that evens out quiet and loud passages (helpful for noisy commutes or movies with quiet dialogue and loud explosions).</string>
+    <string name="info_dsp_reverb_title">Reverberation</string>
+    <string name="info_dsp_reverb_body">Adds realistic room, hall, or plate acoustics to dry recordings. Keep subtle for natural headphone listening.</string>
 </resources>

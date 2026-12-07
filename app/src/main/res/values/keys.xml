@@ -155,7 +155,13 @@
     <string name="key_liveprog_params" translatable="false">liveprog_params</string> <!-- static -->
     <string name="key_liveprog_edit" translatable="false">liveprog_edit</string> <!-- static -->
 
+    <string name="key_output_control_header" translatable="false">output_control_header</string>
     <string name="key_limiter_threshold" translatable="false">limiter_threshold</string>
     <string name="key_limiter_release" translatable="false">limiter_release</string>
+    <string name="key_limiter_true_peak" translatable="false">limiter_true_peak</string>
     <string name="key_output_postgain" translatable="false">output_postgain</string>
+
+    <string name="key_loudness_enable" translatable="false">loudness_enable</string>
+    <string name="key_loudness_strength" translatable="false">loudness_strength</string>
+    <string name="key_loudness_reference_spl" translatable="false">loudness_reference_spl</string>
 </resources>

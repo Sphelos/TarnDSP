@@ -37,8 +37,23 @@ static inline float64x2_t lwzr_stereo_apf_vec(const LinkwitzRileyCrossover *c, L
 	return y;
 }
 
+static inline float64x2_t adaa1_square_vec(float64x2_t x, float64x2_t *prev)
+{
+	/*
+	 * First-order Antiderivative Antialiasing (ADAA-1) for f(x) = x^2:
+	 *   Parker, Zavalishin & Le Bivic, DAFx-16 (2016)
+	 *   F1(x) = x^3 / 3  =>  (F1(x) - F1(p)) / (x - p) = (x^2 + x*p + p^2) / 3
+	 * Exact algebraic cancellation: zero division, zero singularity, no oversampling needed at >= 40 kHz.
+	 */
+	const float64x2_t p = *prev;
+	*prev = x;
+	const float64x2_t num = vfmaq_f64(vfmaq_f64(vmulq_f64(x, x), x, p), p, p);
+	return vmulq_n_f64(num, 1.0 / 3.0);
+}
+
 static inline float64x2_t vt_process_6band_stereo_neon(const LinkwitzRileyCrossover *c,
                                                        LR2StereoState *s,
+                                                       float64x2_t adaaPrev[4],
                                                        float64x2_t x,
                                                        double harmScale)
 {
@@ -68,30 +83,39 @@ static inline float64x2_t vt_process_6band_stereo_neon(const LinkwitzRileyCrosso
 
 	const float64x2_t allpass = vaddq_f64(vaddq_f64(b1, b2), vaddq_f64(b3, b4));
 	const float64x2_t harm = vaddq_f64(
-		vfmaq_f64(vmulq_f64(b1, b1), b2, b2),
-		vfmaq_f64(vmulq_f64(b3, b3), b4, b4));
+		vaddq_f64(adaa1_square_vec(b1, &adaaPrev[0]), adaa1_square_vec(b2, &adaaPrev[1])),
+		vaddq_f64(adaa1_square_vec(b3, &adaaPrev[2]), adaa1_square_vec(b4, &adaaPrev[3])));
 	return vaddq_f64(vaddq_f64(b0, b5), vfmaq_n_f64(allpass, harm, harmScale));
 }
 #endif
+
+static inline double adaa1_square_scalar(double x, double *prev)
+{
+	const double p = *prev;
+	*prev = x;
+	return (x * x + x * p + p * p) * (1.0 / 3.0);
+}
 
 void VTInit(VacuumTube *tb, double fs)
 {
 	tb->pregain = 1.0f;
 	tb->postgain = 1.0f;
 	tb->needOversample = 0;
-	if (fs >= 30000.0 && fs < 65000.0)
+	memset(tb->adaaPrev, 0, sizeof(tb->adaaPrev));
+	// ADAA-1 handles anti-aliasing cleanly at >= 40 kHz (44.1 / 48 kHz+) without 2x crossover oversampling
+	if (fs >= 25000.0 && fs < 40000.0)
 	{
 		oversample_makeSmp(&tb->smp[0], 2);
 		oversample_makeSmp(&tb->smp[1], 2);
 		tb->needOversample = 1;
 	}
-	else if (fs >= 20000.0 && fs < 30000.0)
+	else if (fs >= 18000.0 && fs < 25000.0)
 	{
 		oversample_makeSmp(&tb->smp[0], 3);
 		oversample_makeSmp(&tb->smp[1], 3);
 		tb->needOversample = 1;
 	}
-	else if (fs >= 14000.0 && fs < 20000.0)
+	else if (fs >= 14000.0 && fs < 18000.0)
 	{
 		oversample_makeSmp(&tb->smp[0], 4);
 		oversample_makeSmp(&tb->smp[1], 4);
@@ -113,6 +137,9 @@ void VTProcess(VacuumTube *tb, float *x1, float *x2, float *out1, float *out2, s
 #if defined(__aarch64__)
 	const LinkwitzRileyCrossover *coeffs = tb->subband[0].sys;
 	LR2StereoState st[15];
+	float64x2_t adaaPrev[4];
+	for (int k = 0; k < 4; k++)
+		adaaPrev[k] = (float64x2_t){ tb->adaaPrev[0][k], tb->adaaPrev[1][k] };
 	for (int k = 0; k < 15; k++)
 	{
 		st[k].lp_xm0 = (float64x2_t){ tb->subband[0].sys[k].lp_xm0, tb->subband[1].sys[k].lp_xm0 };
@@ -132,7 +159,7 @@ void VTProcess(VacuumTube *tb, float *x1, float *x2, float *out1, float *out2, s
 			for (int j = 0; j < factor; j++)
 			{
 				const float64x2_t in = { (double)upsample[0][j], (double)upsample[1][j] };
-				const float64x2_t out = vt_process_6band_stereo_neon(coeffs, st, in, 0.2);
+				const float64x2_t out = vt_process_6band_stereo_neon(coeffs, st, adaaPrev, in, 0.2);
 				upsample[0][j] = (float)vgetq_lane_f64(out, 0);
 				upsample[1][j] = (float)vgetq_lane_f64(out, 1);
 			}
@@ -145,10 +172,15 @@ void VTProcess(VacuumTube *tb, float *x1, float *x2, float *out1, float *out2, s
 		for (size_t j = 0; j < n; j++)
 		{
 			const float64x2_t in = { (double)(x1[j] * pregain), (double)(x2[j] * pregain) };
-			const float64x2_t out = vt_process_6band_stereo_neon(coeffs, st, in, 0.25);
+			const float64x2_t out = vt_process_6band_stereo_neon(coeffs, st, adaaPrev, in, 0.22);
 			out1[j] = (float)vgetq_lane_f64(out, 0) * postgain;
 			out2[j] = (float)vgetq_lane_f64(out, 1) * postgain;
 		}
+	}
+	for (int k = 0; k < 4; k++)
+	{
+		tb->adaaPrev[0][k] = vgetq_lane_f64(adaaPrev[k], 0);
+		tb->adaaPrev[1][k] = vgetq_lane_f64(adaaPrev[k], 1);
 	}
 	for (int k = 0; k < 15; k++)
 	{
@@ -180,17 +212,17 @@ void VTProcess(VacuumTube *tb, float *x1, float *x2, float *out1, float *out2, s
 				bandCh2[3] = -bandCh2[3];
 				bandCh2[5] = -bandCh2[5];
 				double allpassCh1 = bandCh1[1] + bandCh1[2] + bandCh1[3] + bandCh1[4];
-				double harmonic2Ch1 = bandCh1[1] * bandCh1[1];
-				double harmonic3Ch1 = bandCh1[2] * bandCh1[2];
-				double harmonic4Ch1 = bandCh1[3] * bandCh1[3];
-				double harmonic5Ch1 = bandCh1[4] * bandCh1[4];
+				double harmCh1 = adaa1_square_scalar(bandCh1[1], &tb->adaaPrev[0][0])
+				               + adaa1_square_scalar(bandCh1[2], &tb->adaaPrev[0][1])
+				               + adaa1_square_scalar(bandCh1[3], &tb->adaaPrev[0][2])
+				               + adaa1_square_scalar(bandCh1[4], &tb->adaaPrev[0][3]);
 				double allpassCh2 = bandCh2[1] + bandCh2[2] + bandCh2[3] + bandCh2[4];
-				double harmonic2Ch2 = bandCh2[1] * bandCh2[1];
-				double harmonic3Ch2 = bandCh2[2] * bandCh2[2];
-				double harmonic4Ch2 = bandCh2[3] * bandCh2[3];
-				double harmonic5Ch2 = bandCh2[4] * bandCh2[4];
-				upsample[0][j] = (float)(bandCh1[0] + (harmonic2Ch1 + harmonic3Ch1 + harmonic4Ch1 + harmonic5Ch1) * 0.2 + allpassCh1 + bandCh1[5]);
-				upsample[1][j] = (float)(bandCh2[0] + (harmonic2Ch2 + harmonic3Ch2 + harmonic4Ch2 + harmonic5Ch2) * 0.2 + allpassCh2 + bandCh2[5]);
+				double harmCh2 = adaa1_square_scalar(bandCh2[1], &tb->adaaPrev[1][0])
+				               + adaa1_square_scalar(bandCh2[2], &tb->adaaPrev[1][1])
+				               + adaa1_square_scalar(bandCh2[3], &tb->adaaPrev[1][2])
+				               + adaa1_square_scalar(bandCh2[4], &tb->adaaPrev[1][3]);
+				upsample[0][j] = (float)(bandCh1[0] + harmCh1 * 0.2 + allpassCh1 + bandCh1[5]);
+				upsample[1][j] = (float)(bandCh2[0] + harmCh2 * 0.2 + allpassCh2 + bandCh2[5]);
 			}
 			out1[i] = oversample_stepdownSmpFloat(&tb->smp[0], upsample[0]) * tb->postgain;
 			out2[i] = oversample_stepdownSmpFloat(&tb->smp[1], upsample[1]) * tb->postgain;
@@ -209,17 +241,17 @@ void VTProcess(VacuumTube *tb, float *x1, float *x2, float *out1, float *out2, s
 			bandCh2[3] = -bandCh2[3];
 			bandCh2[5] = -bandCh2[5];
 			double allpassCh1 = bandCh1[1] + bandCh1[2] + bandCh1[3] + bandCh1[4];
-			double harmonic2Ch1 = bandCh1[1] * bandCh1[1];
-			double harmonic3Ch1 = bandCh1[2] * bandCh1[2];
-			double harmonic4Ch1 = bandCh1[3] * bandCh1[3];
-			double harmonic5Ch1 = bandCh1[4] * bandCh1[4];
+			double harmCh1 = adaa1_square_scalar(bandCh1[1], &tb->adaaPrev[0][0])
+			               + adaa1_square_scalar(bandCh1[2], &tb->adaaPrev[0][1])
+			               + adaa1_square_scalar(bandCh1[3], &tb->adaaPrev[0][2])
+			               + adaa1_square_scalar(bandCh1[4], &tb->adaaPrev[0][3]);
 			double allpassCh2 = bandCh2[1] + bandCh2[2] + bandCh2[3] + bandCh2[4];
-			double harmonic2Ch2 = bandCh2[1] * bandCh2[1];
-			double harmonic3Ch2 = bandCh2[2] * bandCh2[2];
-			double harmonic4Ch2 = bandCh2[3] * bandCh2[3];
-			double harmonic5Ch2 = bandCh2[4] * bandCh2[4];
-			out1[j] = (float)(bandCh1[0] + (harmonic2Ch1 + harmonic3Ch1 + harmonic4Ch1 + harmonic5Ch1) * 0.25f + allpassCh1 + bandCh1[5]) * tb->postgain;
-			out2[j] = (float)(bandCh2[0] + (harmonic2Ch2 + harmonic3Ch2 + harmonic4Ch2 + harmonic5Ch2) * 0.25f + allpassCh2 + bandCh2[5]) * tb->postgain;
+			double harmCh2 = adaa1_square_scalar(bandCh2[1], &tb->adaaPrev[1][0])
+			               + adaa1_square_scalar(bandCh2[2], &tb->adaaPrev[1][1])
+			               + adaa1_square_scalar(bandCh2[3], &tb->adaaPrev[1][2])
+			               + adaa1_square_scalar(bandCh2[4], &tb->adaaPrev[1][3]);
+			out1[j] = (float)(bandCh1[0] + harmCh1 * 0.22 + allpassCh1 + bandCh1[5]) * tb->postgain;
+			out2[j] = (float)(bandCh2[0] + harmCh2 * 0.22 + allpassCh2 + bandCh2[5]) * tb->postgain;
 		}
 	}
 #endif

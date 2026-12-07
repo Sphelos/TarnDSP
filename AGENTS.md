@@ -18,8 +18,9 @@ Personal hobby fork of [RootlessJamesDSP](https://github.com/ThePBone/RootlessJa
 - **Mandatory checks before any release:**
   1. `zipalign -c -P 16 4` passes (**16 KB ELF page alignment**).
   2. `aapt2 dump badging` confirms `package: name='com.sphelos.tarndsp'` and `application-label:'TarnDSP'`.
-  3. `bash tools/run_dsp_tests.sh` passes **7/7** native DSP regression tests (`0 failures`).
-  4. Install on a real device and confirm `MainActivity` launches and stays open (checks `ContextExtensions.check()` allowlist and guards against startup crashes).
+  3. `bash tools/run_dsp_tests.sh` passes **12/12** native DSP regression tests (`0 failures`).
+  4. Install on a real device (or emulator during dev) and confirm `MainActivity` launches and stays open (checks `ContextExtensions.check()` allowlist and guards against startup crashes).
+- **Architecture & DSP references:** See `docs/DSP_ARCHITECTURE.md` for the repo map, signal chain, and paper citations.
 - **Thread safety:** Never call Android UI/Toast APIs directly from background threads (`ContextExtensions.toast()` dispatches to the main `Looper`).
 - **Clean up daemons:** Run `./gradlew --stop` after builds to free RAM.
 

@@ -30,13 +30,27 @@ extern void fhtsinHalfTblFloat(float *dst, unsigned int n);
 extern void LLdiscreteHartleyFloat(float *A, const int nPoints, const float *sinTab);
 extern double randXorshift(uint64_t s[2]);
 // Misc end
+#define JLIMITER_MAX_LOOKAHEAD (256)
 typedef struct
 {
 	float threshold;
 	float relCoef;
+	float attCoef;
 	float envOverThreshold;
 	double thresholdDb;
 	double releaseMs;
+	int truePeakEnabled;
+	int lookaheadSamples;
+	int delayPos;
+	float delayL[JLIMITER_MAX_LOOKAHEAD];
+	float delayR[JLIMITER_MAX_LOOKAHEAD];
+	float histL[3];
+	float histR[3];
+	float peakRing[JLIMITER_MAX_LOOKAHEAD];
+	int dequeIdx[JLIMITER_MAX_LOOKAHEAD];
+	int dequeHead;
+	int dequeTail;
+	uint64_t sampleCounter;
 } JLimiter;
 #define FFTSIZE_DRS (8192)
 #define ANALYSIS_OVERLAP_DRS_MAX (8)
@@ -142,6 +156,7 @@ typedef struct
 	int needOversample;
 	samplerateTool smp[2];
 	SixBandsCrossover subband[2];
+	double adaaPrev[2][4];
 	float pregain, postgain;
 } VacuumTube;
 typedef struct
@@ -442,6 +457,7 @@ int BS2BCalculateflevel(unsigned int fcut, unsigned int gain);
 void BS2BInit(t_bs2bdp *bs2bdp, unsigned int samplerate, int flevel);
 /* sample poits to double floats native endians */
 void BS2BProcess(t_bs2bdp *bs2bdp, double *sampleL, double *sampleR);
+typedef struct dspsys dspsys;
 typedef struct
 {
 	int mode; // 0: BS2B Lv 1, 1: BS2B Lv 2, 2: HRTF crossfeed, 2: HRTF surround 1, 2: HRTF surround 2, 2: HRTF surround 3
@@ -452,7 +468,6 @@ typedef struct
 	FFTConvolver2x4x2 *convLong_S_S;
 	void(*process)(struct dspsys *, size_t);
 } Crossfeed;
-typedef struct dspsys dspsys;
 typedef struct
 {
 	FFTConvolver2x2 *conv1d2x2_S_S;
@@ -517,6 +532,20 @@ typedef struct
 } ParametricEQ;
 typedef struct
 {
+	double referenceSpl;
+	double strength;
+	double attenuationDb;
+	double targetBassDb;
+	double targetTrebleDb;
+	double curBassDb;
+	double curTrebleDb;
+	double slewAlpha;
+	// Zavalishin TPT/ZDF State-Variable Shelving filter states (stereo)
+	double lowIc1L, lowIc2L, lowIc1R, lowIc2R;
+	double highIc1L, highIc2L, highIc1R, highIc2R;
+} DynamicLoudness;
+typedef struct
+{
 	float *impulseResponse;
 	unsigned int impChannels, impulseLengthActual;
 } tmpIRData;
@@ -563,6 +592,9 @@ typedef struct dspsys
 	// Native 64-bit biquad Parametric EQ
 	int peqEnabled;
 	ParametricEQ peq;
+	// ISO 226:2023 Dynamic Equal-Loudness Compensation
+	int loudnessEnabled;
+	DynamicLoudness loudness;
 	// Output limiter
 	float postGain;
 	JLimiter limiter;
@@ -618,7 +650,9 @@ extern int selectConvPartitions(JamesDSPLib *jdsp, unsigned int impulseLengthAct
 extern void JamesDSPRefreshBlob(JamesDSPLib *jdsp, double targetFs);
 // Limiter
 extern void JLimiterSetCoefficients(JamesDSPLib *jdsp, double thresholddB, double msRelease);
+extern void JLimiterSetTruePeak(JamesDSPLib *jdsp, int enable);
 extern void JLimiterInit(JamesDSPLib *jdsp);
+extern void JLimiterProcess(JamesDSPLib *jdsp, size_t n);
 // Compressor
 extern void CompressorConstructor(JamesDSPLib *jdsp);
 extern void CompressorDestructor(JamesDSPLib *jdsp);
@@ -701,4 +735,12 @@ extern void ParametricEqSetBands(JamesDSPLib *jdsp, double preampDb, int numBand
 extern void ParametricEqEnable(JamesDSPLib *jdsp);
 extern void ParametricEqDisable(JamesDSPLib *jdsp);
 extern void ParametricEqProcess(JamesDSPLib *jdsp, size_t n);
+// ISO 226:2023 Dynamic Equal-Loudness Compensation
+extern void DynamicLoudnessConstructor(JamesDSPLib *jdsp);
+extern void DynamicLoudnessRefresh(JamesDSPLib *jdsp);
+extern void DynamicLoudnessSetParams(JamesDSPLib *jdsp, double referenceSpl, double strength);
+extern void DynamicLoudnessSetVolumeAttenuation(JamesDSPLib *jdsp, double attenuationDb);
+extern void DynamicLoudnessEnable(JamesDSPLib *jdsp);
+extern void DynamicLoudnessDisable(JamesDSPLib *jdsp);
+extern void DynamicLoudnessProcess(JamesDSPLib *jdsp, size_t n);
 #endif

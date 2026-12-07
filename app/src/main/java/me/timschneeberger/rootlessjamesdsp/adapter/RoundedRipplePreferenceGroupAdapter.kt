@@ -6,6 +6,7 @@ import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceGroupAdapter
 import androidx.preference.PreferenceViewHolder
 import me.timschneeberger.rootlessjamesdsp.R
+import me.timschneeberger.rootlessjamesdsp.utils.SettingsInfoHelper
 
 @SuppressLint("RestrictedApi")
 class RoundedRipplePreferenceGroupAdapter(preferenceGroup: PreferenceGroup) : PreferenceGroupAdapter(preferenceGroup) {
@@ -14,14 +15,14 @@ class RoundedRipplePreferenceGroupAdapter(preferenceGroup: PreferenceGroup) : Pr
         position: Int
     ) {
         super.onBindViewHolder(holder, position)
-        val preference = getItem(position)
-        preference ?: return
+        val preference = getItem(position) ?: return
 
-        if(preference !is PreferenceGroup) {
+        if (preference !is PreferenceGroup) {
             holder.itemView.background = ContextCompat.getDrawable(
                 preference.context,
                 R.drawable.ripple_rounded
             )
         }
+        SettingsInfoHelper.bindInfoButton(holder.itemView, preference)
     }
 }

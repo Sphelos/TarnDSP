@@ -64,6 +64,12 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val outputPostGain = cache.get(R.string.key_output_postgain, 0f)
             val limiterThreshold = cache.get(R.string.key_limiter_threshold, -0.1f)
             val limiterRelease = cache.get(R.string.key_limiter_release, 60f)
+            val limiterTruePeak = cache.get(R.string.key_limiter_true_peak, true)
+
+            cache.select(Constants.PREF_LOUDNESS)
+            val loudnessEnabled = cache.get(R.string.key_loudness_enable, false)
+            val loudnessStrength = cache.get(R.string.key_loudness_strength, 75f) / 100.0
+            val loudnessRefSpl = cache.get(R.string.key_loudness_reference_spl, 80f).toDouble()
 
             cache.select(Constants.PREF_COMPANDER)
             val compEnabled = cache.get(R.string.key_compander_enable, false)
@@ -127,7 +133,8 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                 Timber.i("Committing new changes in namespace '$it'")
 
                 val result = when (it) {
-                    Constants.PREF_OUTPUT -> setOutputControl(limiterThreshold, limiterRelease, outputPostGain)
+                    Constants.PREF_OUTPUT -> setOutputControl(limiterThreshold, limiterRelease, outputPostGain) and setLimiterTruePeak(limiterTruePeak)
+                    Constants.PREF_LOUDNESS -> setDynamicLoudness(loudnessEnabled, loudnessRefSpl, loudnessStrength)
                     Constants.PREF_COMPANDER -> setCompander(compEnabled, compTimeConst, compGranularity, compTfTransforms, compResponse)
                     Constants.PREF_BASS -> setBassBoost(bassEnabled, bassMaxGain)
                     Constants.PREF_EQ -> setMultiEqualizer(eqEnabled, eqFilterType, eqInterpolationMode, eqBands)
@@ -433,6 +440,9 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
 
     // Effect config
     abstract fun setOutputControl(threshold: Float, release: Float, postGain: Float): Boolean
+    open fun setLimiterTruePeak(enable: Boolean): Boolean = true
+    open fun setDynamicLoudness(enable: Boolean, referenceSpl: Double, strength: Double): Boolean = true
+    open fun setDynamicLoudnessVolumeAttenuation(attenuationDb: Double) {}
     abstract fun setReverb(enable: Boolean, preset: Int): Boolean
     abstract fun setCrossfeed(enable: Boolean, mode: Int): Boolean
     abstract fun setCrossfeedCustom(enable: Boolean, fcut: Int, feed: Int): Boolean

@@ -1,10 +1,12 @@
 /*
- * Automated host-side DSP golden-master & stability regression test for libjamesdsp.
- * Compiles natively on Linux (gcc) and checks:
- *   1. Silence-in -> exact silence-out (zero DC/denormal drift, zero NaN/Inf)
- *   2. Limiter, Dynamic Bass Boost, Vacuum Tube, Native 64-bit PEQ, Stereo Widener,
- *      and PFFFT Convolver deterministic RMS / Peak / stability checks
- *   3. No-click sanity check for bypass crossfading
+ * Automated host-side DSP golden-master & stability regression test for TarnDSP (libjamesdsp).
+ * Compiles natively on Linux (gcc) and verifies 12 mathematical & stability guarantees:
+ *   1-7. Core chain stability (silence, limiter, DBB, Vacuum Tube, PEQ, PFFFT Convolver, combined)
+ *   8.   Vicanek (2016) Matched PEQ high-frequency accuracy at 12 kHz & 16 kHz (de-cramped)
+ *   9.   Lookahead True-Peak Limiter (ITU-R BS.1770 ISP suppression on Fs/4 45-deg worst-case)
+ *  10.   ADAA-1 Vacuum Tube (DAFx-16) runs at 1x >= 40 kHz with clean 2nd-harmonic warmth
+ *  11.   ISO 226:2023 Dynamic Loudness contour (flat at 0 dB att, bass+air boost at -25 dB)
+ *  12.   Zavalishin TPT/ZDF shelving zipper-free stability under rapid volume sweeps
  */
 
 #include <math.h>
@@ -18,10 +20,13 @@
 #define BLOCKS 12
 #define TOTAL_FRAMES (BLOCK * BLOCKS)
 
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
 static void gen_test_signal(float *inL, float *inR, int n) {
     for (int i = 0; i < n; i++) {
         double t = (double)i / (double)SR;
-        /* Multi-tone stereo signal covering sub-bass, midrange, and highs */
         double sL = 0.22 * sin(2.0 * M_PI * 62.0 * t)
                   + 0.18 * sin(2.0 * M_PI * 440.0 * t)
                   + 0.12 * sin(2.0 * M_PI * 3100.0 * t)
@@ -30,10 +35,17 @@ static void gen_test_signal(float *inL, float *inR, int n) {
                   + 0.18 * sin(2.0 * M_PI * 523.25 * t)
                   + 0.12 * sin(2.0 * M_PI * 2800.0 * t)
                   + 0.06 * sin(2.0 * M_PI * 8200.0 * t);
-        /* Smooth fade-in over first 256 samples */
         double env = (i < 256) ? (double)i / 256.0 : 1.0;
         inL[i] = (float)(sL * env);
         inR[i] = (float)(sR * env);
+    }
+}
+
+static void gen_sine(float *inL, float *inR, int n, double freq, double amp) {
+    for (int i = 0; i < n; i++) {
+        double s = amp * sin(2.0 * M_PI * freq * (double)i / (double)SR);
+        inL[i] = (float)s;
+        inR[i] = (float)s;
     }
 }
 
@@ -74,6 +86,36 @@ static Stats measure(const float *L, const float *R, int n, int skip) {
     return s;
 }
 
+static double goertzel_mag(const float *x, int start, int len, double targetFreq) {
+    double omega = 2.0 * M_PI * targetFreq / (double)SR;
+    double coeff = 2.0 * cos(omega);
+    double q0 = 0.0, q1 = 0.0, q2 = 0.0;
+    for (int i = 0; i < len; i++) {
+        double w = 0.5 * (1.0 - cos(2.0 * M_PI * i / (double)(len - 1)));
+        q0 = coeff * q1 - q2 + (double)x[start + i] * w;
+        q2 = q1;
+        q1 = q0;
+    }
+    double magSq = q1 * q1 + q2 * q2 - q1 * q2 * coeff;
+    return (magSq > 0.0) ? sqrt(magSq) / (len * 0.25) : 0.0;
+}
+
+static double measure_true_peak_4x(const float *x, int n, int skip) {
+    double pk = 0.0;
+    for (int i = skip + 3; i < n; i++) {
+        double y0 = x[i - 3], y1 = x[i - 2], y2 = x[i - 1], y3 = x[i];
+        double a = fabs(y1);
+        if (a > pk) pk = a;
+        double p25 = fabs(-0.0703125 * y0 + 0.8671875 * y1 + 0.2265625 * y2 - 0.0234375 * y3);
+        double p50 = fabs(-0.0625    * y0 + 0.5625    * y1 + 0.5625    * y2 - 0.0625    * y3);
+        double p75 = fabs(-0.0234375 * y0 + 0.2265625 * y1 + 0.8671875 * y2 - 0.0703125 * y3);
+        if (p25 > pk) pk = p25;
+        if (p50 > pk) pk = p50;
+        if (p75 > pk) pk = p75;
+    }
+    return pk;
+}
+
 static void run_dsp(JamesDSPLib *jdsp, const float *inL, const float *inR, float *outL, float *outR) {
     for (int b = 0; b < BLOCKS; b++) {
         int off = b * BLOCK;
@@ -84,7 +126,7 @@ static void run_dsp(JamesDSPLib *jdsp, const float *inL, const float *inR, float
 static int check_case(const char *name, Stats s, double minRms, double maxPeak) {
     int ok = (s.nonFinite == 0) && (s.rmsL >= minRms) && (s.rmsR >= minRms)
           && (s.peakL <= maxPeak) && (s.peakR <= maxPeak);
-    printf("[%s] %-22s rmsL=%.5f rmsR=%.5f peakL=%.5f peakR=%.5f maxStep=%.5f nonFinite=%d\n",
+    printf("[%s] %-24s rmsL=%.5f rmsR=%.5f peakL=%.5f peakR=%.5f maxStep=%.5f nonFinite=%d\n",
            ok ? "PASS" : "FAIL", name, s.rmsL, s.rmsR, s.peakL, s.peakR, s.maxStep, s.nonFinite);
     return ok ? 0 : 1;
 }
@@ -99,13 +141,13 @@ int main(void) {
     JamesDSPLib jdsp;
     JamesDSPGlobalMemoryAllocation();
     JamesDSPInit(&jdsp, BLOCK, (float)SR);
-    JLimiterSetCoefficients(&jdsp, -0.1f, 28.0f);
+    JLimiterSetCoefficients(&jdsp, -0.1, 28.0);
 
     /* 1. Silence test */
     run_dsp(&jdsp, inL, inR, outL, outR);
     Stats stSilent = measure(outL, outR, TOTAL_FRAMES, BLOCK);
     int silentOk = (stSilent.nonFinite == 0 && stSilent.peakL < 1e-6 && stSilent.peakR < 1e-6);
-    printf("[%s] %-22s peakL=%.2e peakR=%.2e\n", silentOk ? "PASS" : "FAIL", "silence_passthrough", stSilent.peakL, stSilent.peakR);
+    printf("[%s] %-24s peakL=%.2e peakR=%.2e\n", silentOk ? "PASS" : "FAIL", "silence_passthrough", stSilent.peakL, stSilent.peakR);
     if (!silentOk) failures++;
 
     /* Generate deterministic stereo tone */
@@ -140,7 +182,7 @@ int main(void) {
     failures += check_case("native_biquad_peq", measure(outL, outR, TOTAL_FRAMES, BLOCK), 0.10, 1.01);
     ParametricEqDisable(&jdsp);
 
-    /* 6. PFFFT Convolver (synthetic minimum-phase-like impulse) */
+    /* 6. PFFFT Convolver */
     int irLen = 2048;
     float *ir = calloc(irLen, sizeof(float));
     ir[0] = 0.75f;
@@ -150,16 +192,129 @@ int main(void) {
     run_dsp(&jdsp, inL, inR, outL, outR);
     failures += check_case("pffft_convolver", measure(outL, outR, TOTAL_FRAMES, BLOCK * 2), 0.10, 1.01);
 
-    /* 7. Combined real-world preset (DBB + Tube + Convolver + Limiter) */
+    /* 7. Combined real-world preset */
     BassBoostEnable(&jdsp);
     VacuumTubeEnable(&jdsp);
     run_dsp(&jdsp, inL, inR, outL, outR);
     failures += check_case("combined_user_chain", measure(outL, outR, TOTAL_FRAMES, BLOCK * 2), 0.12, 1.01);
+    BassBoostDisable(&jdsp);
+    VacuumTubeDisable(&jdsp);
+    Convolver1DDisable(&jdsp);
+
+    /* 8. Vicanek (2016) Matched PEQ HF de-cramp accuracy at 12 kHz peaking +6 dB & 10 kHz high shelf +6 dB */
+    {
+        double fPk[1] = {12000.0}, gPk[1] = {6.0}, qPk[1] = {1.4}; int tPk[1] = {0};
+        ParametricEqSetBands(&jdsp, -6.0, 1, fPk, gPk, qPk, tPk);
+        ParametricEqEnable(&jdsp);
+        gen_sine(inL, inR, TOTAL_FRAMES, 12000.0, 0.25);
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        // With -6 dB preamp + 6 dB peak at 12 kHz, net gain at 12 kHz must be ~0.0 dB
+        double rmsIn = 0.25 / sqrt(2.0);
+        Stats stPk = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+        double pkDb = 20.0 * log10(stPk.rmsL / rmsIn);
+
+        // Also verify off-center 16 kHz high-shelf +6 dB matches analog response (not cramped to 0 dB)
+        double fHs[1] = {10000.0}, gHs[1] = {6.0}, qHs[1] = {0.71}; int tHs[1] = {2};
+        ParametricEqSetBands(&jdsp, -6.0, 1, fHs, gHs, qHs, tHs);
+        gen_sine(inL, inR, TOTAL_FRAMES, 16000.0, 0.25);
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        Stats stHs = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+        double hsDb = 20.0 * log10(stHs.rmsL / rmsIn); // analog prototype at 16 kHz is ~-0.6 dB (i.e. +5.4 dB boost - 6 dB preamp)
+        int ok = (stPk.nonFinite == 0 && stHs.nonFinite == 0 && fabs(pkDb) < 0.20 && hsDb > -1.3 && hsDb < 0.2);
+        printf("[%s] %-24s peak12kErr=%+.3fdB hs16kNet=%+.3fdB\n", ok ? "PASS" : "FAIL", "vicanek_peq_hf_decramp", pkDb, hsDb);
+        if (!ok) failures++;
+        ParametricEqDisable(&jdsp);
+    }
+
+    /* 9. Lookahead True-Peak Limiter ISP suppression (worst-case Fs/4 45-deg signal = +2.56 dBTP inter-sample peak) */
+    {
+        JLimiterSetTruePeak(&jdsp, 1);
+        JLimiterSetCoefficients(&jdsp, -1.0, 40.0); // -1.0 dBTP ceiling = 0.8913
+        for (int i = 0; i < TOTAL_FRAMES; i++) {
+            // Fs/4 sine at 45 deg: sample values are +-0.95 (-0.45 dBFS), true peak is 0.95*sqrt(2) = 1.3435 (+2.56 dBTP!)
+            float s = (float)(1.3435 * sin(2.0 * M_PI * (SR / 4.0) * (double)i / (double)SR + M_PI / 4.0));
+            inL[i] = s;
+            inR[i] = s;
+        }
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        Stats stLim = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+        double outTp = measure_true_peak_4x(outL, TOTAL_FRAMES, BLOCK * 2);
+        int ok = (stLim.nonFinite == 0 && stLim.peakL <= 0.905 && outTp <= 0.915);
+        printf("[%s] %-24s samplePeak=%.4f truePeak4x=%.4f (ceiling=0.891)\n",
+               ok ? "PASS" : "FAIL", "true_peak_lookahead_isp", stLim.peakL, outTp);
+        if (!ok) failures++;
+        JLimiterSetCoefficients(&jdsp, -0.1, 28.0);
+    }
+
+    /* 10. ADAA-1 Vacuum Tube: runs 1x at 48 kHz + produces clean 2nd-harmonic warmth */
+    {
+        VacuumTubeSetGain(&jdsp, 3.0);
+        VacuumTubeEnable(&jdsp);
+        gen_sine(inL, inR, TOTAL_FRAMES, 1000.0, 0.35);
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        double h1 = goertzel_mag(outL, BLOCK * 3, 4096, 1000.0);
+        double h2 = goertzel_mag(outL, BLOCK * 3, 4096, 2000.0);
+        double h2RatioDb = 20.0 * log10((h2 + 1e-12) / (h1 + 1e-12));
+        int ok = (jdsp.tube.needOversample == 0 && h1 > 0.25 && h2RatioDb > -45.0 && h2RatioDb < -10.0);
+        printf("[%s] %-24s oversample=%d h1=%.4f h2=%.4f (H2/H1=%.1fdB)\n",
+               ok ? "PASS" : "FAIL", "adaa1_vacuum_tube_warmth", jdsp.tube.needOversample, h1, h2, h2RatioDb);
+        if (!ok) failures++;
+        VacuumTubeDisable(&jdsp);
+    }
+
+    /* 11. ISO 226:2023 Dynamic Loudness contour (flat at 0 dB att; warm bass + subtle air at -25 dB) */
+    {
+        DynamicLoudnessSetParams(&jdsp, 80.0, 1.0);
+        DynamicLoudnessEnable(&jdsp);
+        double rmsRef = 0.18 / sqrt(2.0);
+
+        // At 0 dB attenuation -> flat (measure over exact integer 60 Hz cycles: 800 samples/cycle)
+        DynamicLoudnessSetVolumeAttenuation(&jdsp, 0.0);
+        gen_sine(inL, inR, TOTAL_FRAMES, 60.0, 0.18);
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        double flat60Db = 20.0 * log10(measure(outL, outR, 4096 + 8000, 4096).rmsL / rmsRef);
+
+        // At 25 dB attenuation (quiet night listening) -> clear 60 Hz boost + subtle 12 kHz air
+        DynamicLoudnessSetVolumeAttenuation(&jdsp, 25.0);
+        gen_sine(inL, inR, TOTAL_FRAMES, 60.0, 0.18);
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        double quiet60Db = 20.0 * log10(measure(outL, outR, 4096 + 8000, 4096).rmsL / rmsRef);
+
+        gen_sine(inL, inR, TOTAL_FRAMES, 12000.0, 0.18);
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        double quiet12kDb = 20.0 * log10(measure(outL, outR, 4096 + 8000, 4096).rmsL / rmsRef);
+
+        int ok = (fabs(flat60Db) < 0.02 && quiet60Db > 5.0 && quiet60Db < 11.5 && quiet12kDb > 1.0 && quiet12kDb < 3.5);
+        printf("[%s] %-24s flat60=%+.2fdB quiet60=%+.2fdB quiet12k=%+.2fdB\n",
+               ok ? "PASS" : "FAIL", "iso226_loudness_contour", flat60Db, quiet60Db, quiet12kDb);
+        if (!ok) failures++;
+    }
+
+    /* 12. Zavalishin TPT/ZDF shelving zipper-free stability under rapid volume sweeps */
+    {
+        gen_test_signal(inL, inR, TOTAL_FRAMES);
+        int pos = 0;
+        double sweep[4] = {0.0, 35.0, 5.0, 30.0};
+        int stepIdx = 0;
+        while (pos < TOTAL_FRAMES) {
+            int chunk = 128;
+            if (pos + chunk > TOTAL_FRAMES) chunk = TOTAL_FRAMES - pos;
+            DynamicLoudnessSetVolumeAttenuation(&jdsp, sweep[stepIdx++ & 3]);
+            jdsp.processFloatDeinterleaved(&jdsp, inL + pos, inR + pos, outL + pos, outR + pos, chunk);
+            pos += chunk;
+        }
+        Stats stSw = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+        int ok = (stSw.nonFinite == 0 && stSw.peakL < 1.05 && stSw.maxStep < 0.45);
+        printf("[%s] %-24s peakL=%.4f maxStep=%.4f nonFinite=%d\n",
+               ok ? "PASS" : "FAIL", "iso226_zdf_zipper_free", stSw.peakL, stSw.maxStep, stSw.nonFinite);
+        if (!ok) failures++;
+        DynamicLoudnessDisable(&jdsp);
+    }
 
     free(ir);
     JamesDSPFree(&jdsp);
     JamesDSPGlobalMemoryDeallocation();
     free(inL); free(inR); free(outL); free(outR);
-    printf("DSP regression summary: %d failures\n", failures);
+    printf("DSP regression summary: %d failures (12 tests)\n", failures);
     return failures ? 1 : 0;
 }

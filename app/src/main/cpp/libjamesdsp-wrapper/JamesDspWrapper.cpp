@@ -395,6 +395,33 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setLimiter(JNIE
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setLimiterTruePeak(JNIEnv *env, jobject obj, jlong self, jboolean enable)
+{
+    DECLARE_DSP_B
+    JLimiterSetTruePeak(dsp, enable ? 1 : 0);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setDynamicLoudness(JNIEnv *env, jobject obj, jlong self, jboolean enable, jdouble referenceSpl, jdouble strength)
+{
+    DECLARE_DSP_B
+    DynamicLoudnessSetParams(dsp, referenceSpl, strength);
+    if (enable)
+        DynamicLoudnessEnable(dsp);
+    else
+        DynamicLoudnessDisable(dsp);
+    return true;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setDynamicLoudnessVolumeAttenuation(JNIEnv *env, jobject obj, jlong self, jdouble attenuationDb)
+{
+    DECLARE_DSP_V
+    DynamicLoudnessSetVolumeAttenuation(dsp, attenuationDb);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setPostGain(JNIEnv *env, jobject obj, jlong self, jfloat gain)
 {
     DECLARE_DSP_B

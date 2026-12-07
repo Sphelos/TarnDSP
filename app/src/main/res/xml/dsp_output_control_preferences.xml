@@ -2,12 +2,20 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+      android:key="@string/key_output_control_header"
       android:title="@string/output_control_header"
       android:enabled="false"
       android:defaultValue="false"
       android:icon="@drawable/ic_twotone_volume_up_24dp"
       android:selectable="false"
       android:persistent="false" />
+  <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+      android:key="@string/key_limiter_true_peak"
+      android:title="@string/output_limiter_true_peak"
+      android:summary="@string/output_limiter_true_peak_summary"
+      android:defaultValue="true"
+      app:allowDividerAbove="false"
+      app:iconSpaceReserved="false" />
   <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
       android:key="@string/key_limiter_threshold"
       android:title="@string/output_limiter_threshold"

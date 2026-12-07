@@ -116,6 +116,21 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         return JamesDspWrapper.setLimiter(handle, threshold, release) and JamesDspWrapper.setPostGain(handle, postGain)
     }
 
+    override fun setLimiterTruePeak(enable: Boolean): Boolean {
+        return JamesDspWrapper.setLimiterTruePeak(handle, enable)
+    }
+
+    override fun setDynamicLoudness(enable: Boolean, referenceSpl: Double, strength: Double): Boolean {
+        return JamesDspWrapper.setDynamicLoudness(handle, enable, referenceSpl, strength)
+    }
+
+    override fun setDynamicLoudnessVolumeAttenuation(attenuationDb: Double) {
+        val h = handle
+        if (h != 0L) {
+            JamesDspWrapper.setDynamicLoudnessVolumeAttenuation(h, attenuationDb)
+        }
+    }
+
     override fun setReverb(enable: Boolean, preset: Int): Boolean
     {
         return JamesDspWrapper.setReverb(handle, enable, preset)
