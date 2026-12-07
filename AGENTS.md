@@ -11,7 +11,7 @@ Personal hobby fork of [RootlessJamesDSP](https://github.com/ThePBone/RootlessJa
 - **Git identity:** Never set a personal email in `.git/config`. Always commit and tag with the global GitHub noreply email (`167032624+Sphelos@users.noreply.github.com`) and SSH signing (`-S`) so commits/tags stay **Verified**.
 - **No secrets or personal data:** Before pushing, scan tracked changes for tokens, real emails, usernames (`hyprtest`), device serials, or LAN/Tailscale IPs.
 - **Screenshots:** Crop out the status bar (clock, battery, icons) and navigation bar, and ensure no personal preset names or EXIF metadata leak.
-- **Remotes:** Push only to `origin` (`Sphelos/TarnDSP`). Never push or open PRs to `upstream` (`ThePBone/RootlessJamesDSP`) unless explicitly asked.
+- **Remotes (HARD STOP — NEVER TOUCH UPSTREAM):** Push ONLY to `origin` (`Sphelos/TarnDSP`). **NEVER** commit to, push to, comment on, open PRs against, or interact with `upstream` (`ThePBone/RootlessJamesDSP`) — **EVER**, under any circumstances. Upstream is strictly read-only (`pushurl = no_push`).
 
 ## 3. Build, Stability & Double-Check Checklist
 - **JDK:** Build with OpenJDK 17 (`JAVA_HOME=/usr/lib/jvm/java-17-openjdk ./gradlew -Dorg.gradle.java.home=/usr/lib/jvm/java-17-openjdk assembleRootlessFdroidRelease -PtargetAbi=arm64-v8a`), not GraalVM.
