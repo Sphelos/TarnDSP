@@ -45,6 +45,7 @@ class UpdateManager(val context: Context) {
         val htmlUrl: String,
         val apkDownloadUrl: String?,
         val apkFileName: String?,
+        val isCritical: Boolean = false,
     )
 
     private val http = OkHttpClient.Builder()
@@ -56,7 +57,12 @@ class UpdateManager(val context: Context) {
     @Volatile
     private var latestRelease: GitHubRelease? = null
 
+    @Volatile
+    private var lastFetchedRelease: GitHubRelease? = null
+
     fun isConfigured(): Boolean = BuildConfig.GITHUB_UPDATE_REPO.isNotBlank()
+
+    fun isCriticalUpdate(): Boolean = latestRelease?.isCritical == true
 
     fun getUpdateVersionInfo(): Pair<String, Int>? {
         return latestRelease?.let { Pair(it.versionName, it.versionHashCode) }
@@ -89,9 +95,13 @@ class UpdateManager(val context: Context) {
                 }
 
                 val tag = json.optString("tag_name", "").trim()
+                val title = json.optString("name", "").trim()
                 val cleanVersion = tag.removePrefix("v").removePrefix("V").trim()
                 val htmlUrl = json.optString("html_url", "https://github.com/$repo/releases/latest")
                 val notes = json.optString("body", "").trim()
+                val combined = "$title\n$notes"
+                val isCritical = combined.contains("[CRITICAL]", ignoreCase = true) ||
+                    combined.contains("[SECURITY]", ignoreCase = true)
 
                 val isFieldTest = context.packageName.endsWith(".test") || context.packageName.endsWith(".turbo")
                 val supportedAbis = Build.SUPPORTED_ABIS.toList()
@@ -119,17 +129,21 @@ class UpdateManager(val context: Context) {
                     }
                 }
 
+                val parsed = GitHubRelease(
+                    tagName = tag,
+                    versionName = cleanVersion,
+                    versionHashCode = cleanVersion.hashCode(),
+                    releaseNotes = notes,
+                    htmlUrl = htmlUrl,
+                    apkDownloadUrl = bestUrl,
+                    apkFileName = bestName,
+                    isCritical = isCritical,
+                )
+                lastFetchedRelease = parsed
+
                 val newer = isVersionNewer(cleanVersion, BuildConfig.VERSION_NAME)
                 if (newer) {
-                    latestRelease = GitHubRelease(
-                        tagName = tag,
-                        versionName = cleanVersion,
-                        versionHashCode = cleanVersion.hashCode(),
-                        releaseNotes = notes,
-                        htmlUrl = htmlUrl,
-                        apkDownloadUrl = bestUrl,
-                        apkFileName = bestName,
-                    )
+                    latestRelease = parsed
                     emit(Result.Success(true))
                 } else {
                     latestRelease = null
@@ -149,14 +163,16 @@ class UpdateManager(val context: Context) {
             return
         }
 
-        val notesPreview = if (release.releaseNotes.isNotBlank()) {
-            release.releaseNotes.take(900)
-        } else {
-            uiContext.getString(R.string.self_update_github_default_notes, release.tagName)
-        }
+        val notesPreview = formatShortChangelog(release.releaseNotes, release.tagName)
 
         val builder = MaterialAlertDialogBuilder(uiContext)
-            .setTitle(uiContext.getString(R.string.self_update_notice, release.versionName))
+            .setTitle(
+                if (release.isCritical) {
+                    uiContext.getString(R.string.self_update_critical_notice, release.versionName)
+                } else {
+                    uiContext.getString(R.string.self_update_notice, release.versionName)
+                }
+            )
             .setMessage(notesPreview)
             .setNeutralButton(R.string.self_update_open_github) { _, _ ->
                 openReleaseInBrowser(uiContext, release.htmlUrl)
@@ -173,6 +189,83 @@ class UpdateManager(val context: Context) {
             }
         }
         builder.show()
+    }
+
+    fun showChangelogDialog(uiContext: Context) {
+        if (!isConfigured()) {
+            uiContext.toast(uiContext.getString(R.string.self_update_repo_not_configured))
+            return
+        }
+        val cached = lastFetchedRelease
+        if (cached != null) {
+            presentChangelogDialog(uiContext, cached)
+            return
+        }
+        uiContext.toast(uiContext.getString(R.string.self_update_loading_changelog), false)
+        CoroutineScope(Dispatchers.IO).launch {
+            var errorMsg: String? = null
+            isUpdateAvailable().collect { res ->
+                if (res is Result.Error) {
+                    errorMsg = res.exception?.localizedMessage
+                }
+            }
+            withContext(Dispatchers.Main) {
+                val rel = lastFetchedRelease
+                if (rel != null) {
+                    presentChangelogDialog(uiContext, rel)
+                } else {
+                    uiContext.toast(
+                        uiContext.getString(
+                            R.string.self_update_check_failed,
+                            errorMsg ?: uiContext.getString(R.string.unknown_error)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun presentChangelogDialog(uiContext: Context, release: GitHubRelease) {
+        val isNewer = isVersionNewer(release.versionName, BuildConfig.VERSION_NAME)
+        val statusLine = if (isNewer) {
+            "Latest: v${release.versionName} (installed: v${BuildConfig.VERSION_NAME})\n\n"
+        } else {
+            "Installed: v${BuildConfig.VERSION_NAME} (up to date)\n\n"
+        }
+        val builder = MaterialAlertDialogBuilder(uiContext)
+            .setTitle(uiContext.getString(R.string.self_update_changelog_title, release.tagName))
+            .setMessage(statusLine + formatShortChangelog(release.releaseNotes, release.tagName))
+            .setNeutralButton(R.string.self_update_open_github) { _, _ ->
+                openReleaseInBrowser(uiContext, release.htmlUrl)
+            }
+            .setNegativeButton(android.R.string.ok, null)
+
+        if (isNewer && !release.apkDownloadUrl.isNullOrBlank()) {
+            builder.setPositiveButton(R.string.self_update_download_install) { _, _ ->
+                downloadAndLaunchInstaller(uiContext, release)
+            }
+        }
+        builder.show()
+    }
+
+    private fun formatShortChangelog(rawNotes: String, tagName: String): String {
+        if (rawNotes.isBlank()) {
+            return context.getString(R.string.self_update_github_default_notes, tagName)
+        }
+        val cleanedLines = rawNotes
+            .lines()
+            .map { it.trim() }
+            .filter { it.isNotBlank() && !it.startsWith("###") && !it.startsWith("## ") }
+            .map { line ->
+                line
+                    .replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1")
+                    .replace("`", "")
+                    .replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "$1")
+                    .replace(Regex("^[-*]\\s+"), "• ")
+            }
+            .take(6)
+        val joined = cleanedLines.joinToString("\n")
+        return if (joined.length > 520) joined.take(517) + "…" else joined
     }
 
     private fun downloadAndLaunchInstaller(uiContext: Context, release: GitHubRelease) {

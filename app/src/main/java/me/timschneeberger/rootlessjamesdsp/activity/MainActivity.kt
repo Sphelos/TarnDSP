@@ -518,29 +518,25 @@ class MainActivity : BaseActivity() {
                     is Result.Error -> {
                         Timber.e("Update check failed")
                         Timber.d(it.exception)
-                        // Set timeout to +30min
-                        prefsVar.set(R.string.key_update_check_timeout, (System.currentTimeMillis() / 1000L) + 1800L)
+                        // Retry after +2h on transient network error
+                        prefsVar.set(R.string.key_update_check_timeout, (System.currentTimeMillis() / 1000L) + 7200L)
                         false
                     }
                     is Result.Success -> {
                         Timber.d("Is update available? ${it.data}")
-                        if(!it.data) {
-                            // Set timeout to +4h
-                            prefsVar.set(R.string.key_update_check_timeout, (System.currentTimeMillis() / 1000L) + 14400L)
-                        }
+                        // Check at most once per 24h on first startup so updates never pester the user
+                        prefsVar.set(R.string.key_update_check_timeout, (System.currentTimeMillis() / 1000L) + 86400L)
                         it.data
                     }
                     else -> false
                 }.let {
                     withContext(Dispatchers.Main) {
                         val info = updateManager.getUpdateVersionInfo()
-                        val skipUpdate = info?.second == prefsVar.get<Int>(R.string.key_update_check_skip)
-                        Timber.d("Should skip update ${info?.second}?: $skipUpdate")
-                        if(skipUpdate) {
-                            // Set timeout to +4h
-                            prefsVar.set(R.string.key_update_check_timeout, (System.currentTimeMillis() / 1000L) + 14400L)
-                        }
-                        dspFragment.setUpdateCardTitle(getString(R.string.self_update_notice, info?.first ?: "..."))
+                        val isCritical = updateManager.isCriticalUpdate()
+                        val skipUpdate = !isCritical && (info?.second == prefsVar.get<Int>(R.string.key_update_check_skip))
+                        Timber.d("Should skip update ${info?.second} (critical=$isCritical)?: $skipUpdate")
+                        val titleRes = if (isCritical) R.string.self_update_critical_notice else R.string.self_update_notice
+                        dspFragment.setUpdateCardTitle(getString(titleRes, info?.first ?: "..."))
                         dspFragment.setUpdateCardVisible(it && !skipUpdate)
                     }
                 }
@@ -564,7 +560,7 @@ class MainActivity : BaseActivity() {
                     2 -> {
                         prefsVar.set(
                             R.string.key_update_check_timeout,
-                            (System.currentTimeMillis() / 1000L) + 43200L /* +12h snooze */
+                            (System.currentTimeMillis() / 1000L) + 86400L /* +24h snooze */
                         )
                         dspFragment.setUpdateCardVisible(false)
                     }

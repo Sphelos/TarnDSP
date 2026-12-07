@@ -9,6 +9,8 @@ import java.lang.IllegalStateException
 
 class UpdateManager(val context: Context) {
     fun getUpdateVersionInfo(): Pair<String, Int>? = throw IllegalStateException()
+    fun isCriticalUpdate(): Boolean = false
     suspend fun isUpdateAvailable(): Flow<Result<Boolean>> = throw IllegalStateException()
     fun installUpdate(context: Context): Nothing = throw IllegalStateException()
+    fun showChangelogDialog(context: Context) {}
 }

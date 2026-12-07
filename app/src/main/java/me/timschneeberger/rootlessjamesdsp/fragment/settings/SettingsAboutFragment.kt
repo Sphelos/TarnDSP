@@ -31,6 +31,7 @@ class SettingsAboutFragment : SettingsBaseFragment() {
     private val buildInfo by lazy { findPreference<Preference>(getString(R.string.key_credits_build_info)) }
     private val googlePlay by lazy { findPreference<Preference>(getString(R.string.key_credits_google_play)) }
     private val selfCheckUpdates by lazy { findPreference<Preference>(getString(R.string.key_credits_check_update)) }
+    private val changelogPref by lazy { findPreference<Preference>(getString(R.string.key_credits_changelog)) }
     private val translatorsGroup by lazy { findPreference<PreferenceGroup>(getString(R.string.key_translators)) }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -56,6 +57,12 @@ class SettingsAboutFragment : SettingsBaseFragment() {
         }
         selfCheckUpdates?.setOnPreferenceClickListener {
             checkForUpdates()
+            true
+        }
+
+        changelogPref?.isVisible = isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isNotBlank()
+        changelogPref?.setOnPreferenceClickListener {
+            updateManager.showChangelogDialog(requireActivity())
             true
         }
 

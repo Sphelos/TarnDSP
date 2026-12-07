@@ -1,0 +1,28 @@
+# TarnDSP — Project Rules & Checklist
+
+Personal hobby fork of [RootlessJamesDSP](https://github.com/ThePBone/RootlessJamesDSP) (`com.sphelos.tarndsp`), published at `Sphelos/TarnDSP`.
+
+## 1. Release Cadence (Batch Updates)
+- **Group changes into meaningful releases** (e.g. `v0.4.0`, `v0.5.0`) instead of cutting tiny one-feature releases.
+- **Exception:** Critical crashes or security fixes can ship immediately. Prefix the GitHub Release title or notes with `[CRITICAL]` or `[SECURITY]` so TarnDSP's in-app updater overrides the 24-hour quiet window.
+- Keep versions `< 1.0` until the fork feels feature-complete; always increment `versionCode` in `buildSrc/src/main/kotlin/AndroidConfig.kt`.
+
+## 2. Security & Privacy (Always Double-Check Before Pushing)
+- **Git identity:** Never set a personal email in `.git/config`. Always commit and tag with the global GitHub noreply email (`167032624+Sphelos@users.noreply.github.com`) and SSH signing (`-S`) so commits/tags stay **Verified**.
+- **No secrets or personal data:** Before pushing, scan tracked changes for tokens, real emails, usernames (`hyprtest`), device serials, or LAN/Tailscale IPs.
+- **Screenshots:** Crop out the status bar (clock, battery, icons) and navigation bar, and ensure no personal preset names or EXIF metadata leak.
+- **Remotes:** Push only to `origin` (`Sphelos/TarnDSP`). Never push or open PRs to `upstream` (`ThePBone/RootlessJamesDSP`) unless explicitly asked.
+
+## 3. Build, Stability & Double-Check Checklist
+- **JDK:** Build with OpenJDK 17 (`JAVA_HOME=/usr/lib/jvm/java-17-openjdk ./gradlew -Dorg.gradle.java.home=/usr/lib/jvm/java-17-openjdk assembleRootlessFdroidRelease -PtargetAbi=arm64-v8a`), not GraalVM.
+- **Mandatory checks before any release:**
+  1. `zipalign -c -P 16 4` passes (**16 KB ELF page alignment**).
+  2. `aapt2 dump badging` confirms `package: name='com.sphelos.tarndsp'` and `application-label:'TarnDSP'`.
+  3. `bash tools/run_dsp_tests.sh` passes **7/7** native DSP regression tests (`0 failures`).
+  4. Install on a real device and confirm `MainActivity` launches and stays open (checks `ContextExtensions.check()` allowlist and guards against startup crashes).
+- **Thread safety:** Never call Android UI/Toast APIs directly from background threads (`ContextExtensions.toast()` dispatches to the main `Looper`).
+- **Clean up daemons:** Run `./gradlew --stop` after builds to free RAM.
+
+## 4. Attribution
+- Keep upstream credits to `@ThePBone` (RootlessJamesDSP) and `@james34602` (libjamesdsp) intact in `README.md`, `LICENSE`, and About screens.
+- Add `Co-authored-by: Gemini <176961590+gemini-code-assist[bot]@users.noreply.github.com>` to AI-assisted commits.

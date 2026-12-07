@@ -141,6 +141,10 @@ class UpdateManager(val context: Context) {
         }
     }
 
+    fun isCriticalUpdate(): Boolean = false
+
+    fun showChangelogDialog(uiContext: Context) {}
+
     sealed class InstallState {
         object PrepareFailed : InstallState()
         data class Downloading(val progress: Int, val currentBytes: Long, val totalBytes: Long) : InstallState() {

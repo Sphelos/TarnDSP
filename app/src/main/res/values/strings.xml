@@ -841,6 +841,11 @@
     <string name="self_update_finished">Update installed. The app is now restarting…</string>
     <string name="self_update_no_updates">No new updates available at the moment</string>
     <string name="self_update_notice">New update available (%1$s)</string>
+    <string name="self_update_critical_notice">Security / critical update (%1$s)</string>
+    <string name="self_update_changelog_pref">What\'s new (changelog)</string>
+    <string name="self_update_changelog_pref_summary">View a short summary of the latest release notes</string>
+    <string name="self_update_changelog_title">Changelog — %1$s</string>
+    <string name="self_update_loading_changelog">Loading release notes…</string>
     <string name="self_update_notice_summary">Tap here to download and install the new update.</string>
     <string name="self_update_notice_dismiss_install">Install now</string>
     <string name="self_update_notice_dismiss_snooze">Remind me later</string>
