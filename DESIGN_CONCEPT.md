@@ -1,7 +1,7 @@
-# RootlessJamesDSP Turbo — Matte Instrument Design Concept & Onboarding
+# TarnDSP — Matte Instrument Design Concept & Onboarding
 
 ## 1. Visual Direction
-RootlessJamesDSP is a real-time pocket audio processor, not a social feed. The visual language draws from **matte mineral ceramics, anodized hi-fi faceplates, and Swiss technical instrumentation (Braun / Dieter Rams)**: flat matte surfaces with crisp hairline borders, warm muted accents, and zero glossy gradients or neon clutter.
+TarnDSP is a real-time pocket audio processor, not a social feed. The visual language draws from **matte mineral ceramics, anodized hi-fi faceplates, and Swiss technical instrumentation (Braun / Dieter Rams)**: flat matte surfaces with crisp hairline borders, warm muted accents, and zero glossy gradients or neon clutter.
 
 ### Matte Mineral Palettes
 All four palettes come directly from the matte architectural & mineral references and work in both dark (matte slate/stone) and light (matte limestone/quartz) modes:
@@ -55,7 +55,7 @@ All four palettes come directly from the matte architectural & mineral reference
 ---
 
 ## 3. AutoEQ Integrated Directly Into Convolver
-- **Licensing:** `jaakkopasanen/AutoEq` is **MIT-licensed** and RootlessJamesDSP already integrates an official AutoEQ search/profile client (`AutoEqClient` / `AeqSelectorActivity`).
+- **Licensing:** `jaakkopasanen/AutoEq` is **MIT-licensed** and TarnDSP builds on upstream's AutoEQ search/profile client (`AutoEqClient` / `AeqSelectorActivity`).
 - **How it works inside Convolver:**
   1. Tap **"Browse AutoEQ headphones"** directly inside the **Convolver** card.
   2. Search any of the 5,000+ supported headphones or IEMs (e.g. *Truthear Hexa*, *HD 600*, *AirPods Pro 2*).

@@ -1,4 +1,4 @@
-# RootlessJamesDSP Turbo — What Changed ✨🎧
+# TarnDSP — What Changed ✨🎧
 
 A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesDSP](https://github.com/ThePBone/RootlessJamesDSP), tuned and field-tested on real daily music listening.
 
@@ -6,7 +6,7 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ## Measured Wins (Xiaomi 14T · Android 16 · arm64-v8a)
 
-| Area | Original Upstream | Turbo Fork | Improvement |
+| Area | Original Upstream | TarnDSP | Improvement |
 |---|---:|---:|---|
 | **End-to-end AudioFlinger latency** | `595.2 ms` | **`159.7 ms`** (`96.0` out + `63.7` in) | **3.7× lower latency** |
 | **Audio underruns / glitches** | `40,978` | **`0 drops`** | **Silky smooth** |
