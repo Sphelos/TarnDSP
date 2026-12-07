@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("kotlin-kapt")
     id("com.google.devtools.ksp") version AndroidConfig.kspVersion
     id("dev.rikka.tools.refine") version AndroidConfig.rikkaRefineVersion
     id("org.jetbrains.kotlin.plugin.serialization") version "2.1.0"
@@ -76,7 +75,6 @@ android {
         create("fdroid") {
             dimension = "dependencies"
             buildConfigField("boolean", "FOSS_ONLY", "true")
-            android.defaultConfig.externalNativeBuild.cmake.arguments += "-DNO_CRASHLYTICS=1"
         }
 
         create("rootless") {
@@ -123,6 +121,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
         // Disable unused features
         aidl = false
         renderScript = false

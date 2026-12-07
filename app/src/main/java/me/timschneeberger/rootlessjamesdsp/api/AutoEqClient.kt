@@ -4,7 +4,6 @@ import android.content.Context
 import com.pluto.plugins.network.PlutoInterceptor
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
-import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
 import me.timschneeberger.rootlessjamesdsp.model.api.AeqSearchResult
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import okhttp3.OkHttpClient
@@ -36,7 +35,6 @@ class AutoEqClient(val context: Context, callTimeout: Long = 10, customBaseUrl: 
     init {
         val apiUrl = customBaseUrl ?: preferences.get<String>(R.string.key_network_autoeq_api_url)
         Timber.i("Using API url: $apiUrl")
-        CrashlyticsImpl.setCustomKey("aeq_api_url", apiUrl)
 
         retrofit = Retrofit.Builder()
             .baseUrl(apiUrl)

@@ -16,7 +16,6 @@ endif()
 project(jamesdsp LANGUAGES C)
 project(jamesdsp-wrapper LANGUAGES CXX)
 
-include(libcrashlytics-connector/CMakeLists.txt)
 include(libjdspimptoolbox/CMakeLists.txt)
 include(libjamesdsp-wrapper/CMakeLists.txt)
 

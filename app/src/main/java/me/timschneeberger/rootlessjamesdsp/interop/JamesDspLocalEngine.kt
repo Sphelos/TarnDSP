@@ -176,6 +176,22 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
 
     override fun setCrossfeed(enable: Boolean, mode: Int): Boolean
     {
+        if (enable && mode >= 2 && !hrtfBlobsLoaded) {
+            synchronized(hrtfBlobLock) {
+                if (!hrtfBlobsLoaded) {
+                    try {
+                        val shortBytes = context.assets.open("hrtf_short.flac").use { it.readBytes() }
+                        val longBytes = context.assets.open("hrtf_long.flac").use { it.readBytes() }
+                        if (JamesDspWrapper.loadHrtfBlobs(shortBytes, longBytes)) {
+                            hrtfBlobsLoaded = true
+                            Timber.i("Lazily loaded Crossfeed HRTF assets (${shortBytes.size + longBytes.size} B)")
+                        }
+                    } catch (ex: Exception) {
+                        Timber.e(ex, "Failed to load Crossfeed HRTF assets")
+                    }
+                }
+            }
+        }
         return JamesDspWrapper.setCrossfeed(handle, enable, mode, 0, 0)
     }
 
@@ -271,5 +287,11 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
     override fun freezeLiveprogExecution(freeze: Boolean)
     {
         JamesDspWrapper.freezeLiveprogExecution(handle, freeze)
+    }
+
+    companion object {
+        private val hrtfBlobLock = Any()
+        @Volatile
+        private var hrtfBlobsLoaded = false
     }
 }

@@ -678,6 +678,7 @@ extern void JamesDSPSetPostGain(JamesDSPLib *jdsp, double pGaindB);
 extern int JamesDSPGetMutexStatus(JamesDSPLib *jdsp);
 extern void JamesDSPSetSampleRate(JamesDSPLib *jdsp, float new_sample_rate, int forceRefresh);
 extern int selectConvPartitions(JamesDSPLib *jdsp, unsigned int impulseLengthActual, unsigned int *seg2Len);
+extern void JamesDSPSetBlobData(const unsigned char *shortFlac, size_t shortLen, const unsigned char *longFlac, size_t longLen);
 extern void JamesDSPRefreshBlob(JamesDSPLib *jdsp, double targetFs);
 // Limiter
 extern void JLimiterSetCoefficients(JamesDSPLib *jdsp, double thresholddB, double msRelease);

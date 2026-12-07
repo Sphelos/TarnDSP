@@ -11,13 +11,13 @@ Planned work grouped for the next meaningful release (`v0.5.0`), following TarnD
 - Strictly **off by default** with a separate toggle for device/setup details (also off by default), one-time onboarding/upgrade prompt, and exact JSON sample preview in *Settings → Misc → Privacy*.
 - Backed by the hardened Cloudflare Worker (`tarndsp-crash.sphelos.workers.dev`) with 16-bit SHA-256 Proof-of-Work, rate limiting, PII scrubbing, crash grouping, and daily outbound triage in `hpdevkev`'s TarnDSP Watcher.
 
-### 2. Native Code & APK Diet
-- **Move `binaryBlobs.c` (`1.08 MB`) out of compiled C into `assets/`:** Extract the embedded Crossfeed HRTF `.flac` blobs into raw asset files loaded lazily only when Crossfeed HRTF/Surround is turned on (~500 KB smaller `libjamesdsp.so`, faster native builds, cleaner repo).
-- **Remove dead Crashlytics leftovers:** Delete the unused `libcrashlytics-connector` C++ stub and legacy `CrashlyticsImpl` Kotlin hooks now that TarnDSP has its own zero-SDK opt-in Crash Reporter.
+### 2. Native Code & APK Diet *(Done on `main`)*
+- **Move `binaryBlobs.c` (`1.08 MB`) out of compiled C into `assets/`:** Extracted the embedded Crossfeed HRTF `.flac` blobs into `assets/hrtf_short.flac` & `assets/hrtf_long.flac`, loaded lazily only when Crossfeed HRTF/Surround is turned on.
+- **Remove dead Crashlytics leftovers:** Deleted the unused `libcrashlytics-connector` C++ stub and legacy `CrashlyticsImpl` Kotlin hooks now that TarnDSP has its own zero-SDK opt-in Crash Reporter.
 
-### 3. Build & Repo Polish
-- **Gradle / Kotlin modernization:** Drop legacy `kapt` (migrate fully to `ksp`), resolve AGP 9 deprecation warnings (`buildFeatures.buildConfig = true`, `layout.buildDirectory`), and refresh Kotlin/KSP versions cleanly.
-- **Cleaner GitHub language stats (`.gitattributes`):** Mark vendored third-party C math libraries (`pffft`, `HPFloat`, `eel2`) as `linguist-vendored` so GitHub reflects TarnDSP's real Kotlin + custom DSP balance.
+### 3. Build & Repo Polish *(Done on `main`)*
+- **Gradle / Kotlin modernization:** Removed legacy `kapt` (pure `ksp` now) and cleared AGP 9 deprecation warnings (`buildFeatures.buildConfig = true`, `layout.buildDirectory`).
+- **Cleaner GitHub language stats (`.gitattributes`):** Marked vendored third-party C math libraries (`eel2`, `generalDSP`, `libjdspimptoolbox`, `codeview`, `hidden-api-stubs`) as `linguist-vendored` so GitHub reflects TarnDSP's real Kotlin + custom DSP balance.
 
 ### 4. Room for Extra Ideas
 - Any new audio tweaks, UI polish, or bug reports caught by the Watcher / Crash Reporter while running `v0.4.1`!

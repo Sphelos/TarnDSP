@@ -11,4 +11,5 @@ gcc -O2 -std=gnu11 -Wno-incompatible-pointer-types -Wno-implicit-int -Wno-implic
     "${SRCS[@]}" \
     -lm -lpthread -o "$OUT"
 
+cd "$ROOT"
 "$OUT"

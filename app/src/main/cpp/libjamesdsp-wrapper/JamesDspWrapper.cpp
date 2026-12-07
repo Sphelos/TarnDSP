@@ -713,6 +713,27 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setParametricEq
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_loadHrtfBlobs(JNIEnv *env, jobject obj,
+                                                                               jbyteArray shortFlac, jbyteArray longFlac)
+{
+    if (!shortFlac || !longFlac) return false;
+    jsize shortLen = env->GetArrayLength(shortFlac);
+    jsize longLen = env->GetArrayLength(longFlac);
+    if (shortLen <= 0 || longLen <= 0) return false;
+    jbyte *shortBytes = env->GetByteArrayElements(shortFlac, nullptr);
+    jbyte *longBytes = env->GetByteArrayElements(longFlac, nullptr);
+    if (shortBytes && longBytes) {
+        JamesDSPSetBlobData(
+            reinterpret_cast<const unsigned char *>(shortBytes), static_cast<size_t>(shortLen),
+            reinterpret_cast<const unsigned char *>(longBytes), static_cast<size_t>(longLen)
+        );
+    }
+    if (shortBytes) env->ReleaseByteArrayElements(shortFlac, shortBytes, JNI_ABORT);
+    if (longBytes) env->ReleaseByteArrayElements(longFlac, longBytes, JNI_ABORT);
+    return (shortBytes != nullptr && longBytes != nullptr);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setCrossfeed(JNIEnv *env, jobject obj, jlong self,
                                                                              jboolean enable, jint mode, jint customFcut, jint customFeed)
 {
@@ -983,9 +1004,6 @@ void receiveLiveprogStdOut(const char *buffer, void* userData)
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *, void *)
 {
-#ifndef NO_CRASHLYTICS
-    firebase::crashlytics::Initialize();
-#endif
     LOGD("JNI_OnLoad called")
     return JNI_VERSION_1_6;
 }

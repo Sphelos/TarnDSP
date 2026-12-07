@@ -63,6 +63,7 @@ object JamesDspWrapper {
         qs: DoubleArray,
         types: IntArray
     ): Boolean
+    external fun loadHrtfBlobs(shortFlac: ByteArray, longFlac: ByteArray): Boolean
     external fun setCrossfeed(self: JamesDspHandle, enable: Boolean, mode: Int, customFcut: Int, customFeed: Int): Boolean
     external fun setBassBoost(self: JamesDspHandle, enable: Boolean, maxGain: Float): Boolean
     external fun setStereoEnhancement(self: JamesDspHandle, enable: Boolean, level: Float): Boolean

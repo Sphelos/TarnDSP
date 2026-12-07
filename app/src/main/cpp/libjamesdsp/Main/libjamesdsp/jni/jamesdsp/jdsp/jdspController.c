@@ -236,9 +236,51 @@ void JamesDSPGlobalMemoryAllocation()
 	pthread_create(&benchmarkThread, NULL, convBench, 0);
 #endif
 }
+static pthread_mutex_t g_blobMutex = PTHREAD_MUTEX_INITIALIZER;
+static unsigned char *g_jdspImpData = NULL;
+static size_t g_jdspImpLen = 0;
+static unsigned char *g_ccConvData = NULL;
+static size_t g_ccConvLen = 0;
+
+void JamesDSPSetBlobData(const unsigned char *shortFlac, size_t shortLen, const unsigned char *longFlac, size_t longLen)
+{
+	pthread_mutex_lock(&g_blobMutex);
+	if (shortFlac && shortLen > 0)
+	{
+		unsigned char *copy = (unsigned char *)malloc(shortLen);
+		if (copy)
+		{
+			memcpy(copy, shortFlac, shortLen);
+			free(g_jdspImpData);
+			g_jdspImpData = copy;
+			g_jdspImpLen = shortLen;
+		}
+	}
+	if (longFlac && longLen > 0)
+	{
+		unsigned char *copy = (unsigned char *)malloc(longLen);
+		if (copy)
+		{
+			memcpy(copy, longFlac, longLen);
+			free(g_ccConvData);
+			g_ccConvData = copy;
+			g_ccConvLen = longLen;
+		}
+	}
+	pthread_mutex_unlock(&g_blobMutex);
+}
+
 void JamesDSPGlobalMemoryDeallocation()
 {
 	NSEEL_quit();
+	pthread_mutex_lock(&g_blobMutex);
+	free(g_jdspImpData);
+	g_jdspImpData = NULL;
+	g_jdspImpLen = 0;
+	free(g_ccConvData);
+	g_ccConvData = NULL;
+	g_ccConvLen = 0;
+	pthread_mutex_unlock(&g_blobMutex);
 }
 unsigned int next_pow_2(unsigned int x)
 {
@@ -857,18 +899,25 @@ void pfloat32Multiplexed(JamesDSPLib *jdsp, float *x, float *y, size_t n)
 }
 extern void JamesDSPOfflineResampling(float const *in, float *out, size_t lenIn, size_t lenOut, int channels, double src_ratio);
 // Binary blobs
-extern const int hrtfLenPerChannel;
-extern const int hrtfFs;
-extern const int compressedLen_jdspImp;
-extern const unsigned char jdspImp[7172];
-extern const int compressedLen_CCConv;
-extern const double ccconv1Gain;
-extern const double ccconv2Gain;
-extern const double ccconv3Gain;
-extern const double ccconv4Gain;
-extern const unsigned char CCConv[202119];
+static const int hrtfLenPerChannel = 256;
+static const int hrtfFs = 48000;
+static const double ccconv1Gain = 0.436295747756958;
+static const double ccconv2Gain = 0.076013274490833;
+static const double ccconv3Gain = 0.052141785621643;
+static const double ccconv4Gain = 0.455354899168015;
+
 void JamesDSPRefreshBlob(JamesDSPLib *jdsp, double targetFs)
 {
+	pthread_mutex_lock(&g_blobMutex);
+	const unsigned char *shortData = g_jdspImpData;
+	const size_t shortLen = g_jdspImpLen;
+	const unsigned char *longData = g_ccConvData;
+	const size_t longLen = g_ccConvLen;
+	if (!shortData || shortLen == 0 || !longData || longLen == 0)
+	{
+		pthread_mutex_unlock(&g_blobMutex);
+		return;
+	}
 	const int channelsBlobsShort = 4;
 	double ratio = targetFs / (double)hrtfFs;
 	int outLen = (int)ceil(hrtfLenPerChannel * ratio);
@@ -894,10 +943,11 @@ void JamesDSPRefreshBlob(JamesDSPLib *jdsp, double targetFs)
 	float *tmpBuf = (float *)malloc(outLen * channelsBlobsShort * sizeof(float));
 	memset(tmpBuf, 0, outLen * channelsBlobsShort * sizeof(float));
 
-	drflac *pFlac = drflac_open_memory((void *)jdspImp, compressedLen_jdspImp, 0);
+	drflac *pFlac = drflac_open_memory((void *)shortData, shortLen, 0);
 	if (!pFlac)
 	{
 		free(tmpBuf);
+		pthread_mutex_unlock(&g_blobMutex);
 		return;
 	}
 	size_t totalSmps = pFlac->totalPCMFrameCount * (size_t)pFlac->channels;
@@ -930,9 +980,12 @@ void JamesDSPRefreshBlob(JamesDSPLib *jdsp, double targetFs)
 	channel_splitFloat(tmpBuf, outLen, ptr3, channelsBlobsShort);
 	free(tmpBuf);
 
-	pFlac = drflac_open_memory((void *)CCConv, compressedLen_CCConv, 0);
+	pFlac = drflac_open_memory((void *)longData, longLen, 0);
 	if (!pFlac)
+	{
+		pthread_mutex_unlock(&g_blobMutex);
 		return;
+	}
 	ratio = targetFs / (double)(pFlac->sampleRate);
 	totalSmps = pFlac->totalPCMFrameCount * (size_t)pFlac->channels;
 	pFrameImpulse = (float *)malloc(totalSmps * sizeof(float));
@@ -961,6 +1014,7 @@ void JamesDSPRefreshBlob(JamesDSPLib *jdsp, double targetFs)
 	}
 	jdsp->blobsLoaded = 1;
 	jdsp->blobsFs = (float)targetFs;
+	pthread_mutex_unlock(&g_blobMutex);
 }
 // Init JamesDSP
 void JamesDSPInit(JamesDSPLib *jdsp, int n, float sample_rate)

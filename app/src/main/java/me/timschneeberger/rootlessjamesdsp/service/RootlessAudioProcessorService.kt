@@ -37,7 +37,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
-import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
 import me.timschneeberger.rootlessjamesdsp.interop.JamesDspLocalEngine
 import me.timschneeberger.rootlessjamesdsp.interop.ProcessorMessageHandler
 import me.timschneeberger.rootlessjamesdsp.model.IEffectSession
@@ -1711,7 +1710,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 context.startForegroundService(ServiceNotificationHelper.createStartIntent(context, data))
             }
             catch(ex: Exception) {
-                CrashlyticsImpl.recordException(ex)
+                Timber.e(ex, "Failed to start RootlessAudioProcessorService")
             }
         }
 
@@ -1723,7 +1722,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 context.startForegroundService(intent)
             }
             catch (ex: Exception) {
-                CrashlyticsImpl.recordException(ex)
+                Timber.e(ex, "Failed to start Shizuku Submix service")
             }
         }
 
@@ -1732,7 +1731,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 context.stopService(Intent(context, RootlessAudioProcessorService::class.java))
             }
             catch(ex: Exception) {
-                CrashlyticsImpl.recordException(ex)
+                Timber.e(ex, "Failed to stop RootlessAudioProcessorService")
             }
         }
     }

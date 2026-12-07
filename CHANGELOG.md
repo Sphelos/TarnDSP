@@ -4,12 +4,17 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
-## Unreleased (Next Update — v0.5.0) — Opt-In Anonymous Crash Reporter
+## Unreleased (Next Update — v0.5.0) — Opt-In Crash Reporter, Native Diet & Build Cleanup
 
 ### Privacy-First Crash Reporting (100% Off by Default)
 - **Optional automatic crash reporting:** Captures unexpected app crashes (Java/Kotlin) and native audio engine crashes (Android 11+ tombstones) with zero third-party analytics SDKs. Off by default and asks once during first-time setup (or once on upgrade).
 - **Separate toggle for device & setup details:** Phone model, Android version, audio capture mode, and active DSP toggles are kept in a separate switch that is also **off by default** — when off, only TarnDSP's version and the scrubbed crash trace are sent.
 - **Full transparency & edge protection:** Preview the exact JSON payload anytime in *Settings → Misc → Privacy*. Reports are scrubbed for personal paths/IPs/emails on your phone and again at the Cloudflare edge collector (`tarndsp-crash.sphelos.workers.dev`) with Proof-of-Work anti-spam, strict size/rate limits, and automatic crash grouping.
+
+### Under the Hood (Native Diet & Build Cleanup)
+- **Moved Crossfeed HRTF audio out of compiled C code (`-1.08 MB` C bloat):** Extracted the embedded `binaryBlobs.c` hex arrays into raw lossless `.flac` asset files (`hrtf_short.flac` & `hrtf_long.flac`) that are loaded lazily only if you turn on HRTF/Surround Crossfeed — shrinking `libjamesdsp.so`, speeding up native builds, and saving memory when Crossfeed is off.
+- **Removed dead Crashlytics stubs:** Deleted the leftover `libcrashlytics-connector` C++ library and legacy `CrashlyticsImpl` Kotlin hooks now that TarnDSP has its own zero-SDK opt-in Crash Reporter.
+- **Cleaner Gradle & GitHub stats:** Removed legacy `kapt` (pure `ksp` now), cleared AGP 9 deprecation warnings (`buildFeatures.buildConfig`, `layout.buildDirectory`), and added `.gitattributes` so GitHub language stats reflect TarnDSP's real Kotlin + DSP codebase instead of vendored math libraries.
 
 ---
 

@@ -21,8 +21,9 @@ app/src/main/
 │   │       ├── dbb.c                        # Fast-path Dynamic Bass Boost
 │   │       ├── convolver1D.c                # NEON PFFFT partitioned convolver
 │   │       └── eel2/                        # Lazy-loaded EEL2 VM + shared dr_flac/dr_wav/dr_mp3/libsamplerate
-│   ├── libjamesdsp-wrapper/                 # JNI zero-copy direct ByteBuffer bridge
+│   ├── libjamesdsp-wrapper/                 # JNI zero-copy direct ByteBuffer bridge & lazy HRTF asset loader
 │   └── libjdspimptoolbox/                   # Impulse response loader/resampler (shares codecs from libjamesdsp)
+├── assets/                                  # Lazy-loaded Crossfeed HRTF FLAC blobs (hrtf_short.flac, hrtf_long.flac)
 ├── java/.../rootlessjamesdsp/
 │   ├── service/
 │   │   ├── RootlessAudioProcessorService.kt # Capture lifecycle (MediaProjection & Shizuku Submix) + volume hook

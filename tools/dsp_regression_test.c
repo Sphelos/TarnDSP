@@ -161,6 +161,21 @@ static void *torture_audio_worker(void *arg) {
     return NULL;
 }
 
+static unsigned char *read_file_bytes(const char *path, size_t *outLen) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz <= 0) { fclose(f); return NULL; }
+    unsigned char *buf = (unsigned char *)malloc((size_t)sz);
+    if (!buf) { fclose(f); return NULL; }
+    size_t n = fread(buf, 1, (size_t)sz, f);
+    fclose(f);
+    *outLen = n;
+    return buf;
+}
+
 int main(void) {
     int failures = 0;
     float *inL = calloc(TOTAL_FRAMES, sizeof(float));
@@ -170,6 +185,19 @@ int main(void) {
 
     JamesDSPLib jdsp;
     JamesDSPGlobalMemoryAllocation();
+    {
+        size_t sLen = 0, lLen = 0;
+        unsigned char *sBuf = read_file_bytes("app/src/main/assets/hrtf_short.flac", &sLen);
+        unsigned char *lBuf = read_file_bytes("app/src/main/assets/hrtf_long.flac", &lLen);
+        if (!sBuf || !lBuf) {
+            fprintf(stderr, "FATAL: failed to load app/src/main/assets/hrtf_*.flac\n");
+            free(sBuf); free(lBuf);
+            return 1;
+        }
+        JamesDSPSetBlobData(sBuf, sLen, lBuf, lLen);
+        free(sBuf);
+        free(lBuf);
+    }
     JamesDSPInit(&jdsp, BLOCK, (float)SR);
     JLimiterSetCoefficients(&jdsp, -0.1, 28.0);
 

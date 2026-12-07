@@ -11,7 +11,6 @@ import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.OnboardingActivity
 import me.timschneeberger.rootlessjamesdsp.api.AutoEqClient
-import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
 import me.timschneeberger.rootlessjamesdsp.preference.IconPreference
 import me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
@@ -47,7 +46,6 @@ class SettingsMiscFragment : SettingsBaseFragment() {
 
         crashReports?.setOnPreferenceChangeListener { _, newValue ->
             val enabled = newValue as Boolean
-            CrashlyticsImpl.setCollectionEnabled(enabled)
             if (!enabled) {
                 crashIncludeDevice?.isChecked = false
                 preferences.set(R.string.key_crash_report_include_device, false)

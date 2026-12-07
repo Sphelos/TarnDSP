@@ -39,7 +39,6 @@ import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.ActivityDspMainBinding
-import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
 import me.timschneeberger.rootlessjamesdsp.flavor.UpdateManager
 import me.timschneeberger.rootlessjamesdsp.fragment.DspFragment
 import me.timschneeberger.rootlessjamesdsp.fragment.FileLibraryDialogFragment
@@ -795,7 +794,6 @@ class MainActivity : BaseActivity() {
     }
 
     private fun quitGracefully() {
-        CrashlyticsImpl.sendUnsentReports()
         Timer().schedule(2000){
             this@MainActivity.finishAndRemoveTask()
         }

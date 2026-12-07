@@ -1,0 +1,7 @@
+# Mark vendored third-party C/audio math libraries so GitHub language stats
+# reflect TarnDSP's Kotlin app & custom DSP modules accurately.
+app/src/main/cpp/libjamesdsp/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/** linguist-vendored
+app/src/main/cpp/libjamesdsp/Main/libjamesdsp/jni/jamesdsp/jdsp/generalDSP/** linguist-vendored
+app/src/main/cpp/libjdspimptoolbox/** linguist-vendored
+codeview/** linguist-vendored
+hidden-api-stubs/** linguist-vendored
