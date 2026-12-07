@@ -18,6 +18,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.Result
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.isPlugin
 import me.timschneeberger.rootlessjamesdsp.utils.isRoot
+import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import org.koin.android.ext.android.inject
 import java.util.Locale
 
@@ -46,8 +47,13 @@ class SettingsAboutFragment : SettingsBaseFragment() {
 
         buildInfo?.summary = "$type build (${BuildConfig.FLAVOR_dependencies}) @${BuildConfig.COMMIT_SHA} (compiled at ${BuildConfig.BUILD_TIME})"
 
-        googlePlay?.isVisible = !isRoot()
-        selfCheckUpdates?.isVisible = isRoot()
+        googlePlay?.isVisible = false
+        selfCheckUpdates?.isVisible = isRoot() || isRootless()
+        selfCheckUpdates?.summary = if (isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isNotBlank()) {
+            getString(R.string.credits_project_check_update_github_summary, BuildConfig.GITHUB_UPDATE_REPO)
+        } else {
+            getString(R.string.credits_project_check_update_summary)
+        }
         selfCheckUpdates?.setOnPreferenceClickListener {
             checkForUpdates()
             true
@@ -85,21 +91,37 @@ class SettingsAboutFragment : SettingsBaseFragment() {
     }
 
     private fun checkForUpdates() {
-        if(!isRoot())
+        if (!isRoot() && !isRootless())
             return
 
+        if (isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isBlank()) {
+            context?.toast(getString(R.string.self_update_repo_not_configured))
+            return
+        }
+
+        context?.toast(getString(R.string.self_update_checking), false)
         CoroutineScope(Dispatchers.Default).launch {
             updateManager.isUpdateAvailable().collect {
-                when(it) {
-                    is Result.Success -> it.data
-                    else -> false
-                }.let { hasUpdate ->
-                    withContext(Dispatchers.Main) {
-                        if (hasUpdate)
-                            updateManager.installUpdate(requireActivity())
-                        else
-                            context?.toast(getString(R.string.self_update_no_updates))
+                when (it) {
+                    is Result.Success -> {
+                        withContext(Dispatchers.Main) {
+                            if (it.data)
+                                updateManager.installUpdate(requireActivity())
+                            else
+                                context?.toast(getString(R.string.self_update_no_updates))
+                        }
                     }
+                    is Result.Error -> {
+                        withContext(Dispatchers.Main) {
+                            context?.toast(
+                                getString(
+                                    R.string.self_update_check_failed,
+                                    it.exception?.localizedMessage ?: getString(R.string.unknown_error)
+                                )
+                            )
+                        }
+                    }
+                    else -> {}
                 }
             }
         }

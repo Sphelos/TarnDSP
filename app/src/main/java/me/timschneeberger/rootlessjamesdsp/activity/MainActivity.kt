@@ -505,7 +505,8 @@ class MainActivity : BaseActivity() {
     }
 
     private fun checkForUpdates() {
-        if(!isRoot() ||
+        val supportsUpdate = isRoot() || (isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isNotBlank())
+        if(!supportsUpdate ||
             prefsVar.get<Long>(R.string.key_update_check_timeout) > (System.currentTimeMillis() / 1000L)) {
             Timber.d("Update check rejected due to flavor or timeout")
             return
@@ -548,7 +549,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun dismissUpdate() {
-        if(!isRoot())
+        if(!isRoot() && !isRootless())
             return
 
         MaterialAlertDialogBuilder(this)

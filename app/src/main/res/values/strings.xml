@@ -455,6 +455,15 @@
     <string name="credits_project_play_page_summary">Search for new updates</string>
     <string name="credits_project_check_update">Check for new updates…</string>
     <string name="credits_project_check_update_summary">Download and install updates if available</string>
+    <string name="credits_project_check_update_github_summary">Checks GitHub Releases (%1$s)</string>
+    <string name="self_update_checking">Checking GitHub Releases…</string>
+    <string name="self_update_check_failed">Update check failed: %1$s</string>
+    <string name="self_update_repo_not_configured">GitHub repository not linked yet — set githubUpdateRepo in AndroidConfig.kt</string>
+    <string name="self_update_download_install">Download &amp; install</string>
+    <string name="self_update_open_github">View on GitHub</string>
+    <string name="self_update_github_default_notes">Release %1$s is available on GitHub.</string>
+    <string name="self_update_permission_title">Allow installing updates</string>
+    <string name="self_update_permission_message">Grant permission to install app updates from this app, then tap Download &amp; install again.</string>
     <string name="credits_project_translate">Contribute translations</string>
     <string name="credits_project_translate_summary">Help us to translate this app into your language</string>
     <string name="credits_version">Application version</string>

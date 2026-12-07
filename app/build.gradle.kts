@@ -34,6 +34,11 @@ android {
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
         buildConfigField("String", "BUILD_TIME", "\"${getBuildTime()}\"")
         buildConfigField("boolean", "PREVIEW", "false")
+        buildConfigField(
+            "String",
+            "GITHUB_UPDATE_REPO",
+            "\"${project.findProperty("githubUpdateRepo")?.toString()?.trim() ?: AndroidConfig.githubUpdateRepo}\""
+        )
         buildConfigField("boolean", "PLUGIN", "false")
 
         externalNativeBuild {
