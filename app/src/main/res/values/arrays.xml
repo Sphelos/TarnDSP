@@ -57,6 +57,12 @@
 
     <string-array name="bg_texture_styles" translatable="false">
         <item>@string/bg_texture_none</item>
+        <item>@string/bg_texture_brushed</item>
+        <item>@string/bg_texture_grille</item>
+        <item>@string/bg_texture_silk</item>
+        <item>@string/bg_texture_fabric</item>
+        <item>@string/bg_texture_dotgrid</item>
+        <item>@string/bg_texture_velvet</item>
         <item>@string/bg_texture_marble</item>
         <item>@string/bg_texture_film</item>
         <item>@string/bg_texture_rock</item>
@@ -64,6 +70,12 @@
 
     <string-array name="bg_texture_styles_values" translatable="false">
         <item>none</item>
+        <item>brushed</item>
+        <item>grille</item>
+        <item>silk</item>
+        <item>fabric</item>
+        <item>dotgrid</item>
+        <item>velvet</item>
         <item>marble</item>
         <item>film</item>
         <item>rock</item>

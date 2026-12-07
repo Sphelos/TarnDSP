@@ -26,6 +26,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dp
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
+import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import timber.log.Timber
 import java.io.File
 import java.util.Locale
@@ -36,6 +37,7 @@ import kotlin.math.roundToInt
  * stays focused on DSP card grouping, navigation, and responsive layout.
  */
 internal class LiveHudController(
+    private val prefsApp: Preferences.App,
     private val liveTelemetryCard: MaterialCardView,
     private val hudStatusDot: View,
     private val hudStatusText: TextView,
@@ -93,8 +95,18 @@ internal class LiveHudController(
             liveTelemetryCard.isVisible = false
             return
         }
+        val showHud = prefsApp.get<Boolean>(R.string.key_hud_enable)
+        if (!showHud) {
+            liveTelemetryCard.isVisible = false
+            return
+        }
         val ctx = liveTelemetryCard.context
         liveTelemetryCard.isVisible = true
+
+        val showMeters = prefsApp.get<Boolean>(R.string.key_hud_show_meters)
+        val showFormat = prefsApp.get<Boolean>(R.string.key_hud_show_format)
+        val showDrops = prefsApp.get<Boolean>(R.string.key_hud_show_drops)
+        val showBypassBtn = prefsApp.get<Boolean>(R.string.key_hud_show_bypass_btn)
 
         val bypassed = RootlessAudioProcessorService.liveBypassed
         val idle = RootlessAudioProcessorService.liveIdleGated
@@ -132,11 +144,16 @@ internal class LiveHudController(
             hudStatusText.text = statusStr
         }
 
-        val submixTag = if (RootlessAudioProcessorService.liveSubmixActive) " · Submix" else ""
-        val dropsStr = "· $underruns drops$submixTag"
-        if (dropsStr != lastHudDrops) {
-            lastHudDrops = dropsStr
-            hudUnderrunBadge.text = dropsStr
+        if (hudUnderrunBadge.isVisible != showDrops) {
+            hudUnderrunBadge.isVisible = showDrops
+        }
+        if (showDrops) {
+            val submixTag = if (RootlessAudioProcessorService.liveSubmixActive) " · Submix" else ""
+            val dropsStr = "· $underruns drops$submixTag"
+            if (dropsStr != lastHudDrops) {
+                lastHudDrops = dropsStr
+                hudUnderrunBadge.text = dropsStr
+            }
         }
 
         val showClip = clip && !idle
@@ -192,26 +209,49 @@ internal class LiveHudController(
             }
         }
 
-        val bypassStr = ctx.getString(if (bypassed) R.string.action_resume_dsp else R.string.action_bypass)
-        if (bypassStr != lastHudBypass) {
-            lastHudBypass = bypassStr
-            hudBypassBtn.text = bypassStr
+        if (hudBypassBtn.isVisible != showBypassBtn) {
+            hudBypassBtn.isVisible = showBypassBtn
+        }
+        if (showBypassBtn) {
+            val bypassStr = ctx.getString(if (bypassed) R.string.action_resume_dsp else R.string.action_bypass)
+            if (bypassStr != lastHudBypass) {
+                lastHudBypass = bypassStr
+                hudBypassBtn.text = bypassStr
+            }
         }
 
-        val srStr = if (sr > 0) {
-            if (sr % 1000 == 0) "${sr / 1000}k" else String.format(Locale.ENGLISH, "%.1fk", sr / 1000f)
-        } else "--k"
-        val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.0fms", lat) else "--ms"
-        val peakStr = if (idle) "standby" else String.format(Locale.ENGLISH, "L %+.0f / R %+.0f dB", peakL, peakR)
-        val metricsStr = "$srStr · $latStr · $peakStr"
-        if (metricsStr != lastHudMetrics) {
-            lastHudMetrics = metricsStr
-            hudMetricsText.text = metricsStr
+        val metricsParts = ArrayList<String>(3)
+        if (showFormat) {
+            val srStr = if (sr > 0) {
+                if (sr % 1000 == 0) "${sr / 1000}k" else String.format(Locale.ENGLISH, "%.1fk", sr / 1000f)
+            } else "--k"
+            val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.0fms", lat) else "--ms"
+            metricsParts.add(srStr)
+            metricsParts.add(latStr)
+        }
+        if (showMeters) {
+            val peakStr = if (idle) "standby" else String.format(Locale.ENGLISH, "L %+.0f / R %+.0f dB", peakL, peakR)
+            metricsParts.add(peakStr)
+        }
+        val showMetricsLine = metricsParts.isNotEmpty()
+        if (hudMetricsText.isVisible != showMetricsLine) {
+            hudMetricsText.isVisible = showMetricsLine
+        }
+        if (showMetricsLine) {
+            val metricsStr = metricsParts.joinToString(" · ")
+            if (metricsStr != lastHudMetrics) {
+                lastHudMetrics = metricsStr
+                hudMetricsText.text = metricsStr
+            }
         }
     }
 
     fun refreshQuickPresetStrip(scope: LifecycleCoroutineScope, force: Boolean) {
         if (!isAttached()) return
+        if (!prefsApp.get<Boolean>(R.string.key_hud_show_preset_strip)) {
+            quickPresetStrip.isVisible = false
+            return
+        }
         val appCtx = quickPresetStrip.context.applicationContext
         scope.launch {
             val presetFiles = withContext(Dispatchers.IO) {

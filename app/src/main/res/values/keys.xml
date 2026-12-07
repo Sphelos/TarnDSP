@@ -21,6 +21,7 @@
     <!-- Settings categories (static) -->
     <string name="key_appearance" translatable="false">appearance</string>
     <string name="key_audio_format" translatable="false">audio_format</string>
+    <string name="key_monitor" translatable="false">monitor</string>
     <string name="key_device_profiles" translatable="false">device_profiles</string>
     <string name="key_troubleshooting" translatable="false">troubleshooting</string>
     <string name="key_misc" translatable="false">misc</string>
@@ -68,9 +69,19 @@
     <string name="key_appearance_mono_font" translatable="false">appearance_mono_font</string>
     <string name="key_appearance_advanced_mode" translatable="false">appearance_advanced_mode</string>
 
-    <!-- Live Notification Monitor -->
+    <!-- In-App Live HUD & Notification Monitor -->
+    <string name="key_hud_enable" translatable="false">hud_enable</string>
+    <string name="key_hud_show_meters" translatable="false">hud_show_meters</string>
+    <string name="key_hud_show_format" translatable="false">hud_show_format</string>
+    <string name="key_hud_show_drops" translatable="false">hud_show_drops</string>
+    <string name="key_hud_show_bypass_btn" translatable="false">hud_show_bypass_btn</string>
+    <string name="key_hud_show_preset_strip" translatable="false">hud_show_preset_strip</string>
+
     <string name="key_notif_live_monitor" translatable="false">notif_live_monitor</string>
     <string name="key_notif_show_meters" translatable="false">notif_show_meters</string>
+    <string name="key_notif_show_format" translatable="false">notif_show_format</string>
+    <string name="key_notif_show_active_app" translatable="false">notif_show_active_app</string>
+    <string name="key_notif_show_bypass_action" translatable="false">notif_show_bypass_action</string>
     <string name="key_notif_keep_pinned" translatable="false">notif_keep_pinned</string>
     <string name="key_shizuku_submix_mode" translatable="false">shizuku_submix_mode</string>
 

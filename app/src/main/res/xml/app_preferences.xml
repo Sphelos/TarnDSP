@@ -15,6 +15,13 @@
         app:fragment="me.timschneeberger.rootlessjamesdsp.fragment.settings.SettingsAudioFormatFragment" />
 
     <Preference
+        app:key="@string/key_monitor"
+        app:title="@string/settings_monitor_title"
+        app:summary="@string/settings_monitor_summary"
+        app:icon="@drawable/ic_twotone_notifications_24dp"
+        app:fragment="me.timschneeberger.rootlessjamesdsp.fragment.settings.SettingsMonitorFragment" />
+
+    <Preference
         app:key="@string/key_device_profiles"
         app:title="@string/settings_profiles_title"
         app:summary="@string/settings_profiles_summary"

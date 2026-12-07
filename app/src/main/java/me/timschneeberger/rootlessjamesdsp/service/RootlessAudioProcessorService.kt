@@ -751,7 +751,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 notifShowMeters = preferences.get<Boolean>(R.string.key_notif_show_meters)
                 scheduleLiveNotifIfNeeded(immediate = true, force = true)
             }
-            getString(R.string.key_notif_keep_pinned) -> {
+            getString(R.string.key_notif_keep_pinned),
+            getString(R.string.key_notif_show_format),
+            getString(R.string.key_notif_show_active_app),
+            getString(R.string.key_notif_show_bypass_action) -> {
                 if (!isServiceDisposing) {
                     ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = true)
                 }

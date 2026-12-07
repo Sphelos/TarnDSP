@@ -85,10 +85,21 @@ object SettingsInfoHelper {
                 InfoEntry(R.string.info_suspend_title, R.string.info_suspend_body)
             context.getString(R.string.key_audioformat_optimization_benchmark) ->
                 InfoEntry(R.string.info_benchmark_title, R.string.info_benchmark_body)
+            // Monitor & Notifications
+            context.getString(R.string.key_hud_enable) ->
+                InfoEntry(R.string.info_hud_enable_title, R.string.info_hud_enable_body)
+            context.getString(R.string.key_hud_show_preset_strip) ->
+                InfoEntry(R.string.info_hud_presets_title, R.string.info_hud_presets_body)
             context.getString(R.string.key_notif_live_monitor) ->
                 InfoEntry(R.string.info_notif_live_title, R.string.info_notif_live_body)
             context.getString(R.string.key_notif_show_meters) ->
                 InfoEntry(R.string.info_notif_meters_title, R.string.info_notif_meters_body)
+            context.getString(R.string.key_notif_show_format) ->
+                InfoEntry(R.string.info_notif_format_title, R.string.info_notif_format_body)
+            context.getString(R.string.key_notif_show_active_app) ->
+                InfoEntry(R.string.info_notif_app_title, R.string.info_notif_app_body)
+            context.getString(R.string.key_notif_show_bypass_action) ->
+                InfoEntry(R.string.info_notif_bypass_title, R.string.info_notif_bypass_body)
             context.getString(R.string.key_notif_keep_pinned) ->
                 InfoEntry(R.string.info_notif_pinned_title, R.string.info_notif_pinned_body)
 

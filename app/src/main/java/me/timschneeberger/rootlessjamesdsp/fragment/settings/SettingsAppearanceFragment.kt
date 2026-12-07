@@ -6,6 +6,7 @@ import androidx.preference.Preference
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.model.preference.AppTheme
 import me.timschneeberger.rootlessjamesdsp.model.preference.ThemeMode
+import me.timschneeberger.rootlessjamesdsp.preference.TexturesPreference
 import me.timschneeberger.rootlessjamesdsp.preference.ThemesPreference
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeDialog
@@ -18,7 +19,7 @@ class SettingsAppearanceFragment : SettingsBaseFragment() {
     private val amoledMode by lazy { findPreference<Preference>(getString(R.string.key_appearance_pure_black)) }
     private val appTheme by lazy { findPreference<ThemesPreference>(getString(R.string.key_appearance_app_theme)) }
     private val customEdit by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_edit)) }
-    private val bgTexture by lazy { findPreference<ListPreference>(getString(R.string.key_appearance_bg_texture)) }
+    private val bgTexture by lazy { findPreference<TexturesPreference>(getString(R.string.key_appearance_bg_texture)) }
     private val bgTextureIntensity by lazy { findPreference<ListPreference>(getString(R.string.key_appearance_bg_texture_intensity)) }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -28,11 +29,13 @@ class SettingsAppearanceFragment : SettingsBaseFragment() {
         appTheme?.entries = AppTheme.values().filter {
             it != AppTheme.CUSTOM || CustomThemeEngine.isSupported
         }
+        bgTexture?.styles = SurfaceTextureEngine.Style.values().toList()
         customEdit?.isVisible = CustomThemeEngine.isSupported
 
         customEdit?.setOnPreferenceClickListener {
             CustomThemeDialog.show(requireContext(), prefsApp) {
                 updateCustomPaletteSummary()
+                bgTexture?.refreshPreviews()
             }
             true
         }
@@ -45,6 +48,10 @@ class SettingsAppearanceFragment : SettingsBaseFragment() {
             updateTextureIntensityVisibility(newValue as? String)
             true
         }
+        bgTextureIntensity?.setOnPreferenceChangeListener { _, _ ->
+            view?.post { bgTexture?.refreshPreviews() }
+            true
+        }
 
         updateViewStates()
         updateCustomPaletteSummary()
@@ -52,12 +59,16 @@ class SettingsAppearanceFragment : SettingsBaseFragment() {
 
         savedInstanceState?.let {
             appTheme?.lastScrollPosition = it.getInt(STATE_THEMES_SCROLL_POSITION, 0)
+            bgTexture?.lastScrollPosition = it.getInt(STATE_TEXTURES_SCROLL_POSITION, 0)
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         appTheme?.let {
             outState.putInt(STATE_THEMES_SCROLL_POSITION, it.lastScrollPosition ?: 0)
+        }
+        bgTexture?.let {
+            outState.putInt(STATE_TEXTURES_SCROLL_POSITION, it.lastScrollPosition ?: 0)
         }
         super.onSaveInstanceState(outState)
     }
@@ -79,6 +90,7 @@ class SettingsAppearanceFragment : SettingsBaseFragment() {
 
     companion object {
         private const val STATE_THEMES_SCROLL_POSITION = "stateThemesScrollPosition"
+        private const val STATE_TEXTURES_SCROLL_POSITION = "stateTexturesScrollPosition"
 
         fun newInstance(): SettingsAppearanceFragment {
             return SettingsAppearanceFragment()

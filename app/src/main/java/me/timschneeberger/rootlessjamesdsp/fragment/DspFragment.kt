@@ -92,6 +92,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         binding = FragmentDspBinding.inflate(layoutInflater, container, false)
 
         hudController = LiveHudController(
+            prefsApp = prefsApp,
             liveTelemetryCard = binding.liveTelemetryCard,
             hudStatusDot = binding.hudStatusDot,
             hudStatusText = binding.hudStatusText,
@@ -261,6 +262,17 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             key == getString(R.string.key_appearance_advanced_mode)
         ) {
             applyDeckVisibility()
+        } else if (key == getString(R.string.key_hud_enable) ||
+            key == getString(R.string.key_hud_show_meters) ||
+            key == getString(R.string.key_hud_show_format) ||
+            key == getString(R.string.key_hud_show_drops) ||
+            key == getString(R.string.key_hud_show_bypass_btn)
+        ) {
+            hudController?.updateHud()
+        } else if (key == getString(R.string.key_hud_show_preset_strip)) {
+            if (view != null) {
+                hudController?.refreshQuickPresetStrip(viewLifecycleOwner.lifecycleScope, force = true)
+            }
         }
     }
 

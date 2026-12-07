@@ -80,8 +80,7 @@ class SettingsAudioFormatFragment : SettingsBaseFragment() {
         preferenceManager.sharedPreferencesName = Constants.PREF_APP
         setPreferencesFromResource(R.xml.app_audio_format_preferences, rootKey)
 
-        // Rootless-only sections: Live notification monitor & Smart auto-bypass
-        findPreference<Preference>(getString(R.string.key_notif_live_monitor))?.parent?.isVisible = isRootless()
+        // Rootless-only sections: Smart auto-bypass & battery saver
         findPreference<Preference>(getString(R.string.key_audioformat_bypass_games))?.parent?.isVisible = isRootless()
         findPreference<Preference>(getString(R.string.key_powersave_suspend))?.isVisible = isRootless()
         val submixPref = findPreference<MaterialSwitchPreference>(getString(R.string.key_shizuku_submix_mode))

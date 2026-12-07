@@ -64,7 +64,7 @@ object ServiceNotificationHelper: KoinComponent {
 
     fun pushServiceNotification(context: Context, sessions: Array<IEffectSession>, force: Boolean = false) {
         val built = buildServiceNotificationParts(context, sessions)
-        val fingerprint = "${built.title}|${built.message}|${built.subText}|${built.pinned}|${built.bypassed}"
+        val fingerprint = "${built.title}|${built.message}|${built.subText}|${built.pinned}|${built.bypassed}|${built.showBypassAction}"
         if (!force && fingerprint == lastPublishedFingerprint) {
             return
         }
@@ -91,13 +91,14 @@ object ServiceNotificationHelper: KoinComponent {
                 subText = null,
                 pinned = pinned,
                 bypassed = false,
+                showBypassAction = false,
             )
         )
     }
 
     fun createServiceNotification(context: Context, sessions: Array<IEffectSession>): Notification {
         val built = buildServiceNotificationParts(context, sessions)
-        lastPublishedFingerprint = "${built.title}|${built.message}|${built.subText}|${built.pinned}|${built.bypassed}"
+        lastPublishedFingerprint = "${built.title}|${built.message}|${built.subText}|${built.pinned}|${built.bypassed}|${built.showBypassAction}"
         return buildNotification(context, built)
     }
 
@@ -107,6 +108,7 @@ object ServiceNotificationHelper: KoinComponent {
         val subText: String?,
         val pinned: Boolean,
         val bypassed: Boolean,
+        val showBypassAction: Boolean,
     )
 
     private fun formatMeterBar(db: Float): String {
@@ -138,6 +140,8 @@ object ServiceNotificationHelper: KoinComponent {
         }
 
         val pinned = preferences.get<Boolean>(R.string.key_notif_keep_pinned)
+        val showBypassAction = preferences.get<Boolean>(R.string.key_notif_show_bypass_action)
+        val showActiveApp = preferences.get<Boolean>(R.string.key_notif_show_active_app)
         val liveMonitor = isRootless() &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             preferences.get<Boolean>(R.string.key_notif_live_monitor)
@@ -151,6 +155,7 @@ object ServiceNotificationHelper: KoinComponent {
             val lat = RootlessAudioProcessorService.liveLatencyMs
             val drops = RootlessAudioProcessorService.liveUnderruns
             val showMeters = preferences.get<Boolean>(R.string.key_notif_show_meters)
+            val showFormat = preferences.get<Boolean>(R.string.key_notif_show_format)
 
             val srStr = if (sr > 0) {
                 if (sr % 1000 == 0) "${sr / 1000}k" else String.format(Locale.ENGLISH, "%.1fk", sr / 1000f)
@@ -166,10 +171,10 @@ object ServiceNotificationHelper: KoinComponent {
             val submixTag = if (RootlessAudioProcessorService.liveSubmixActive) " • Submix" else ""
             val title = buildString {
                 append(statusLabel)
-                if (apps.isNotBlank() && !idle) {
+                if (showActiveApp && apps.isNotBlank() && !idle) {
                     append(" \u2022 ")
                     append(apps)
-                } else if (!idle && sr > 0) {
+                } else if (showFormat && !idle && sr > 0) {
                     append(" \u2022 ")
                     append(srStr)
                     append(" ")
@@ -181,7 +186,7 @@ object ServiceNotificationHelper: KoinComponent {
             }
 
             val message = when {
-                idle -> "$srStr \u2022 $latStr \u2022 0% DSP standby"
+                idle -> if (showFormat) "$srStr \u2022 $latStr \u2022 0% DSP standby" else "0% DSP standby"
                 showMeters -> {
                     val pL = RootlessAudioProcessorService.livePeakLeftDb
                     val pR = RootlessAudioProcessorService.livePeakRightDb
@@ -190,12 +195,14 @@ object ServiceNotificationHelper: KoinComponent {
                     val dbR = if (pR <= -90f) "--" else String.format(Locale.ENGLISH, "%+.0f", pR)
                     "L ${formatMeterBar(pL)} $dbL  R ${formatMeterBar(pR)} $dbR dB$clipSuffix"
                 }
-                else -> "$srStr \u2022 $latStr \u2022 $drops drops"
+                showFormat -> "$srStr \u2022 $latStr \u2022 $drops drops"
+                showActiveApp && apps.isNotBlank() -> context.getString(R.string.notification_processing, apps)
+                else -> context.getString(R.string.notification_processing_title)
             }
 
-            val subText = if (!idle && showMeters) {
+            val subText = if (!idle && showMeters && showFormat) {
                 "$srStr \u2022 $latStr \u2022 $drops drops"
-            } else if (!idle && apps.isNotBlank()) {
+            } else if (!idle && !showMeters && showFormat && showActiveApp && apps.isNotBlank()) {
                 "$srStr \u2022 $latStr"
             } else null
 
@@ -205,6 +212,7 @@ object ServiceNotificationHelper: KoinComponent {
                 subText = subText,
                 pinned = pinned,
                 bypassed = bypassed,
+                showBypassAction = showBypassAction,
             )
         }
 
@@ -217,7 +225,7 @@ object ServiceNotificationHelper: KoinComponent {
             }
         )
         val message = when {
-            sessions.isNotEmpty() -> context.getString(R.string.notification_processing, apps)
+            showActiveApp && sessions.isNotEmpty() -> context.getString(R.string.notification_processing, apps)
             else -> context.getString(R.string.notification_idle)
         }
         return NotificationParts(
@@ -226,6 +234,7 @@ object ServiceNotificationHelper: KoinComponent {
             subText = null,
             pinned = pinned,
             bypassed = bypassed,
+            showBypassAction = showBypassAction,
         )
     }
 
@@ -261,7 +270,9 @@ object ServiceNotificationHelper: KoinComponent {
                     setSubText(parts.subText)
                 }
                 if (isRootless()) {
-                    addAction(createBypassAction(context))
+                    if (parts.showBypassAction) {
+                        addAction(createBypassAction(context))
+                    }
                     addAction(createStopAction(context))
                 }
             }

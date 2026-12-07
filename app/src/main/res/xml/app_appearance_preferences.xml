@@ -38,13 +38,11 @@
         app:title="@string/appearance_surface_section"
         app:iconSpaceReserved="false">
 
-        <ListPreference
-            app:key="@string/key_appearance_bg_texture"
-            app:title="@string/appearance_bg_texture_title"
-            app:entries="@array/bg_texture_styles"
-            app:entryValues="@array/bg_texture_styles_values"
-            app:useSimpleSummaryProvider="true"
-            app:defaultValue="@string/default_appearance_bg_texture"
+        <me.timschneeberger.rootlessjamesdsp.preference.TexturesPreference
+            android:key="@string/key_appearance_bg_texture"
+            android:title="@string/appearance_bg_texture_title"
+            android:defaultValue="@string/default_appearance_bg_texture"
+            app:singleLineTitle="false"
             app:iconSpaceReserved="false" />
 
         <ListPreference

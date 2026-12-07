@@ -1,7 +1,6 @@
 package me.timschneeberger.rootlessjamesdsp.fragment.settings
 
 import android.annotation.SuppressLint
-import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -13,9 +12,7 @@ import androidx.preference.PreferenceViewHolder
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.transition.MaterialSharedAxis
 import me.timschneeberger.rootlessjamesdsp.MainApplication
-import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.utils.SettingsInfoHelper
-import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
@@ -26,26 +23,12 @@ abstract class SettingsBaseFragment : PreferenceFragmentCompat() {
 
     protected val prefsApp: Preferences.App by inject()
 
-    private val texturePrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == getString(R.string.key_appearance_bg_texture) ||
-            key == getString(R.string.key_appearance_bg_texture_intensity)
-        ) {
-            view?.let { SurfaceTextureEngine.applyToView(it, prefsApp) }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         exitTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
         reenterTransition = MaterialSharedAxis(MaterialSharedAxis.X, false)
         enterTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
         returnTransition = MaterialSharedAxis(MaterialSharedAxis.X, false)
-        prefsApp.registerOnSharedPreferenceChangeListener(texturePrefListener)
         super.onCreate(savedInstanceState)
-    }
-
-    override fun onDestroy() {
-        prefsApp.unregisterOnSharedPreferenceChangeListener(texturePrefListener)
-        super.onDestroy()
     }
 
     override fun onCreateView(
@@ -54,7 +37,8 @@ abstract class SettingsBaseFragment : PreferenceFragmentCompat() {
         savedInstanceState: Bundle?
     ): View {
         return super.onCreateView(inflater, container, savedInstanceState).apply {
-            SurfaceTextureEngine.applyToView(this, prefsApp)
+            // Keep fragment transparent so the stationary full-bleed window background shines through
+            background = null
         }
     }
 
@@ -64,6 +48,7 @@ abstract class SettingsBaseFragment : PreferenceFragmentCompat() {
         savedInstanceState: Bundle?
     ): RecyclerView {
         return super.onCreateRecyclerView(inflater, parent, savedInstanceState).apply {
+            background = null
             clipToPadding = false
             setPadding(paddingLeft, 4.dpToPx, paddingRight, 24.dpToPx)
         }

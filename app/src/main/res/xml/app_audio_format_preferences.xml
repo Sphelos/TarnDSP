@@ -2,33 +2,6 @@
     xmlns:android="http://schemas.android.com/apk/res/android">
 
     <PreferenceCategory
-        app:title="@string/notif_monitor_section_header"
-        app:iconSpaceReserved="false">
-
-        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_notif_live_monitor"
-            android:defaultValue="@bool/default_notif_live_monitor"
-            android:title="@string/notif_live_monitor_title"
-            android:summary="@string/notif_live_monitor_summary"
-            app:iconSpaceReserved="false" />
-
-        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_notif_show_meters"
-            android:defaultValue="@bool/default_notif_show_meters"
-            android:dependency="@string/key_notif_live_monitor"
-            android:title="@string/notif_show_meters_title"
-            android:summary="@string/notif_show_meters_summary"
-            app:iconSpaceReserved="false" />
-
-        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_notif_keep_pinned"
-            android:defaultValue="@bool/default_notif_keep_pinned"
-            android:title="@string/notif_keep_pinned_title"
-            android:summary="@string/notif_keep_pinned_summary"
-            app:iconSpaceReserved="false" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
         app:title="@string/settings_smart_bypass_header"
         app:iconSpaceReserved="false">
 

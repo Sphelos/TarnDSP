@@ -4,7 +4,13 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
-## Unreleased (Next Update — v0.5.0) — Opt-In Crash Reporter, Native Diet & Build Cleanup
+## Unreleased (Next Update — v0.5.0) — UI Polish, Live Monitor Controls, Opt-In Crash Reporter & Native Diet
+
+### Cleaner Interface, 10 Surface Textures & Dedicated Monitor Controls
+- **Solid bottom bar with zero text peek-through:** Replaced the notched bottom bar cutout with a continuous solid bottom bar and centered power button, so scrolled DSP cards never peek awkwardly beneath the power button.
+- **Stationary edge-to-edge background canvas:** Pinned background textures cleanly to the full window edge-to-edge (including behind system bars and landscape camera cutouts) and removed duplicate inner fragment backgrounds — so switching Settings menus glides smoothly over one rock-solid background with zero boxed borders in portrait, landscape, or tablet mode.
+- **Visual Background Texture Carousel (10 styles):** Replaced the text dropdown in *Look & feel* with a live preview carousel just like Themes, keeping *Marble vein*, *Film grain*, and *Rock grain* and adding 6 calmer audio-inspired procedural surfaces: *Brushed anodized*, *Acoustic grille*, *Soft silk waves*, *Acoustic fabric*, *Studio dot grid*, and *Velvet matte* (each rendered live in your chosen theme colors and strength).
+- **New *Monitor & alerts* settings screen:** Separated monitoring and notification controls out of *Audio processing* into their own Settings page with granular toggles for both the **In-app live monitor** (card visibility, L/R peak dB meters, sample rate & latency, drop/Submix badges, quick Bypass button, quick preset strip) and the **Notification shade monitor** (live monitor, L/R meters, sample rate & latency, active app name, quick Bypass button, keep pinned).
 
 ### Privacy-First Crash Reporting (100% Off by Default)
 - **Optional automatic crash reporting:** Captures unexpected app crashes (Java/Kotlin) and native audio engine crashes (Android 11+ tombstones) with zero third-party analytics SDKs. Off by default and asks once during first-time setup (or once on upgrade).

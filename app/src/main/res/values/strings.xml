@@ -535,9 +535,15 @@
 
     <!-- Dead-Space Surface Grain -->
     <string name="appearance_surface_section">Background texture</string>
-    <string name="appearance_bg_texture_title">Dead-space grain</string>
-    <string name="appearance_bg_texture_intensity_title">Grain strength</string>
-    <string name="bg_texture_none">Off (clean matte)</string>
+    <string name="appearance_bg_texture_title">Surface texture</string>
+    <string name="appearance_bg_texture_intensity_title">Texture strength</string>
+    <string name="bg_texture_none">Clean matte</string>
+    <string name="bg_texture_brushed">Brushed anodized</string>
+    <string name="bg_texture_grille">Acoustic grille</string>
+    <string name="bg_texture_silk">Soft silk waves</string>
+    <string name="bg_texture_fabric">Acoustic fabric</string>
+    <string name="bg_texture_dotgrid">Studio dot grid</string>
+    <string name="bg_texture_velvet">Velvet matte</string>
     <string name="bg_texture_marble">Marble vein</string>
     <string name="bg_texture_film">Film grain</string>
     <string name="bg_texture_rock">Rock grain</string>
@@ -545,12 +551,35 @@
     <string name="bg_texture_intensity_balanced">Balanced</string>
     <string name="bg_texture_intensity_expressive">Expressive</string>
 
-    <!-- Live Notification Monitor -->
-    <string name="notif_monitor_section_header">Live notification monitor</string>
+    <!-- In-App Live HUD & Notification Shade Monitor -->
+    <string name="settings_monitor_title">Monitor &amp; alerts</string>
+    <string name="settings_monitor_summary">In-app live HUD, level meters &amp; shade notification</string>
+
+    <string name="hud_monitor_section_header">In-app live monitor</string>
+    <string name="hud_enable_title">Show live monitor card</string>
+    <string name="hud_enable_summary">Display live status, meters, and controls at the top of the home screen</string>
+    <string name="hud_show_meters_title">Show L/R peak dB meters</string>
+    <string name="hud_show_meters_summary">Live left and right loudness peak readout while audio plays</string>
+    <string name="hud_show_format_title">Show sample rate &amp; latency</string>
+    <string name="hud_show_format_summary">Display active kHz sample rate and pipeline delay</string>
+    <string name="hud_show_drops_title">Show drop &amp; Submix badges</string>
+    <string name="hud_show_drops_summary">Show audio buffer drop counter and active Submix indicator</string>
+    <string name="hud_show_bypass_btn_title">Show quick Bypass button</string>
+    <string name="hud_show_bypass_btn_summary">1-tap Bypass / Resume button inside the monitor card</string>
+    <string name="hud_show_preset_strip_title">Show quick preset strip</string>
+    <string name="hud_show_preset_strip_summary">1-tap preset chips underneath the live monitor when presets exist</string>
+
+    <string name="notif_monitor_section_header">Notification shade monitor</string>
     <string name="notif_live_monitor_title">Live notification monitor</string>
-    <string name="notif_live_monitor_summary">Show sample rate, latency, and active app in the shade (pauses automatically when screen is off)</string>
+    <string name="notif_live_monitor_summary">Show live engine telemetry in the notification shade (pauses when screen is off)</string>
     <string name="notif_show_meters_title">Show L/R level meters</string>
     <string name="notif_show_meters_summary">Compact live dB bar readout while music plays</string>
+    <string name="notif_show_format_title">Show sample rate &amp; latency</string>
+    <string name="notif_show_format_summary">Include active kHz sample rate, delay, and drop count</string>
+    <string name="notif_show_active_app_title">Show active audio app</string>
+    <string name="notif_show_active_app_summary">Display the name of the app currently playing audio</string>
+    <string name="notif_show_bypass_action_title">Show Bypass button</string>
+    <string name="notif_show_bypass_action_summary">Include a 1-tap Bypass / Resume action button in the notification</string>
     <string name="notif_keep_pinned_title">Keep notification pinned</string>
     <string name="notif_keep_pinned_summary">Prevent accidental swipe-away while the audio engine is running</string>
 
@@ -564,9 +593,9 @@
 
     <!-- Simplified Settings Labels -->
     <string name="settings_look_title">Look &amp; feel</string>
-    <string name="settings_look_summary">Palettes, custom colors, grain texture, font &amp; workspace mode</string>
-    <string name="settings_audio_title">Audio &amp; live monitor</string>
-    <string name="settings_audio_summary">Latency, auto-bypass, battery saver &amp; live notification</string>
+    <string name="settings_look_summary">Palettes, custom colors, textures, font &amp; workspace mode</string>
+    <string name="settings_audio_title">Audio processing</string>
+    <string name="settings_audio_summary">Smart auto-bypass, buffer size, battery saver &amp; engine mode</string>
     <string name="settings_profiles_title">Headphone profiles</string>
     <string name="settings_profiles_summary">Auto-switch presets per wired, Bluetooth, or USB DAC</string>
     <string name="settings_app_title">App &amp; permissions</string>
@@ -599,17 +628,32 @@
     <string name="info_benchmark_title">Convolver speed calibration</string>
     <string name="info_benchmark_body">Runs a quick 3-second test on your phone\'s processor to pick the fastest math path for Convolver impulse files. Safe to leave off on modern phones since the built-in NEON engine is already fast.</string>
 
+    <string name="info_hud_enable_title">In-app live monitor card</string>
+    <string name="info_hud_enable_body">Shows a compact studio telemetry strip at the top of the home screen while the audio engine is running — including live playback status, peak loudness, sample rate, latency, and a quick Bypass button.\n\nTurn off individual items below if you prefer a quieter card.</string>
+
+    <string name="info_hud_presets_title">Quick preset strip</string>
+    <string name="info_hud_presets_body">Displays 1-tap preset chips right below the live monitor whenever you have saved presets, so you can switch sound profiles without opening the presets dialog.</string>
+
     <string name="info_notif_live_title">Live monitor in notification</string>
     <string name="info_notif_live_body">Turns the status notification into a live audio monitor showing sample rate, latency, dropped frames, and the app currently playing.\n\nBy default it updates only when playback starts, pauses, or switches apps (0% extra background wakeups).</string>
 
     <string name="info_notif_meters_title">Live L/R level meters</string>
     <string name="info_notif_meters_body">Shows tiny left/right loudness bars and dB peaks inside the live notification every 2 seconds while your screen is on and music is playing.\n\nLeave off for lowest SystemUI battery use.</string>
 
+    <string name="info_notif_format_title">Sample rate &amp; latency in shade</string>
+    <string name="info_notif_format_body">Adds your active audio stream rate (e.g. 48k), pipeline delay (ms), and buffer drop count to the shade notification.</string>
+
+    <string name="info_notif_app_title">Active audio app name</string>
+    <string name="info_notif_app_body">Shows the name of the app currently playing audio (for example Spotify or YouTube) right in the notification header.</string>
+
+    <string name="info_notif_bypass_title">Notification Bypass button</string>
+    <string name="info_notif_bypass_body">Places a quick Bypass / Resume button directly inside the shade notification so you can pause effects without opening TarnDSP.</string>
+
     <string name="info_notif_pinned_title">Keep notification pinned</string>
     <string name="info_notif_pinned_body">Marks the notification as persistent so you cannot accidentally swipe it away from your shade. Note: Android 14+ still lets you hide notifications from system notification settings if you prefer.</string>
 
-    <string name="info_bg_texture_title">Dead-space background grain</string>
-    <string name="info_bg_texture_body">Adds a subtle architectural texture (marble veins, 35mm film grain, or matte rock speckle) in the empty canvas behind cards, tinted in a contrasting shade of your chosen theme.\n\nIt is drawn once and cached in GPU memory, so it uses zero extra battery while scrolling.</string>
+    <string name="info_bg_texture_title">Surface background textures</string>
+    <string name="info_bg_texture_body">Adds a stationary, edge-to-edge procedural texture behind your cards — from brushed anodized aluminum, studio speaker grille, and silk waves to fabric weave, dot grid, velvet matte, marble vein, film grain, and rock speckle.\n\nEvery texture is tinted to match your chosen theme, rendered once, and cached in GPU memory for zero extra battery drain while scrolling.</string>
 
     <string name="info_advanced_mode_title">Full DSP studio mode</string>
     <string name="info_advanced_mode_body">Easy mode shows the everyday tools (Bass, Parametric EQ, Convolver + AutoEQ, Tube, Soundstage, Crossfeed) so the screen stays calm.\n\nTurn this on to reveal 6 deeper studio modules: Compander, Multimodal EQ, Graphic EQ, ViPER-DDC, Liveprog scripts, and Reverb.</string>

@@ -2,10 +2,16 @@ package me.timschneeberger.rootlessjamesdsp.activity
 
 import android.app.ActivityManager
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.getSystemService
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.delegates.ThemingDelegate
@@ -38,7 +44,33 @@ abstract class BaseActivity :
         prefsApp.registerOnSharedPreferenceChangeListener(this)
         super.onCreate(savedInstanceState)
         if (!disableAppTheme && applyDeadSpaceTexture) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
             window.setBackgroundDrawable(SurfaceTextureEngine.createBackgroundDrawable(this, prefsApp))
+        }
+    }
+
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        if (!disableAppTheme && applyDeadSpaceTexture) {
+            val content = findViewById<View>(android.R.id.content)
+            if (content != null) {
+                ViewCompat.setOnApplyWindowInsetsListener(content) { v, windowInsets ->
+                    val bars = windowInsets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() or
+                            WindowInsetsCompat.Type.displayCutout() or
+                            WindowInsetsCompat.Type.ime()
+                    )
+                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    WindowInsetsCompat.CONSUMED
+                }
+                ViewCompat.requestApplyInsets(content)
+            }
         }
     }
 

@@ -1,0 +1,107 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <PreferenceCategory
+        app:key="cat_hud_monitor"
+        app:title="@string/hud_monitor_section_header"
+        app:iconSpaceReserved="false">
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_hud_enable"
+            android:defaultValue="@bool/default_hud_enable"
+            android:title="@string/hud_enable_title"
+            android:summary="@string/hud_enable_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_hud_show_meters"
+            android:defaultValue="@bool/default_hud_show_meters"
+            android:dependency="@string/key_hud_enable"
+            android:title="@string/hud_show_meters_title"
+            android:summary="@string/hud_show_meters_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_hud_show_format"
+            android:defaultValue="@bool/default_hud_show_format"
+            android:dependency="@string/key_hud_enable"
+            android:title="@string/hud_show_format_title"
+            android:summary="@string/hud_show_format_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_hud_show_drops"
+            android:defaultValue="@bool/default_hud_show_drops"
+            android:dependency="@string/key_hud_enable"
+            android:title="@string/hud_show_drops_title"
+            android:summary="@string/hud_show_drops_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_hud_show_bypass_btn"
+            android:defaultValue="@bool/default_hud_show_bypass_btn"
+            android:dependency="@string/key_hud_enable"
+            android:title="@string/hud_show_bypass_btn_title"
+            android:summary="@string/hud_show_bypass_btn_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_hud_show_preset_strip"
+            android:defaultValue="@bool/default_hud_show_preset_strip"
+            android:title="@string/hud_show_preset_strip_title"
+            android:summary="@string/hud_show_preset_strip_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="cat_notif_monitor"
+        app:title="@string/notif_monitor_section_header"
+        app:iconSpaceReserved="false">
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_live_monitor"
+            android:defaultValue="@bool/default_notif_live_monitor"
+            android:title="@string/notif_live_monitor_title"
+            android:summary="@string/notif_live_monitor_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_show_meters"
+            android:defaultValue="@bool/default_notif_show_meters"
+            android:dependency="@string/key_notif_live_monitor"
+            android:title="@string/notif_show_meters_title"
+            android:summary="@string/notif_show_meters_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_show_format"
+            android:defaultValue="@bool/default_notif_show_format"
+            android:dependency="@string/key_notif_live_monitor"
+            android:title="@string/notif_show_format_title"
+            android:summary="@string/notif_show_format_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_show_active_app"
+            android:defaultValue="@bool/default_notif_show_active_app"
+            android:dependency="@string/key_notif_live_monitor"
+            android:title="@string/notif_show_active_app_title"
+            android:summary="@string/notif_show_active_app_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_show_bypass_action"
+            android:defaultValue="@bool/default_notif_show_bypass_action"
+            android:title="@string/notif_show_bypass_action_title"
+            android:summary="@string/notif_show_bypass_action_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_keep_pinned"
+            android:defaultValue="@bool/default_notif_keep_pinned"
+            android:title="@string/notif_keep_pinned_title"
+            android:summary="@string/notif_keep_pinned_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

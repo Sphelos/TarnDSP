@@ -62,9 +62,19 @@
     <bool name="default_appearance_mono_font" translatable="false">false</bool>
     <bool name="default_appearance_advanced_mode" translatable="false">false</bool>
 
-    <!-- Live Notification Monitor -->
+    <!-- In-App Live HUD & Notification Monitor -->
+    <bool name="default_hud_enable" translatable="false" tools:keep="@bool/default_hud_enable">true</bool>
+    <bool name="default_hud_show_meters" translatable="false" tools:keep="@bool/default_hud_show_meters">true</bool>
+    <bool name="default_hud_show_format" translatable="false" tools:keep="@bool/default_hud_show_format">true</bool>
+    <bool name="default_hud_show_drops" translatable="false" tools:keep="@bool/default_hud_show_drops">true</bool>
+    <bool name="default_hud_show_bypass_btn" translatable="false" tools:keep="@bool/default_hud_show_bypass_btn">true</bool>
+    <bool name="default_hud_show_preset_strip" translatable="false" tools:keep="@bool/default_hud_show_preset_strip">true</bool>
+
     <bool name="default_notif_live_monitor" translatable="false" tools:keep="@bool/default_notif_live_monitor">true</bool>
     <bool name="default_notif_show_meters" translatable="false" tools:keep="@bool/default_notif_show_meters">false</bool>
+    <bool name="default_notif_show_format" translatable="false" tools:keep="@bool/default_notif_show_format">true</bool>
+    <bool name="default_notif_show_active_app" translatable="false" tools:keep="@bool/default_notif_show_active_app">true</bool>
+    <bool name="default_notif_show_bypass_action" translatable="false" tools:keep="@bool/default_notif_show_bypass_action">true</bool>
     <bool name="default_notif_keep_pinned" translatable="false" tools:keep="@bool/default_notif_keep_pinned">true</bool>
     <bool name="default_shizuku_submix_mode" translatable="false" tools:keep="@bool/default_shizuku_submix_mode">false</bool>
 
