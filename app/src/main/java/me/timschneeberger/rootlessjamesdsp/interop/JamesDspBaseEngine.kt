@@ -207,6 +207,9 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
 
     fun setVdc(enable: Boolean, vdcPath: String): Boolean
     {
+        if (!enable) {
+            return setVdcInternal(false, "")
+        }
         val fullPath = FileLibraryPreference.createFullPathCompat(context, vdcPath)
 
         if(!File(fullPath).exists() || File(fullPath).isDirectory) {
@@ -222,6 +225,9 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
 
     fun setConvolver(enable: Boolean, impulseResponsePath: String, optimizationMode: Int, waveEditStr: String): Boolean
     {
+        if (!enable) {
+            return setConvolverInternal(false, FloatArray(0), 0, 0, 0, sampleRate.toInt())
+        }
         val path = FileLibraryPreference.createFullPathCompat(context, impulseResponsePath)
         val targetSampleRate = sampleRate.toInt()
 
@@ -400,6 +406,9 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
 
     fun setLiveprog(enable: Boolean, path: String): Boolean
     {
+        if (!enable) {
+            return setLiveprogInternal(false, "", "")
+        }
         val fullPath = FileLibraryPreference.createFullPathCompat(context, path)
 
         if(!File(fullPath).exists() || File(fullPath).isDirectory) {

@@ -703,6 +703,18 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setLiveprog(JNI
 
     LiveProgDisable(dsp);
 
+    if (!enable)
+    {
+        // Free the 64 MiB EEL2 VM when Liveprog is disabled
+        jdsp_lock(dsp);
+        LiveProgDestructor(dsp);
+        jdsp_unlock(dsp);
+        return true;
+    }
+
+    if (liveprogContent == nullptr)
+        return true;
+
     const char *nativeString = env->GetStringUTFChars(liveprogContent, nullptr);
     if(strlen(nativeString) < 1) {
         LOGD("JamesDspWrapper::setLiveprog: empty file")

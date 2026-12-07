@@ -22,6 +22,8 @@ class RootlessSessionDatabase(context: Context) : BaseSessionDatabase(context), 
 
     override val excludedPackages = arrayOf(
         context.packageName,
+        "me.timschneeberger.rootlessjamesdsp",
+        "me.timschneeberger.rootlessjamesdsp.turbo",
 
         // Non-music apps known to cause issues
         "com.google.android.googlequicksearchbox",
