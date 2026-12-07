@@ -13,8 +13,12 @@ plugins {
 
 android {
 
-    val SUPPORTED_ABIS = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+    val targetAbiProp = project.findProperty("targetAbi")?.toString()?.takeIf { it.isNotBlank() }
+    val SUPPORTED_ABIS = targetAbiProp?.split(",")?.map { it.trim() }?.toSet()
+        ?: setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+    val isFieldTest = project.findProperty("fieldtest")?.toString()?.toBoolean() == true
     compileSdk = AndroidConfig.compileSdk
+    ndkVersion = "28.2.13676358"
     project.setProperty("archivesBaseName", "RootlessJamesDSP-v${AndroidConfig.versionName}")
 
     defaultConfig {
@@ -88,8 +92,8 @@ android {
         create("rootless") {
             dimension = "version"
 
-            manifestPlaceholders["label"] = "RootlessJamesDSP"
-            applicationId = "me.timschneeberger.rootlessjamesdsp"
+            manifestPlaceholders["label"] = if (isFieldTest) "RootlessJamesDSP Turbo" else "RootlessJamesDSP"
+            applicationId = if (isFieldTest) "me.timschneeberger.rootlessjamesdsp.turbo" else "me.timschneeberger.rootlessjamesdsp"
             AndroidConfig.minSdk = 29
             minSdk = AndroidConfig.minSdk
             buildConfigField("boolean", "ROOTLESS", "true")
