@@ -51,13 +51,6 @@
         app:title="@string/settings_engine_header"
         app:iconSpaceReserved="false">
 
-        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_shizuku_submix_mode"
-            android:defaultValue="@bool/default_shizuku_submix_mode"
-            android:title="@string/shizuku_submix_title"
-            android:summary="@string/shizuku_submix_summary"
-            app:iconSpaceReserved="false" />
-
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
             android:key="@string/key_audioformat_buffersize"
             android:title="@string/audio_format_buffer_size"
@@ -130,6 +123,31 @@
             android:title="@string/audio_format_enhanced_processing_info_title"
             android:summary="@string/audio_format_enhanced_processing_info"
             app:iconSpaceReserved="false"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="cat_experimental_audio"
+        app:title="@string/settings_experimental_header"
+        app:allowDividerAbove="true"
+        app:iconSpaceReserved="false">
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_shizuku_submix_mode"
+            android:defaultValue="@bool/default_shizuku_submix_mode"
+            android:title="@string/shizuku_submix_title"
+            android:summary="@string/shizuku_submix_summary"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="pref_shizuku_submix_explainer"
+            android:layout="@layout/preference_experimental_explainer"
+            android:selectable="false"
+            android:persistent="false"
+            android:summary="@string/shizuku_submix_explainer"
+            app:allowDividerAbove="false"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
 </PreferenceScreen>

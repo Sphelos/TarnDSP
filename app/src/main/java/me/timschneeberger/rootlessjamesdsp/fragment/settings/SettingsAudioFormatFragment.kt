@@ -2,9 +2,17 @@ package me.timschneeberger.rootlessjamesdsp.fragment.settings
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ReplacementSpan
 import rikka.shizuku.Shizuku
 import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import androidx.preference.ListPreference
@@ -78,7 +86,8 @@ class SettingsAudioFormatFragment : SettingsBaseFragment() {
         findPreference<Preference>(getString(R.string.key_powersave_suspend))?.isVisible = isRootless()
         val submixPref = findPreference<MaterialSwitchPreference>(getString(R.string.key_shizuku_submix_mode))
         submixPrefRef = submixPref
-        submixPref?.isVisible = isRootless()
+        submixPref?.parent?.isVisible = isRootless()
+        submixPref?.title = buildTestBadgedTitle(getString(R.string.shizuku_submix_title), "TEST")
         submixPref?.setOnPreferenceChangeListener { _, newValue ->
             val enable = newValue as? Boolean ?: false
             if (enable && !ShizukuSubmixClient.isShizukuReady()) {
@@ -186,6 +195,86 @@ class SettingsAudioFormatFragment : SettingsBaseFragment() {
                 context?.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_HARD_REBOOT_CORE))
             }
             true
+        }
+    }
+
+    private fun buildTestBadgedTitle(title: String, tag: String): CharSequence {
+        val density = resources.displayMetrics.density
+        val sb = SpannableStringBuilder(title).append("  ")
+        val start = sb.length
+        sb.append(tag)
+        sb.setSpan(
+            RoundedRedTagSpan(
+                bgColor = Color.parseColor("#C62828"),
+                textColor = Color.parseColor("#FFF5F5"),
+                padH = 6f * density,
+                padV = 2f * density,
+                cornerRadius = 5f * density,
+                textScale = 0.68f,
+            ),
+            start,
+            sb.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        return sb
+    }
+
+    private class RoundedRedTagSpan(
+        private val bgColor: Int,
+        private val textColor: Int,
+        private val padH: Float,
+        private val padV: Float,
+        private val cornerRadius: Float,
+        private val textScale: Float,
+    ) : ReplacementSpan() {
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = bgColor
+            style = Paint.Style.FILL
+        }
+        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        private val rect = RectF()
+
+        override fun getSize(
+            paint: Paint,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            fm: Paint.FontMetricsInt?,
+        ): Int {
+            textPaint.textSize = paint.textSize * textScale
+            val labelWidth = textPaint.measureText(text, start, end)
+            return (labelWidth + padH * 2f).toInt()
+        }
+
+        override fun draw(
+            canvas: Canvas,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            x: Float,
+            top: Int,
+            y: Int,
+            bottom: Int,
+            paint: Paint,
+        ) {
+            textPaint.textSize = paint.textSize * textScale
+            val labelWidth = textPaint.measureText(text, start, end)
+            val pfm = paint.fontMetrics
+            val tfm = textPaint.fontMetrics
+            val centerY = y + (pfm.ascent + pfm.descent) * 0.5f
+            val tagHeight = (tfm.descent - tfm.ascent) + padV * 2f
+            rect.set(
+                x,
+                centerY - tagHeight * 0.5f,
+                x + labelWidth + padH * 2f,
+                centerY + tagHeight * 0.5f,
+            )
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, bgPaint)
+            val textBaseline = centerY - (tfm.ascent + tfm.descent) * 0.5f
+            canvas.drawText(text, start, end, x + padH, textBaseline, textPaint)
         }
     }
 

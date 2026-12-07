@@ -37,8 +37,6 @@ object SettingsInfoHelper {
                 InfoEntry(R.string.info_notif_meters_title, R.string.info_notif_meters_body)
             context.getString(R.string.key_notif_keep_pinned) ->
                 InfoEntry(R.string.info_notif_pinned_title, R.string.info_notif_pinned_body)
-            context.getString(R.string.key_shizuku_submix_mode) ->
-                InfoEntry(R.string.info_shizuku_submix_title, R.string.info_shizuku_submix_body)
 
             // Look & Feel
             context.getString(R.string.key_appearance_bg_texture) ->
