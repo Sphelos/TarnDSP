@@ -4,7 +4,10 @@ import android.animation.LayoutTransition
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -15,7 +18,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.FragmentDspBinding
+import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
+import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
+import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
 import timber.log.Timber
@@ -28,13 +35,63 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     private lateinit var binding: FragmentDspBinding
     private var updateNoticeOnClick: (() -> Unit)? = null
     private var updateNoticeOnCloseClick: (() -> Unit)? = null
+    private val hudHandler = Handler(Looper.getMainLooper())
+    private val hudTick = object : Runnable {
+        override fun run() {
+            updateLiveHud()
+            hudHandler.postDelayed(this, 125L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prefsApp.registerOnSharedPreferenceChangeListener(this)
         super.onCreate(savedInstanceState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            hudHandler.removeCallbacks(hudTick)
+            hudHandler.post(hudTick)
+        }
+    }
+
+    override fun onPause() {
+        hudHandler.removeCallbacks(hudTick)
+        super.onPause()
+    }
+
+    private fun updateLiveHud() {
+        if (!::binding.isInitialized || !isAdded) return
+        if (!isRootless() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || BaseAudioProcessorService.activeServices <= 0) {
+            binding.liveTelemetryCard.isVisible = false
+            return
+        }
+        binding.liveTelemetryCard.isVisible = true
+        val bypassed = RootlessAudioProcessorService.liveBypassed
+        val idle = RootlessAudioProcessorService.liveIdleGated
+        val sr = RootlessAudioProcessorService.liveSampleRate
+        val lat = RootlessAudioProcessorService.liveLatencyMs
+        val peakL = RootlessAudioProcessorService.livePeakLeftDb
+        val peakR = RootlessAudioProcessorService.livePeakRightDb
+        val clip = RootlessAudioProcessorService.liveClipping
+
+        binding.hudStatusText.text = when {
+            bypassed -> getString(R.string.hud_status_bypassed)
+            idle -> getString(R.string.hud_status_idle)
+            else -> getString(R.string.hud_status_active)
+        }
+        binding.hudClipBadge.isVisible = clip && !idle
+        binding.hudBypassBtn.text = getString(if (bypassed) R.string.action_resume_dsp else R.string.action_bypass)
+
+        val srStr = if (sr > 0) String.format(Locale.ENGLISH, "%.1f kHz", sr / 1000f) else "-- kHz"
+        val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.1f ms", lat) else "-- ms"
+        val peakStr = if (idle) "silent" else String.format(Locale.ENGLISH, "L %+.0f / R %+.0f dB", peakL, peakR)
+        binding.hudMetricsText.text = "$srStr • $latStr • $peakStr"
+    }
+
     override fun onDestroy() {
+        hudHandler.removeCallbacks(hudTick)
         prefsApp.unregisterOnSharedPreferenceChangeListener(this)
         super.onDestroy()
     }
@@ -57,6 +114,11 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         }
         binding.updateNotice.setOnRootClickListener {
             updateNoticeOnClick?.invoke()
+        }
+
+        binding.hudBypassBtn.setOnClickListener {
+            requireContext().sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_TOGGLE_BYPASS))
+            hudHandler.postDelayed({ updateLiveHud() }, 50L)
         }
 
         // Should show notice?

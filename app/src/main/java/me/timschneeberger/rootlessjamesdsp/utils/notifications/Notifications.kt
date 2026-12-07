@@ -73,7 +73,7 @@ object Notifications {
 
         notificationService.createNotificationChannelsCompat(
             listOf(
-                buildNotificationChannel(CHANNEL_SERVICE_STATUS, IMPORTANCE_NONE) {
+                buildNotificationChannel(CHANNEL_SERVICE_STATUS, IMPORTANCE_LOW) {
                     setName(context.getString(R.string.notification_channel_service))
                     setGroup(GROUP_SERVICE)
                     setShowBadge(false)

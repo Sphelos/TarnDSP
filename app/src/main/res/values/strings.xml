@@ -127,6 +127,17 @@
     <string name="peq_edit_as_string">Edit as string</string>
     <string name="peq_auto_preamp">Auto preamp</string>
     <string name="peq_auto_preamp_applied">Auto preamp set to %.1f dB</string>
+    <string name="action_bypass">Bypass</string>
+    <string name="action_resume_dsp">Resume</string>
+    <string name="notification_bypassed_title">JamesDSP (Bypassed)</string>
+    <string name="audio_format_bypass_games">Auto-bypass games</string>
+    <string name="audio_format_bypass_games_summary">Exclude game audio (USAGE_GAME) from capture for lowest gaming latency</string>
+    <string name="audio_format_bypass_speaker">Auto-bypass on speaker</string>
+    <string name="audio_format_bypass_speaker_summary">Pass audio straight through when using built-in speakers</string>
+    <string name="hud_status_active">Active</string>
+    <string name="hud_status_idle">Idle • 0% DSP</string>
+    <string name="hud_status_bypassed">Bypassed (A/B)</string>
+    <string name="hud_clip_badge">CLIP</string>
     <string name="peq_reset">Reset</string>
     <string name="peq_reset_confirm_title">Are you sure?</string>
     <string name="peq_reset_confirm">Do you want to reset your parametric EQ settings?</string>

@@ -156,7 +156,7 @@ object ContextExtensions {
 
     @SuppressLint("BatteryLife")
     fun Context.requestIgnoreBatteryOptimizations() {
-        if (!isRootless() && !getSystemService<PowerManager>()!!.isIgnoringBatteryOptimizations(packageName)) {
+        if (!getSystemService<PowerManager>()!!.isIgnoringBatteryOptimizations(packageName)) {
             try {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                     Uri.parse("package:$packageName")))
@@ -170,8 +170,9 @@ object ContextExtensions {
     // Very simple & naive app cloner checks; please don't use multiple instances at once
     private val PKGNAME_REFS = setOf("bWUudGltc2NobmVlYmVyZ2VyLnJvb3RsZXNzamFtZXNkc3A=",
         "bWUudGltc2NobmVlYmVyZ2VyLnJvb3RsZXNzamFtZXNkc3AuZGVidWc=",
+        "bWUudGltc2NobmVlYmVyZ2VyLnJvb3RsZXNzamFtZXNkc3AudHVyYm8=",
         "amFtZXMuZHNw", "amFtZXMuZHNwLmRlYnVn")
-    private val APPNAME_REFS = setOf("Um9vdGxlc3NKYW1lc0RTUA==", "SmFtZXNEU1A=")
+    private val APPNAME_REFS = setOf("Um9vdGxlc3NKYW1lc0RTUA==", "Um9vdGxlc3NKYW1lc0RTUCBUdXJibw==", "SmFtZXNEU1A=")
     fun Context.check(): Int {
         val appName = getAppName()
         if(isPlugin()) return 0

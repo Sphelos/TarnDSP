@@ -2,6 +2,8 @@ package me.timschneeberger.rootlessjamesdsp.fragment.settings
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import kotlinx.coroutines.CoroutineScope
@@ -111,11 +113,16 @@ class SettingsAudioFormatFragment : SettingsBaseFragment() {
             if((newValue as Float) <= 1024){
                 requireContext().toast(R.string.audio_format_buffer_size_warning_low_value, false)
             }
-            context?.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_HARD_REBOOT_CORE))
+            // Post so SharedPreferences persists the new value before the service restarts
+            Handler(Looper.getMainLooper()).post {
+                context?.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_HARD_REBOOT_CORE))
+            }
             true
         }
         encoding?.setOnPreferenceChangeListener { _, _ ->
-            context?.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_HARD_REBOOT_CORE))
+            Handler(Looper.getMainLooper()).post {
+                context?.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_HARD_REBOOT_CORE))
+            }
             true
         }
     }

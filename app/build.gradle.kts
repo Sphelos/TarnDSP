@@ -265,3 +265,11 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }
+
+// F-Droid / FOSS builds (and side-by-side fieldtest builds) do not use Google Services
+tasks.configureEach {
+    if (name.contains("GoogleServices", ignoreCase = true) &&
+        (name.contains("Fdroid", ignoreCase = true) || project.findProperty("fieldtest")?.toString()?.toBoolean() == true)) {
+        enabled = false
+    }
+}

@@ -2,15 +2,20 @@ package me.timschneeberger.rootlessjamesdsp.session.rootless
 
 import android.content.Context
 import android.content.Intent
+import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.model.AudioSessionDumpEntry
 import me.timschneeberger.rootlessjamesdsp.model.IEffectSession
 import me.timschneeberger.rootlessjamesdsp.model.rootless.MutedEffectSession
 import me.timschneeberger.rootlessjamesdsp.session.shared.BaseSessionDatabase
 import me.timschneeberger.rootlessjamesdsp.utils.MutedAudioEffectFactory
+import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import timber.log.Timber
 
-class RootlessSessionDatabase(context: Context) : BaseSessionDatabase(context) {
+class RootlessSessionDatabase(context: Context) : BaseSessionDatabase(context), KoinComponent {
 
+    private val preferences: Preferences.App by inject()
     private val factory by lazy { MutedAudioEffectFactory() }
     private var sessionLossListener: OnSessionLossListener? = null
     private var appProblemListener: OnAppProblemListener? = null
@@ -30,6 +35,11 @@ class RootlessSessionDatabase(context: Context) : BaseSessionDatabase(context) {
     override fun shouldAcceptSessionDump(id: Int, session: AudioSessionDumpEntry): Boolean {
         if (!session.isUsageRecordable()) {
             Timber.d("Skipped session $id due to usage ($session)")
+            return false
+        }
+        if (preferences.get<Boolean>(R.string.key_audioformat_bypass_games) &&
+            session.usage.contains("USAGE_GAME", ignoreCase = true)) {
+            Timber.d("Skipped game session $id (bypass games enabled)")
             return false
         }
         return true

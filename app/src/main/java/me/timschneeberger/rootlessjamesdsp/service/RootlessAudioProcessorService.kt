@@ -49,6 +49,8 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SAMPLE_RATE_UP
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_HARD_REBOOT_CORE
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_RELOAD_LIVEPROG
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_SOFT_REBOOT_CORE
+import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_TOGGLE_BYPASS
+import me.timschneeberger.rootlessjamesdsp.utils.RoutingObserver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getParcelableAs
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
@@ -108,9 +110,25 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private val idleLock = ReentrantLock()
     private val idleCondition = idleLock.newCondition()
 
-    // Exclude restricted apps flag
+    // Exclude restricted apps & auto-bypass flags
     @Volatile
     private var excludeRestrictedSessions = false
+    @Volatile
+    private var bypassGames = false
+    @Volatile
+    private var bypassSpeaker = false
+    @Volatile
+    private var manualBypass = false
+    @Volatile
+    private var speakerActive = false
+
+    private val routingObserver: RoutingObserver by inject()
+    private val routingCallback = object : RoutingObserver.RoutingChangedCallback {
+        override fun onRoutingDeviceChanged(device: RoutingObserver.Device?) {
+            speakerActive = device?.group == RoutingObserver.DeviceGroup.SPEAKER
+            applyEffectiveBypassState()
+        }
+    }
 
     // Termination flags
     @Volatile
@@ -159,12 +177,17 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         filter.addAction(ACTION_SERVICE_RELOAD_LIVEPROG)
         filter.addAction(ACTION_SERVICE_HARD_REBOOT_CORE)
         filter.addAction(ACTION_SERVICE_SOFT_REBOOT_CORE)
+        filter.addAction(ACTION_SERVICE_TOGGLE_BYPASS)
         registerLocalReceiver(broadcastReceiver, filter)
 
         // Setup shared preferences
         preferences.registerOnSharedPreferenceChangeListener(preferencesListener)
         loadFromPreferences(getString(R.string.key_powersave_suspend))
         loadFromPreferences(getString(R.string.key_session_exclude_restricted))
+        loadFromPreferences(getString(R.string.key_audioformat_bypass_games))
+        loadFromPreferences(getString(R.string.key_audioformat_bypass_speaker))
+
+        routingObserver.registerOnRoutingChangeListener(routingCallback)
 
         // Setup database observer
         blockedApps.observeForever(blockedAppObserver)
@@ -197,6 +220,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             ACTION_STOP -> {
                 Timber.d("Stopping service")
                 stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_TOGGLE_BYPASS -> {
+                toggleManualBypass()
                 return START_NOT_STICKY
             }
         }
@@ -235,11 +262,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             stopSelf()
         }
 
-        return START_REDELIVER_INTENT
+        // Single-use MediaProjection tokens cannot be redelivered after process kill on Android 14+
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         isServiceDisposing = true
+        liveBypassed = false
 
         // Stop recording and release engine
         stopRecording()
@@ -251,7 +280,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         // Notify app about service termination
         sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_STOPPED))
 
-        // Unregister database observer
+        // Unregister database observer & routing observer
+        routingObserver.unregisterOnRoutingChangeListener(routingCallback)
         blockedApps.removeObserver(blockedAppObserver)
 
         // Unregister receivers and release resources
@@ -284,16 +314,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 return
             }
 
-            if(preferencesVar.get<Boolean>(R.string.key_is_activity_active)) {
-                // Activity in foreground, toast too disruptive
-                return
-            }
-
             Timber.w("Capture permission revoked. Stopping service.")
 
             sendLocalBroadcast(Intent(Constants.ACTION_DISCARD_AUTHORIZATION))
 
-            this@RootlessAudioProcessorService.toast(getString(R.string.capture_permission_revoked_toast))
+            if(!preferencesVar.get<Boolean>(R.string.key_is_activity_active)) {
+                this@RootlessAudioProcessorService.toast(getString(R.string.capture_permission_revoked_toast))
+            }
 
             notificationManager.cancel(Notifications.ID_SERVICE_STATUS)
             stopSelf()
@@ -309,8 +336,26 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 ACTION_SERVICE_RELOAD_LIVEPROG -> engine.syncWithPreferences(arrayOf(Constants.PREF_LIVEPROG))
                 ACTION_SERVICE_HARD_REBOOT_CORE -> restartRecording()
                 ACTION_SERVICE_SOFT_REBOOT_CORE -> requestAudioRecordRecreation()
+                ACTION_SERVICE_TOGGLE_BYPASS -> toggleManualBypass()
             }
         }
+    }
+
+    private fun toggleManualBypass() {
+        manualBypass = !manualBypass
+        applyEffectiveBypassState()
+    }
+
+    private fun applyEffectiveBypassState() {
+        val effectiveBypass = manualBypass || (bypassSpeaker && speakerActive)
+        liveBypassed = effectiveBypass
+        if (::engine.isInitialized) {
+            engine.enabled = !effectiveBypass
+        }
+        ServiceNotificationHelper.pushServiceNotification(
+            applicationContext,
+            notificationSessions
+        )
     }
 
     // Session loss listener
@@ -419,6 +464,16 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 Timber.d("Exclude restricted set to $excludeRestrictedSessions")
 
                 requestAudioRecordRecreation()
+            }
+            getString(R.string.key_audioformat_bypass_games) -> {
+                bypassGames = preferences.get<Boolean>(R.string.key_audioformat_bypass_games)
+                Timber.d("Bypass games set to $bypassGames")
+                if (isRunning) requestAudioRecordRecreation()
+            }
+            getString(R.string.key_audioformat_bypass_speaker) -> {
+                bypassSpeaker = preferences.get<Boolean>(R.string.key_audioformat_bypass_speaker)
+                Timber.d("Bypass speaker set to $bypassSpeaker")
+                applyEffectiveBypassState()
             }
         }
     }
@@ -823,8 +878,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
         val configBuilder = AudioPlaybackCaptureConfiguration.Builder(mediaProjection!!)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-            .addMatchingUsage(AudioAttributes.USAGE_GAME)
             .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+        if (!bypassGames) {
+            configBuilder.addMatchingUsage(AudioAttributes.USAGE_GAME)
+        }
 
         val excluded = (if(excludeRestrictedSessions)
             sessionManager.sessionPolicyDatabase.getRestrictedUids().toList()
@@ -883,6 +940,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
         const val ACTION_START = BuildConfig.APPLICATION_ID + ".rootless.service.START"
         const val ACTION_STOP = BuildConfig.APPLICATION_ID + ".rootless.service.STOP"
+        const val ACTION_TOGGLE_BYPASS = BuildConfig.APPLICATION_ID + ".rootless.service.TOGGLE_BYPASS"
         const val EXTRA_MEDIA_PROJECTION_DATA = "mediaProjectionData"
         const val EXTRA_APP_UID = "uid"
         const val EXTRA_APP_COMPAT_INTERNAL_CALL = "appCompatInternalCall"
@@ -898,7 +956,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
         fun stop(context: Context) {
             try {
-                context.startForegroundService(ServiceNotificationHelper.createStopIntent(context))
+                context.stopService(Intent(context, RootlessAudioProcessorService::class.java))
             }
             catch(ex: Exception) {
                 CrashlyticsImpl.recordException(ex)

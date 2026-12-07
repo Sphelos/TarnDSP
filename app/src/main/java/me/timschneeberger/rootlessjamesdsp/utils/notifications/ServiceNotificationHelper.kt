@@ -90,13 +90,17 @@ object ServiceNotificationHelper: KoinComponent {
             }
         }
 
-        // Rootless: if service active it is always processing audio
-        val enabled = isRootless() || preferences.get<Boolean>(R.string.key_powered_on)
+        // Rootless: check live bypass state for instant A/B feedback
+        val bypassed = isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && RootlessAudioProcessorService.liveBypassed
+        val enabled = (isRootless() && !bypassed) || (!isRootless() && preferences.get<Boolean>(R.string.key_powered_on))
 
         return createServiceNotification(context,
             context.getString(
-                if(enabled) R.string.notification_processing_title
-                else R.string.notification_processing_disabled_title
+                when {
+                    bypassed -> R.string.notification_bypassed_title
+                    enabled -> R.string.notification_processing_title
+                    else -> R.string.notification_processing_disabled_title
+                }
             ), when {
                 sessions.isNotEmpty() -> context.getString(R.string.notification_processing, apps)
                 else -> context.getString(R.string.notification_idle)
@@ -130,8 +134,10 @@ object ServiceNotificationHelper: KoinComponent {
         )
         .setOngoing(true)
         .apply {
-            if(isRootless())
+            if(isRootless()) {
+                addAction(createBypassAction(context))
                 addAction(createStopAction(context))
+            }
         }
         .build()
 
@@ -187,17 +193,44 @@ object ServiceNotificationHelper: KoinComponent {
         context: Context,
         @StringRes textRes: Int,
         @DrawableRes iconRes: Int,
-        intent: Intent
+        intent: Intent,
+        requestCode: Int = 0,
+        isActivity: Boolean = false
     ): NotificationCompat.Action {
+        val pendingIntent = if (isActivity) {
+            PendingIntent.getActivity(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            PendingIntent.getService(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
         return NotificationCompat.Action(
             IconCompat.createWithResource(context, iconRes),
             context.getString(textRes),
-            PendingIntent.getService(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-            )
+            pendingIntent
+        )
+    }
+
+    private fun createBypassAction(context: Context): NotificationCompat.Action {
+        val bypassed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && RootlessAudioProcessorService.liveBypassed
+        return createAction(
+            context,
+            if (bypassed) R.string.action_resume_dsp else R.string.action_bypass,
+            R.drawable.ic_tune_vertical_variant_24dp,
+            if (SdkCheck.isQ && isRootless()) {
+                Intent(context, RootlessAudioProcessorService::class.java).apply {
+                    action = RootlessAudioProcessorService.ACTION_TOGGLE_BYPASS
+                }
+            } else throw IllegalStateException(),
+            requestCode = 101
         )
     }
 
@@ -212,7 +245,8 @@ object ServiceNotificationHelper: KoinComponent {
                     this
                 }
             }
-            else throw IllegalStateException()
+            else throw IllegalStateException(),
+            requestCode = 102
         )
 
     private fun createRetryAction(context: Context, mediaProjectionStartIntent: Intent?) =
@@ -221,7 +255,8 @@ object ServiceNotificationHelper: KoinComponent {
                 context,
                 R.string.action_retry,
                 R.drawable.ic_baseline_refresh_24dp,
-                it
+                createStartIntent(context, it),
+                requestCode = 103
             )
         }
 
@@ -232,7 +267,9 @@ object ServiceNotificationHelper: KoinComponent {
                 context,
                 R.string.action_fix,
                 R.drawable.ic_twotone_chevron_right_24dp,
-                createAppTroubleshootIntent(context, it, uid, directLaunch = false)
+                createAppTroubleshootIntent(context, it, uid, directLaunch = false),
+                requestCode = 104,
+                isActivity = true
             )
         }
 

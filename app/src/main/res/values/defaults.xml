@@ -36,6 +36,8 @@
     <bool name="default_audioformat_processing" translatable="false">true</bool>
     <bool name="default_audioformat_enhanced_processing" translatable="false">false</bool>
     <bool name="default_audioformat_optimization_benchmark" translatable="false">false</bool>
+    <bool name="default_audioformat_bypass_games" translatable="false">false</bool>
+    <bool name="default_audioformat_bypass_speaker" translatable="false">false</bool>
 
     <!-- Device profiles -->
     <bool name="default_device_profiles_enable" translatable="false">false</bool>

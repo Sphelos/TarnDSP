@@ -24,6 +24,20 @@
             app:updatesContinuously="false"
             app:showSeekBarValue="true"
             app:iconSpaceReserved="false"/>
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_audioformat_bypass_games"
+            android:defaultValue="@bool/default_audioformat_bypass_games"
+            android:title="@string/audio_format_bypass_games"
+            android:summary="@string/audio_format_bypass_games_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_audioformat_bypass_speaker"
+            android:defaultValue="@bool/default_audioformat_bypass_speaker"
+            android:title="@string/audio_format_bypass_speaker"
+            android:summary="@string/audio_format_bypass_speaker_summary"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory

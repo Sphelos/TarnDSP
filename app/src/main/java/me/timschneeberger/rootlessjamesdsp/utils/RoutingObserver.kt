@@ -92,26 +92,30 @@ class RoutingObserver(val context: Context) : MediaRouter.Callback(), KoinCompon
 
     private val MediaRouter.RouteInfo.isUsb: Boolean
         @SuppressLint("DiscouragedApi")
-        get() = sdkAbove(Build.VERSION_CODES.Q) {
-            Resources.getSystem().getText(
-                Resources.getSystem().getIdentifier(
+        get() = try {
+            val usbName = sdkAbove(Build.VERSION_CODES.Q) {
+                val resId = Resources.getSystem().getIdentifier(
                     "default_audio_route_name_usb", "string", "android"
                 )
-            )
-        }.below {
-            ""
-        }.let { usbName ->
-            router.defaultRoute == this && usbName == name
+                if (resId != 0) Resources.getSystem().getText(resId) else ""
+            }.below {
+                ""
+            }
+            router.defaultRoute == this && usbName.isNotEmpty() && usbName == name
+        } catch (_: Resources.NotFoundException) {
+            false
         }
 
     private val MediaRouter.RouteInfo.isHeadphone: Boolean
         @SuppressLint("DiscouragedApi")
-        get() = Resources.getSystem().getText(
-            Resources.getSystem().getIdentifier(
+        get() = try {
+            val resId = Resources.getSystem().getIdentifier(
                 "default_audio_route_name_headphones", "string", "android"
             )
-        ).let { hpName ->
-            router.defaultRoute == this && hpName == name
+            val hpName = if (resId != 0) Resources.getSystem().getText(resId) else ""
+            router.defaultRoute == this && hpName.isNotEmpty() && hpName == name
+        } catch (_: Resources.NotFoundException) {
+            false
         }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
@@ -201,6 +205,20 @@ class RoutingObserver(val context: Context) : MediaRouter.Callback(), KoinCompon
                 }
             }
 
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Device) return false
+            return id == other.id && group == other.group && productName == other.productName && address == other.address
+        }
+
+        override fun hashCode(): Int {
+            var result = id.hashCode()
+            result = 31 * result + group.hashCode()
+            result = 31 * result + productName.hashCode()
+            result = 31 * result + address.hashCode()
+            return result
+        }
 
         override fun toString() = "Device(id=$id, group=$group, name='$name', productName='$productName', address='$address')"
         private fun hasProductName(): Boolean {
