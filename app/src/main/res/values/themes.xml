@@ -7,9 +7,6 @@
         <item name="android:divider">@color/divider_default</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
 
-        <!-- Ripples -->
-        <!--<item name="colorControlHighlight">?attr/colorSurfaceVariant</item>-->
-
         <item name="android:fontFamily">@font/liberation_sans</item>
         <item name="fontFamily">@font/liberation_sans</item>
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
@@ -47,7 +44,6 @@
         <item name="cardCornerRadius">@dimen/corner_radius</item>
     </style>
 
-
     <style name="Theme.RootlessJamesDSP" parent="Base.Theme.RootlessJamesDSP" />
     <style name="Theme.RootlessJamesDSP.Dialog" parent="Base.Theme.RootlessJamesDSP.Dialog" />
 
@@ -59,7 +55,7 @@
     </style>
 
     <style name="AppTheme.AlertDialogTheme" parent="@style/ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="dialogCornerRadius">28dp</item>
+        <item name="dialogCornerRadius">22dp</item>
         <item name="colorBackgroundFloating">?attr/colorSurface</item>
     </style>
 
@@ -104,6 +100,62 @@
         <item name="colorSurfaceInverse">@color/sailor_inverseSurface</item>
         <item name="colorPrimaryInverse">@color/sailor_primaryInverse</item>
         <item name="elevationOverlayColor">@color/sailor_elevationOverlay</item>
+    </style>
+
+    <style name="Theme.RootlessJamesDSP.SummerwoodWreath">
+        <item name="colorPrimary">@color/summerwood_primary</item>
+        <item name="colorOnPrimary">@color/summerwood_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/summerwood_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/summerwood_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/summerwood_secondary</item>
+        <item name="colorOnSecondary">@color/summerwood_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/summerwood_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/summerwood_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/summerwood_tertiary</item>
+        <item name="colorOnTertiary">@color/summerwood_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/summerwood_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/summerwood_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/summerwood_background</item>
+        <item name="colorOnBackground">@color/summerwood_onBackground</item>
+        <item name="colorSurface">@color/summerwood_surface</item>
+        <item name="colorOnSurface">@color/summerwood_onSurface</item>
+        <item name="colorSurfaceVariant">@color/summerwood_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/summerwood_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/summerwood_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/summerwood_outline</item>
+        <item name="colorOutlineVariant">@color/summerwood_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/summerwood_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/summerwood_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/summerwood_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/summerwood_elevationOverlay</item>
+    </style>
+
+    <style name="Theme.RootlessJamesDSP.WoodlandSage">
+        <item name="colorPrimary">@color/woodland_primary</item>
+        <item name="colorOnPrimary">@color/woodland_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/woodland_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/woodland_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/woodland_secondary</item>
+        <item name="colorOnSecondary">@color/woodland_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/woodland_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/woodland_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/woodland_tertiary</item>
+        <item name="colorOnTertiary">@color/woodland_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/woodland_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/woodland_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/woodland_background</item>
+        <item name="colorOnBackground">@color/woodland_onBackground</item>
+        <item name="colorSurface">@color/woodland_surface</item>
+        <item name="colorOnSurface">@color/woodland_onSurface</item>
+        <item name="colorSurfaceVariant">@color/woodland_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/woodland_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/woodland_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/woodland_outline</item>
+        <item name="colorOutlineVariant">@color/woodland_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/woodland_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/woodland_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/woodland_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/woodland_elevationOverlay</item>
     </style>
 
     <style name="Theme.RootlessJamesDSP.RiverDelta">
@@ -190,199 +242,32 @@
         <item name="elevationOverlayColor">@color/hydrangea_elevationOverlay</item>
     </style>
 
-    <!-- === Custom themes taken from Tachiyomi: https://github.com/tachiyomiorg/tachiyomi === -->
-    <style name="Theme.RootlessJamesDSP.Monet" />
-
-    <!--== Green Apple Theme ==-->
-    <style name="Theme.RootlessJamesDSP.GreenApple">
-        <!-- Theme Colors -->
-        <item name="colorPrimary">@color/greenapple_primary</item>
-        <item name="colorOnPrimary">@color/greenapple_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/greenapple_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/greenapple_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/greenapple_secondary</item>
-        <item name="colorOnSecondary">@color/greenapple_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/greenapple_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/greenapple_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/greenapple_tertiary</item>
-        <item name="colorOnTertiary">@color/greenapple_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/greenapple_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/greenapple_onTertiaryContainer</item>
-        <item name="android:colorBackground">@color/greenapple_background</item>
-        <item name="colorOnBackground">@color/greenapple_onBackground</item>
-        <item name="colorSurface">@color/greenapple_surface</item>
-        <item name="colorOnSurface">@color/greenapple_onSurface</item>
-        <item name="colorSurfaceVariant">@color/greenapple_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/greenapple_onSurfaceVariant</item>
-        <item name="colorOutline">@color/greenapple_outline</item>
-        <item name="colorOnSurfaceInverse">@color/greenapple_inverseOnSurface</item>
-        <item name="colorSurfaceInverse">@color/greenapple_inverseSurface</item>
-        <item name="colorPrimaryInverse">@color/greenapple_primaryInverse</item>
-    </style>
-
-    <!--== Strawberry Daiquiri Theme ==-->
-    <style name="Theme.RootlessJamesDSP.StrawberryDaiquiri">
-        <!-- Theme Colors -->
-        <item name="colorPrimary">@color/strawberry_primary</item>
-        <item name="colorOnPrimary">@color/strawberry_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/strawberry_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/strawberry_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/strawberry_secondary</item>
-        <item name="colorOnSecondary">@color/strawberry_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/strawberry_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/strawberry_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/strawberry_tertiary</item>
-        <item name="colorOnTertiary">@color/strawberry_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/strawberry_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/strawberry_onTertiaryContainer</item>
-        <item name="android:colorBackground">@color/strawberry_background</item>
-        <item name="colorOnBackground">@color/strawberry_onBackground</item>
-        <item name="colorSurface">@color/strawberry_surface</item>
-        <item name="colorOnSurface">@color/strawberry_onSurface</item>
-        <item name="colorSurfaceVariant">@color/strawberry_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/strawberry_onSurfaceVariant</item>
-        <item name="colorOutline">@color/strawberry_outline</item>
-        <item name="colorOnSurfaceInverse">@color/strawberry_inverseOnSurface</item>
-        <item name="colorSurfaceInverse">@color/strawberry_inverseSurface</item>
-        <item name="colorPrimaryInverse">@color/strawberry_primaryInverse</item>
-    </style>
-
-    <!--== Honey Theme ==-->
-    <style name="Theme.RootlessJamesDSP.Honey">
-        <!-- Theme Colors -->
-        <item name="colorPrimary">@color/honey_primary</item>
-        <item name="colorOnPrimary">@color/honey_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/honey_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/honey_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/honey_secondary</item>
-        <item name="colorOnSecondary">@color/honey_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/honey_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/honey_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/honey_tertiary</item>
-        <item name="colorOnTertiary">@color/honey_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/honey_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/honey_onTertiaryContainer</item>
-        <item name="android:colorBackground">@color/honey_background</item>
-        <item name="colorOnBackground">@color/honey_onBackground</item>
-        <item name="colorSurface">@color/honey_surface</item>
-        <item name="colorOnSurface">@color/honey_onSurface</item>
-        <item name="colorSurfaceVariant">@color/honey_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/honey_onSurfaceVariant</item>
-        <item name="colorOutline">@color/honey_outline</item>
-        <item name="colorOnSurfaceInverse">@color/honey_inverseOnSurface</item>
-        <item name="colorSurfaceInverse">@color/honey_inverseSurface</item>
-        <item name="colorPrimaryInverse">@color/honey_primaryInverse</item>
-        <item name="elevationOverlayColor">@color/honey_elevationOverlay</item>
-    </style>
-
-    <!--== Teal & Turquoise Theme ==-->
-    <style name="Theme.RootlessJamesDSP.TealTurquoise">
-        <!-- Theme Colors -->
-        <item name="colorPrimary">@color/tealturquoise_primary</item>
-        <item name="colorOnPrimary">@color/tealturquoise_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/tealturquoise_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/tealturquoise_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/tealturquoise_secondary</item>
-        <item name="colorOnSecondary">@color/tealturquoise_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/tealturquoise_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/tealturquoise_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/tealturquoise_tertiary</item>
-        <item name="colorOnTertiary">@color/tealturquoise_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/tealturquoise_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/tealturquoise_onTertiaryContainer</item>
-        <item name="android:colorBackground">@color/tealturquoise_background</item>
-        <item name="colorOnBackground">@color/tealturquoise_onBackground</item>
-        <item name="colorSurface">@color/tealturquoise_surface</item>
-        <item name="colorOnSurface">@color/tealturquoise_onSurface</item>
-        <item name="colorSurfaceVariant">@color/tealturquoise_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/tealturquoise_onSurfaceVariant</item>
-        <item name="colorOutline">@color/tealturquoise_outline</item>
-        <item name="colorOnSurfaceInverse">@color/tealturquoise_inverseOnSurface</item>
-        <item name="colorSurfaceInverse">@color/tealturquoise_inverseSurface</item>
-        <item name="colorPrimaryInverse">@color/tealturquoise_primaryInverse</item>
-        <item name="colorError">@color/tealturquoise_tertiary</item>
-        <item name="colorOnError">@color/tealturquoise_onTertiary</item>
-        <item name="elevationOverlayColor">@color/tealturquoise_elevationOverlay</item>
-    </style>
-
-    <!--== Yin & Yang Theme ==-->
-    <style name="Theme.RootlessJamesDSP.YinYang">
-        <!-- Theme Colors -->
-        <item name="colorPrimary">@color/yinyang_primary</item>
-        <item name="colorOnPrimary">@color/yinyang_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/yinyang_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/yinyang_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/yinyang_secondary</item>
-        <item name="colorOnSecondary">@color/yinyang_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/yinyang_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/yinyang_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/yinyang_tertiary</item>
-        <item name="colorOnTertiary">@color/yinyang_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/yinyang_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/yinyang_onTertiaryContainer</item>
-        <item name="android:colorBackground">@color/yinyang_background</item>
-        <item name="colorOnBackground">@color/yinyang_onBackground</item>
-        <item name="colorSurface">@color/yinyang_surface</item>
-        <item name="colorOnSurface">@color/yinyang_onSurface</item>
-        <item name="colorSurfaceVariant">@color/yinyang_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/yinyang_onSurfaceVariant</item>
-        <item name="colorOutline">@color/yinyang_outline</item>
-        <item name="colorOnSurfaceInverse">@color/yinyang_inverseOnSurface</item>
-        <item name="colorSurfaceInverse">@color/yinyang_inverseSurface</item>
-        <item name="colorPrimaryInverse">@color/yinyang_primaryInverse</item>
-    </style>
-
-    <!--== Yotsuba Theme ==-->
-    <style name="Theme.RootlessJamesDSP.Yotsuba">
-        <!-- Theme Colors -->
-        <item name="colorPrimary">@color/yotsuba_primary</item>
-        <item name="colorOnPrimary">@color/yotsuba_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/yotsuba_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/yotsuba_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/yotsuba_secondary</item>
-        <item name="colorOnSecondary">@color/yotsuba_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/yotsuba_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/yotsuba_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/yotsuba_tertiary</item>
-        <item name="colorOnTertiary">@color/yotsuba_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/yotsuba_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/yotsuba_onTertiaryContainer</item>
-        <item name="android:colorBackground">@color/yotsuba_background</item>
-        <item name="colorOnBackground">@color/yotsuba_onBackground</item>
-        <item name="colorSurface">@color/yotsuba_surface</item>
-        <item name="colorOnSurface">@color/yotsuba_onSurface</item>
-        <item name="colorSurfaceVariant">@color/yotsuba_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/yotsuba_onSurfaceVariant</item>
-        <item name="colorOutline">@color/yotsuba_outline</item>
-        <item name="colorOnSurfaceInverse">@color/yotsuba_inverseOnSurface</item>
-        <item name="colorSurfaceInverse">@color/yotsuba_inverseSurface</item>
-        <item name="colorPrimaryInverse">@color/yotsuba_primaryInverse</item>
-    </style>
-
-    <!--== Tidal Wave Theme ==-->
-    <style name="Theme.RootlessJamesDSP.TidalWave">
-        <!-- Theme Colors -->
-        <item name="colorPrimary">@color/tidalwave_primary</item>
-        <item name="colorOnPrimary">@color/tidalwave_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/tidalwave_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/tidalwave_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/tidalwave_secondary</item>
-        <item name="colorOnSecondary">@color/tidalwave_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/tidalwave_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/tidalwave_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/tidalwave_tertiary</item>
-        <item name="colorOnTertiary">@color/tidalwave_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/tidalwave_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/tidalwave_onTertiaryContainer</item>
-        <item name="android:colorBackground">@color/tidalwave_background</item>
-        <item name="colorOnBackground">@color/tidalwave_onBackground</item>
-        <item name="colorSurface">@color/tidalwave_surface</item>
-        <item name="colorOnSurface">@color/tidalwave_onSurface</item>
-        <item name="colorSurfaceVariant">@color/tidalwave_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/tidalwave_onSurfaceVariant</item>
-        <item name="colorOutline">@color/tidalwave_outline</item>
-        <item name="colorOnSurfaceInverse">@color/tidalwave_inverseOnSurface</item>
-        <item name="colorSurfaceInverse">@color/tidalwave_inverseSurface</item>
-        <item name="colorPrimaryInverse">@color/tidalwave_primaryInverse</item>
+    <!-- === Single Customizable & Saveable Studio Palette === -->
+    <style name="Theme.RootlessJamesDSP.Custom">
+        <item name="colorPrimary">@color/custom_primary</item>
+        <item name="colorOnPrimary">@color/custom_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/custom_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/custom_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/custom_secondary</item>
+        <item name="colorOnSecondary">@color/custom_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/custom_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/custom_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/custom_tertiary</item>
+        <item name="colorOnTertiary">@color/custom_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/custom_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/custom_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/custom_background</item>
+        <item name="colorOnBackground">@color/custom_onBackground</item>
+        <item name="colorSurface">@color/custom_surface</item>
+        <item name="colorOnSurface">@color/custom_onSurface</item>
+        <item name="colorSurfaceVariant">@color/custom_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/custom_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/custom_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/custom_outline</item>
+        <item name="colorOutlineVariant">@color/custom_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/custom_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/custom_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/custom_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/custom_elevationOverlay</item>
     </style>
 </resources>

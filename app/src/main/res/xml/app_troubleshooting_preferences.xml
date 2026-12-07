@@ -1,7 +1,7 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <PreferenceCategory app:title="@string/troubleshooting_docs"
+    <PreferenceCategory app:title="@string/troubleshooting_actions"
         app:iconSpaceReserved="false">
         <Preference
             android:key="@string/key_troubleshooting_view_limitations"
@@ -9,10 +9,6 @@
             android:summary="@string/troubleshooting_view_limitations_summary"
             app:iconSpaceReserved="false"
             app:fragment="me.timschneeberger.rootlessjamesdsp.fragment.LimitationsFragment" />
-    </PreferenceCategory>
-
-    <PreferenceCategory app:title="@string/troubleshooting_actions"
-        app:iconSpaceReserved="false">
         <Preference
             android:key="@string/key_troubleshooting_notification_access"
             android:title="@string/troubleshooting_notification_access"
@@ -25,19 +21,6 @@
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
-
-    <PreferenceCategory app:title="@string/powersave"
-        app:iconSpaceReserved="false">
-        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            app:key="@string/key_powersave_suspend"
-            app:title="@string/powersave_suspend"
-            app:defaultValue="@bool/default_powersave_suspend"
-            app:summaryOff="@string/powersave_suspend_off"
-            app:summaryOn="@string/powersave_suspend_on"
-            app:iconSpaceReserved="false" />
-    </PreferenceCategory>
-
-
     <PreferenceCategory app:title="@string/session_detection_header"
         app:iconSpaceReserved="false">
         <ListPreference
@@ -47,6 +30,14 @@
             app:entryValues="@array/session_detection_methods_values"
             app:useSimpleSummaryProvider="true"
             app:defaultValue="@string/default_session_detection_method"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            app:key="@string/key_session_exclude_restricted"
+            app:title="@string/session_exclude_restricted"
+            app:defaultValue="@bool/default_session_exclude_restricted"
+            app:summaryOff="@string/session_exclude_restricted_off"
+            app:summaryOn="@string/session_exclude_restricted_on"
             app:iconSpaceReserved="false" />
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
@@ -81,14 +72,6 @@
             app:defaultValue="@bool/default_session_app_problem_ignore"
             app:summaryOff="@string/session_loss_ignore_off"
             app:summaryOn="@string/session_loss_ignore_on"
-            app:iconSpaceReserved="false" />
-
-        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            app:key="@string/key_session_exclude_restricted"
-            app:title="@string/session_exclude_restricted"
-            app:defaultValue="@bool/default_session_exclude_restricted"
-            app:summaryOff="@string/session_exclude_restricted_off"
-            app:summaryOn="@string/session_exclude_restricted_on"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 

@@ -10,6 +10,7 @@ import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.delegates.ThemingDelegate
 import me.timschneeberger.rootlessjamesdsp.delegates.ThemingDelegateImpl
+import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
@@ -25,15 +26,20 @@ abstract class BaseActivity :
     protected val prefsVar: Preferences.Var by inject()
 
     protected open val disableAppTheme = false
+    protected open val applyDeadSpaceTexture = true
 
     protected val app
         get() = application as MainApplication
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if(!disableAppTheme)
+        if (!disableAppTheme) {
             applyAppTheme(this)
+        }
         prefsApp.registerOnSharedPreferenceChangeListener(this)
         super.onCreate(savedInstanceState)
+        if (!disableAppTheme && applyDeadSpaceTexture) {
+            window.setBackgroundDrawable(SurfaceTextureEngine.createBackgroundDrawable(this, prefsApp))
+        }
     }
 
     override fun onDestroy() {
@@ -51,11 +57,23 @@ abstract class BaseActivity :
     }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
-        if(key == getString(R.string.key_appearance_pure_black) ||
+        if (key == getString(R.string.key_appearance_pure_black) ||
             key == getString(R.string.key_appearance_app_theme) ||
-            key == getString(R.string.key_appearance_mono_font)) {
-            if(!disableAppTheme)
+            key == getString(R.string.key_appearance_mono_font) ||
+            key == getString(R.string.key_custom_theme_accent) ||
+            key == getString(R.string.key_custom_theme_secondary) ||
+            key == getString(R.string.key_custom_theme_canvas)
+        ) {
+            if (!disableAppTheme) {
                 ActivityCompat.recreate(this)
+            }
+        } else if (key == getString(R.string.key_appearance_bg_texture) ||
+            key == getString(R.string.key_appearance_bg_texture_intensity)
+        ) {
+            if (!disableAppTheme && applyDeadSpaceTexture) {
+                window.setBackgroundDrawable(SurfaceTextureEngine.createBackgroundDrawable(this, prefsApp))
+                window.decorView.invalidate()
+            }
         }
     }
 }

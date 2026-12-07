@@ -10,6 +10,7 @@ import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.PreferenceThemeItemBinding
 import me.timschneeberger.rootlessjamesdsp.delegates.ThemingDelegate
 import me.timschneeberger.rootlessjamesdsp.model.preference.AppTheme
+import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeEngine
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getResourceColor
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.core.component.KoinComponent
@@ -21,25 +22,28 @@ class ThemesPreferenceAdapter(private val clickListener: OnItemClickListener) :
     private var themes = emptyList<AppTheme>()
     private val preferences: Preferences.App by inject()
 
-    private lateinit var binding: PreferenceThemeItemBinding
-
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ThemeViewHolder {
+        val theme = themes[viewType]
         val isAmoled = preferences.get<Boolean>(R.string.key_appearance_pure_black)
-        val themeResIds = ThemingDelegate.getThemeResIds(themes[viewType], isAmoled)
-        val themedContext = themeResIds.fold(parent.context) {
-                context, themeResId ->
+        val themeResIds = ThemingDelegate.getThemeResIds(theme, isAmoled)
+        val baseContext = if (theme == AppTheme.CUSTOM) {
+            CustomThemeEngine.wrapPreviewContext(parent.context, preferences, isAmoled)
+        } else {
+            parent.context
+        }
+        val themedContext = themeResIds.fold(baseContext) { context, themeResId ->
             ContextThemeWrapper(context, themeResId)
         }
 
-        binding = PreferenceThemeItemBinding.inflate(LayoutInflater.from(themedContext), parent, false)
-        return ThemeViewHolder(binding.root)
+        val itemBinding = PreferenceThemeItemBinding.inflate(LayoutInflater.from(themedContext), parent, false)
+        return ThemeViewHolder(itemBinding)
     }
 
     override fun getItemViewType(position: Int): Int = position
 
     override fun getItemCount(): Int = themes.size
 
-    override fun onBindViewHolder(holder: ThemesPreferenceAdapter.ThemeViewHolder, position: Int) {
+    override fun onBindViewHolder(holder: ThemeViewHolder, position: Int) {
         holder.bind(themes[position])
     }
 
@@ -49,23 +53,23 @@ class ThemesPreferenceAdapter(private val clickListener: OnItemClickListener) :
         notifyDataSetChanged()
     }
 
-    inner class ThemeViewHolder(private val view: View) : RecyclerView.ViewHolder(view) {
+    inner class ThemeViewHolder(private val itemBinding: PreferenceThemeItemBinding) :
+        RecyclerView.ViewHolder(itemBinding.root) {
 
+        private val view: View = itemBinding.root
         private val selectedColor = view.context.getResourceColor(com.google.android.material.R.attr.colorPrimary)
-        private val unselectedColor = view.context.getResourceColor(android.R.attr.divider)
+        private val unselectedColor = view.context.getResourceColor(com.google.android.material.R.attr.colorOutlineVariant)
 
         fun bind(appTheme: AppTheme) {
-            binding.name.text = view.context.getString(appTheme.titleResId!!)
-
-            // For rounded corners
-            binding.badges.clipToOutline = true
+            itemBinding.name.text = view.context.getString(appTheme.titleResId)
+            itemBinding.badges.clipToOutline = true
 
             val storedAppTheme = AppTheme.fromNameSafe(preferences.get<String>(R.string.key_appearance_app_theme))
             val isSelected = storedAppTheme == appTheme
-            binding.themeCard.isChecked = isSelected
-            binding.themeCard.strokeColor = if (isSelected) selectedColor else unselectedColor
+            itemBinding.themeCard.isChecked = isSelected
+            itemBinding.themeCard.strokeColor = if (isSelected) selectedColor else unselectedColor
 
-            listOf(binding.root, binding.themeCard).forEach {
+            listOf(itemBinding.root, itemBinding.themeCard).forEach {
                 it.setOnClickListener {
                     clickListener.onItemClick(bindingAdapterPosition)
                 }

@@ -3,6 +3,7 @@ package me.timschneeberger.rootlessjamesdsp.delegates
 import android.app.Activity
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.model.preference.AppTheme
+import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeEngine
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -15,18 +16,12 @@ interface ThemingDelegate {
             val resIds = mutableListOf<Int>()
             resIds += when (appTheme) {
                 AppTheme.SAILOR_TANGERINE -> R.style.Theme_RootlessJamesDSP_SailorTangerine
+                AppTheme.SUMMERWOOD_WREATH -> R.style.Theme_RootlessJamesDSP_SummerwoodWreath
+                AppTheme.WOODLAND_SAGE -> R.style.Theme_RootlessJamesDSP_WoodlandSage
                 AppTheme.RIVER_DELTA -> R.style.Theme_RootlessJamesDSP_RiverDelta
                 AppTheme.AMETHYST -> R.style.Theme_RootlessJamesDSP_Amethyst
                 AppTheme.HYDRANGEA -> R.style.Theme_RootlessJamesDSP_Hydrangea
-                AppTheme.MONET -> R.style.Theme_RootlessJamesDSP_Monet
-                AppTheme.GREEN_APPLE -> R.style.Theme_RootlessJamesDSP_GreenApple
-                AppTheme.STRAWBERRY_DAIQUIRI -> R.style.Theme_RootlessJamesDSP_StrawberryDaiquiri
-                AppTheme.HONEY -> R.style.Theme_RootlessJamesDSP_Honey
-                AppTheme.TEALTURQUOISE -> R.style.Theme_RootlessJamesDSP_TealTurquoise
-                AppTheme.YINYANG -> R.style.Theme_RootlessJamesDSP_YinYang
-                AppTheme.YOTSUBA -> R.style.Theme_RootlessJamesDSP_Yotsuba
-                AppTheme.TIDAL_WAVE -> R.style.Theme_RootlessJamesDSP_TidalWave
-                else -> R.style.Theme_RootlessJamesDSP
+                AppTheme.CUSTOM -> R.style.Theme_RootlessJamesDSP_Custom
             }
 
             if (isAmoled) {
@@ -49,6 +44,9 @@ class ThemingDelegateImpl : ThemingDelegate, KoinComponent {
         val isAmoled = preferences.get<Boolean>(R.string.key_appearance_pure_black)
         val isMonoFont = preferences.get<Boolean>(R.string.key_appearance_mono_font)
         val appTheme = AppTheme.fromNameSafe(preferences.get<String>(R.string.key_appearance_app_theme))
+        if (appTheme == AppTheme.CUSTOM) {
+            CustomThemeEngine.applyToActivity(activity, preferences, isAmoled)
+        }
         ThemingDelegate.getThemeResIds(appTheme, isAmoled, isMonoFont).forEach { activity.setTheme(it) }
     }
 }

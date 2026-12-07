@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matte architectural palette: Summerwood (#D4B28B) & Immortal Wreath (#223F37) — Light -->
+<resources>
+    <color name="summerwood_primary">#223F37</color>
+    <color name="summerwood_onPrimary">#F5EFE6</color>
+    <color name="summerwood_primaryContainer">#CFE0D9</color>
+    <color name="summerwood_onPrimaryContainer">#112620</color>
+    <color name="summerwood_secondary">#8C6942</color>
+    <color name="summerwood_onSecondary">#FFFFFF</color>
+    <color name="summerwood_secondaryContainer">#EEDBC4</color>
+    <color name="summerwood_onSecondaryContainer">#33210D</color>
+    <color name="summerwood_tertiary">#47695E</color>
+    <color name="summerwood_onTertiary">#FFFFFF</color>
+    <color name="summerwood_tertiaryContainer">#D3E4DD</color>
+    <color name="summerwood_onTertiaryContainer">#122922</color>
+    <color name="summerwood_background">#F1ECE4</color>
+    <color name="summerwood_onBackground">#172924</color>
+    <color name="summerwood_surface">#E8E0D4</color>
+    <color name="summerwood_onSurface">#172924</color>
+    <color name="summerwood_surfaceVariant">#DDD4C6</color>
+    <color name="summerwood_onSurfaceVariant">#4C5E58</color>
+    <color name="summerwood_surfaceContainerHigh">#E0D7C9</color>
+    <color name="summerwood_outline">#7A8A83</color>
+    <color name="summerwood_outlineVariant">#CAC0B1</color>
+    <color name="summerwood_inverseOnSurface">#EFEAE2</color>
+    <color name="summerwood_inverseSurface">#192E28</color>
+    <color name="summerwood_primaryInverse">#D4B28B</color>
+    <color name="summerwood_elevationOverlay">#223F37</color>
+</resources>

@@ -11,14 +11,16 @@
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:liftOnScrollTargetViewId="@id/dsp_scrollview"
-        app:liftOnScroll="true"
-        android:fitsSystemWindows="true">
+        android:background="@android:color/transparent"
+        android:fitsSystemWindows="true"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="52dp"
+            android:background="@android:color/transparent"
             app:titleCentered="true" />
 
     </com.google.android.material.appbar.AppBarLayout>
@@ -30,15 +32,17 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:layout_gravity="bottom"
-        app:fabAlignmentMode="center"
-        app:fabAnchorMode="cradle"
-        app:menuAlignmentMode="auto"
-        android:maxHeight="?attr/actionBarSize"
-        android:contentInsetStart="0.0dip"
         android:contentInsetLeft="0dp"
+        android:contentInsetStart="0.0dip"
+        android:fitsSystemWindows="true"
+        android:maxHeight="?attr/actionBarSize"
+        app:backgroundTint="?attr/colorSurface"
         app:contentInsetLeft="0dp"
         app:contentInsetStart="0dp"
-        android:fitsSystemWindows="true">
+        app:elevation="0dp"
+        app:fabAlignmentMode="center"
+        app:fabAnchorMode="cradle"
+        app:menuAlignmentMode="auto">
 
         <androidx.appcompat.widget.ActionMenuView
             android:id="@+id/left_menu"
@@ -50,9 +54,10 @@
         android:id="@+id/power_toggle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:layout_anchor="@id/bar"
-        app:srcCompat="@drawable/ic_twotone_power_settings_24dp"
+        android:contentDescription="@string/power_button_alt"
         android:hapticFeedbackEnabled="true"
-        android:contentDescription="@string/power_button_alt" />
+        app:elevation="2dp"
+        app:layout_anchor="@id/bar"
+        app:srcCompat="@drawable/ic_twotone_power_settings_24dp" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

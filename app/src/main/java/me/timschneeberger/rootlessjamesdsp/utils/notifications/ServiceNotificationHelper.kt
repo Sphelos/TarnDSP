@@ -12,7 +12,6 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.IconCompat
-import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.AppCompatibilityActivity
 import me.timschneeberger.rootlessjamesdsp.activity.EngineLauncherActivity
@@ -26,10 +25,18 @@ import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.util.Locale
 
 
 object ServiceNotificationHelper: KoinComponent {
     private val preferences: Preferences.App by inject()
+
+    @Volatile
+    private var lastPublishedFingerprint: String? = null
+
+    fun resetCache() {
+        lastPublishedFingerprint = null
+    }
 
     fun pushPermissionPromptNotification(context: Context) {
         NotificationCompat.Builder(context, Notifications.CHANNEL_SERVICE_STARTUP)
@@ -55,9 +62,15 @@ object ServiceNotificationHelper: KoinComponent {
             }
     }
 
-    fun pushServiceNotification(context: Context, sessions: Array<IEffectSession>) {
+    fun pushServiceNotification(context: Context, sessions: Array<IEffectSession>, force: Boolean = false) {
+        val built = buildServiceNotificationParts(context, sessions)
+        val fingerprint = "${built.title}|${built.message}|${built.subText}|${built.pinned}|${built.bypassed}"
+        if (!force && fingerprint == lastPublishedFingerprint) {
+            return
+        }
+        lastPublishedFingerprint = fingerprint
         context.getSystemService<NotificationManager>()
-            ?.notify(Notifications.ID_SERVICE_STATUS, createServiceNotification(context, sessions))
+            ?.notify(Notifications.ID_SERVICE_STATUS, buildNotification(context, built))
     }
 
     fun pushServiceNotificationLegacy(context: Context) {
@@ -66,80 +79,194 @@ object ServiceNotificationHelper: KoinComponent {
     }
 
     fun createServiceNotificationLegacy(context: Context): Notification {
-        return createServiceNotification(
+        val pinned = preferences.get<Boolean>(R.string.key_notif_keep_pinned)
+        return buildNotification(
             context,
-            context.getString(
-                if(preferences.get<Boolean>(R.string.key_powered_on)) R.string.notification_processing_title
-                else R.string.notification_processing_disabled_title
-            ),
-            context.getString(R.string.notification_processing_legacy)
+            NotificationParts(
+                title = context.getString(
+                    if (preferences.get<Boolean>(R.string.key_powered_on)) R.string.notification_processing_title
+                    else R.string.notification_processing_disabled_title
+                ),
+                message = context.getString(R.string.notification_processing_legacy),
+                subText = null,
+                pinned = pinned,
+                bypassed = false,
+            )
         )
     }
 
     fun createServiceNotification(context: Context, sessions: Array<IEffectSession>): Notification {
+        val built = buildServiceNotificationParts(context, sessions)
+        lastPublishedFingerprint = "${built.title}|${built.message}|${built.subText}|${built.pinned}|${built.bypassed}"
+        return buildNotification(context, built)
+    }
+
+    private data class NotificationParts(
+        val title: String,
+        val message: String,
+        val subText: String?,
+        val pinned: Boolean,
+        val bypassed: Boolean,
+    )
+
+    private fun formatMeterBar(db: Float): String {
+        val segments = when {
+            db >= -2f -> 5
+            db >= -8f -> 4
+            db >= -16f -> 3
+            db >= -26f -> 2
+            db >= -40f -> 1
+            else -> 0
+        }
+        return buildString(5) {
+            for (i in 0 until 5) append(if (i < segments) '\u25AE' else '\u25AF')
+        }
+    }
+
+    private fun buildServiceNotificationParts(
+        context: Context,
+        sessions: Array<IEffectSession>,
+    ): NotificationParts {
         val apps = sessions.distinct().joinToString(", ") {
-            // Rootless uses UIDs primarily internally, while Root has a guaranteed package name
-            if(isRootless()) {
-                context.getAppNameFromUid(it.uid)
-                    ?: it.packageName
-            }
-            else {
+            if (isRootless()) {
+                context.getAppNameFromUid(it.uid) ?: it.packageName
+            } else {
                 context.getAppName(it.packageName)
                     ?: context.getAppNameFromUid(it.uid)
                     ?: it.packageName as CharSequence
             }
         }
 
-        // Rootless: check live bypass state for instant A/B feedback
-        val bypassed = isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && RootlessAudioProcessorService.liveBypassed
-        val enabled = (isRootless() && !bypassed) || (!isRootless() && preferences.get<Boolean>(R.string.key_powered_on))
+        val pinned = preferences.get<Boolean>(R.string.key_notif_keep_pinned)
+        val liveMonitor = isRootless() &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            preferences.get<Boolean>(R.string.key_notif_live_monitor)
+        val bypassed = isRootless() &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            RootlessAudioProcessorService.liveBypassed
 
-        return createServiceNotification(context,
-            context.getString(
-                when {
-                    bypassed -> R.string.notification_bypassed_title
-                    enabled -> R.string.notification_processing_title
-                    else -> R.string.notification_processing_disabled_title
+        if (liveMonitor) {
+            val idle = RootlessAudioProcessorService.liveIdleGated
+            val sr = RootlessAudioProcessorService.liveSampleRate
+            val lat = RootlessAudioProcessorService.liveLatencyMs
+            val drops = RootlessAudioProcessorService.liveUnderruns
+            val showMeters = preferences.get<Boolean>(R.string.key_notif_show_meters)
+
+            val srStr = if (sr > 0) {
+                if (sr % 1000 == 0) "${sr / 1000}k" else String.format(Locale.ENGLISH, "%.1fk", sr / 1000f)
+            } else "--k"
+            val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.0fms", lat) else "--ms"
+
+            val statusLabel = when {
+                bypassed -> context.getString(R.string.hud_status_bypassed)
+                idle -> context.getString(R.string.hud_status_idle)
+                else -> context.getString(R.string.hud_status_active)
+            }
+
+            val title = buildString {
+                append(statusLabel)
+                if (apps.isNotBlank() && !idle) {
+                    append(" \u2022 ")
+                    append(apps)
+                } else if (!idle && sr > 0) {
+                    append(" \u2022 ")
+                    append(srStr)
+                    append(" ")
+                    append(latStr)
                 }
-            ), when {
-                sessions.isNotEmpty() -> context.getString(R.string.notification_processing, apps)
-                else -> context.getString(R.string.notification_idle)
-            })
+            }
+
+            val message = when {
+                idle -> "$srStr \u2022 $latStr \u2022 0% DSP standby"
+                showMeters -> {
+                    val pL = RootlessAudioProcessorService.livePeakLeftDb
+                    val pR = RootlessAudioProcessorService.livePeakRightDb
+                    val clipSuffix = if (RootlessAudioProcessorService.liveClipping) " CLIP" else ""
+                    val dbL = if (pL <= -90f) "--" else String.format(Locale.ENGLISH, "%+.0f", pL)
+                    val dbR = if (pR <= -90f) "--" else String.format(Locale.ENGLISH, "%+.0f", pR)
+                    "L ${formatMeterBar(pL)} $dbL  R ${formatMeterBar(pR)} $dbR dB$clipSuffix"
+                }
+                else -> "$srStr \u2022 $latStr \u2022 $drops drops"
+            }
+
+            val subText = if (!idle && showMeters) {
+                "$srStr \u2022 $latStr \u2022 $drops drops"
+            } else if (!idle && apps.isNotBlank()) {
+                "$srStr \u2022 $latStr"
+            } else null
+
+            return NotificationParts(
+                title = title,
+                message = message,
+                subText = subText,
+                pinned = pinned,
+                bypassed = bypassed,
+            )
+        }
+
+        val enabled = (isRootless() && !bypassed) || (!isRootless() && preferences.get<Boolean>(R.string.key_powered_on))
+        val title = context.getString(
+            when {
+                bypassed -> R.string.notification_bypassed_title
+                enabled -> R.string.notification_processing_title
+                else -> R.string.notification_processing_disabled_title
+            }
+        )
+        val message = when {
+            sessions.isNotEmpty() -> context.getString(R.string.notification_processing, apps)
+            else -> context.getString(R.string.notification_idle)
+        }
+        return NotificationParts(
+            title = title,
+            message = message,
+            subText = null,
+            pinned = pinned,
+            bypassed = bypassed,
+        )
     }
 
-    private fun createServiceNotification(
+    private fun buildNotification(
         context: Context,
-        title: String,
-        message: String
-    ) = NotificationCompat.Builder(context, Notifications.CHANNEL_SERVICE_STATUS)
-        .setShowWhen(false)
-        .setOnlyAlertOnce(true)
-        .setCategory(Notification.CATEGORY_SERVICE)
-        .setContentTitle(title)
-        .setContentText(message)
-        .setSmallIcon(R.drawable.ic_tune_vertical_variant_24dp)
-        .setContentIntent(
-            PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java).apply {
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                or Intent.FLAG_ACTIVITY_NEW_TASK
-                    )
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        parts: NotificationParts,
+    ): Notification {
+        val builder = NotificationCompat.Builder(context, Notifications.CHANNEL_SERVICE_STATUS)
+            .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setContentTitle(parts.title)
+            .setContentText(parts.message)
+            .setSmallIcon(R.drawable.ic_tune_vertical_variant_24dp)
+            .setOngoing(parts.pinned)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, MainActivity::class.java).apply {
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                    or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                    or Intent.FLAG_ACTIVITY_NEW_TASK
+                        )
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
             )
-        )
-        .setOngoing(true)
-        .apply {
-            if(isRootless()) {
-                addAction(createBypassAction(context))
-                addAction(createStopAction(context))
+            .apply {
+                if (!parts.subText.isNullOrBlank()) {
+                    setSubText(parts.subText)
+                }
+                if (isRootless()) {
+                    addAction(createBypassAction(context))
+                    addAction(createStopAction(context))
+                }
             }
+        val notif = builder.build()
+        if (parts.pinned) {
+            notif.flags = notif.flags or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR
         }
-        .build()
+        return notif
+    }
 
     fun pushSessionLossNotification(context: Context, mediaProjectionStartIntent: Intent?) =
         NotificationCompat.Builder(context, Notifications.CHANNEL_SERVICE_SESSION_LOSS)
@@ -273,7 +400,6 @@ object ServiceNotificationHelper: KoinComponent {
             )
         }
 
-
     @RequiresApi(Build.VERSION_CODES.Q)
     fun createAppTroubleshootIntent(
         ctx: Context,
@@ -291,7 +417,6 @@ object ServiceNotificationHelper: KoinComponent {
                     or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
-
 
     fun createStopIntent(ctx: Context) =
         if (SdkCheck.isQ && isRootless()) {

@@ -39,7 +39,6 @@ import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.ActivityDspMainBinding
-import me.timschneeberger.rootlessjamesdsp.databinding.ContentMainBinding
 import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
 import me.timschneeberger.rootlessjamesdsp.flavor.UpdateManager
 import me.timschneeberger.rootlessjamesdsp.fragment.DspFragment
@@ -88,7 +87,6 @@ import kotlin.concurrent.schedule
 class MainActivity : BaseActivity() {
     /* UI bindings */
     lateinit var binding: ActivityDspMainBinding
-    private lateinit var bindingContent: ContentMainBinding
     private lateinit var dspFragment: DspFragment
 
     /* Rootless version */
@@ -148,11 +146,17 @@ class MainActivity : BaseActivity() {
         }
 
         val firstBoot = prefsVar.get<Boolean>(R.string.key_first_boot)
-        assets.installPrivateAssets(this, force = firstBoot)
+        val installedVer = prefsVar.get<Int>(R.string.key_assets_installed_version)
+        val convolverDir = File(getExternalFilesDir(null), "Convolver")
+        if (firstBoot || installedVer != BuildConfig.VERSION_CODE || !convolverDir.exists()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                assets.installPrivateAssets(applicationContext, force = firstBoot)
+                prefsVar.set(R.string.key_assets_installed_version, BuildConfig.VERSION_CODE)
+            }
+        }
 
         mediaProjectionManager = getSystemService<MediaProjectionManager>()!!
         binding = ActivityDspMainBinding.inflate(layoutInflater)
-        bindingContent = ContentMainBinding.inflate(layoutInflater)
 
         val check = applicationContext.check()
         if(check != 0) {
@@ -169,7 +173,6 @@ class MainActivity : BaseActivity() {
         actionBar?.setDisplayHomeAsUpEnabled(true)
         actionBar?.setHomeButtonEnabled(true)
         actionBar?.setDisplayShowTitleEnabled(true)
-        binding.appBarLayout.statusBarForeground = MaterialShapeDrawable.createWithElevationOverlay(this)
 
         if(firstBoot) {
             // Set timer for translation notice (+30m)

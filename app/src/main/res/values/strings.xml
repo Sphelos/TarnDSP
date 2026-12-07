@@ -131,7 +131,7 @@
     <string name="action_resume_dsp">Resume</string>
     <string name="notification_bypassed_title">JamesDSP (Bypassed)</string>
     <string name="audio_format_bypass_games">Auto-bypass games</string>
-    <string name="audio_format_bypass_games_summary">Exclude game audio (USAGE_GAME) from capture for lowest gaming latency</string>
+    <string name="audio_format_bypass_games_summary">Skip sound effects for games to keep latency instant</string>
     <string name="audio_format_bypass_speaker">Auto-bypass on speaker</string>
     <string name="audio_format_bypass_speaker_summary">Pass audio straight through when using built-in speakers</string>
     <string name="hud_status_active">Active</string>
@@ -384,8 +384,8 @@
     <string name="audio_format_buffer_size_warning_low_value">Warning: Low buffer sizes may cause audio issues such as clipping!</string>
     <string name="audio_format_optimization_header">Convolver module optimizations</string>
     <string name="audio_format_optimization_refresh">Refresh benchmarking data</string>
-    <string name="audio_format_optimization_benchmark">Use benchmarks to optimize performance</string>
-    <string name="audio_format_optimization_benchmark_summary">Increases performance of effects that use convolver modules</string>
+    <string name="audio_format_optimization_benchmark">Convolver speed calibration</string>
+    <string name="audio_format_optimization_benchmark_summary">Tests your processor once to tune Convolver math speed</string>
     <string name="audio_format_optimization_benchmark_ongoing">Benchmark in progress…</string>
     <string name="profiles_section_header">Device profiles</string>
     <string name="profiles_summary">Per-device profiles, automatic switching</string>
@@ -407,9 +407,9 @@
     <string name="autostart_service_at_boot_off">Don\'t start service automatically after boot</string>
     <string name="autostart_service_at_boot_on">Start service automatically after boot</string>
     <string name="powersave">Power-saving</string>
-    <string name="powersave_suspend">Suspend audio pipeline while idle</string>
-    <string name="powersave_suspend_off">Keep processing even when no content is playing</string>
-    <string name="powersave_suspend_on">Pause audio pipeline to save power</string>
+    <string name="powersave_suspend">Sleep when silent</string>
+    <string name="powersave_suspend_off">Audio engine stays awake even when nothing plays</string>
+    <string name="powersave_suspend_on">Put the audio engine to sleep when nothing plays to save battery</string>
     <string name="troubleshooting">Troubleshooting</string>
     <string name="troubleshooting_summary">Advanced options, documentation, diagnostics</string>
     <string name="troubleshooting_docs">Documentation</string>
@@ -484,15 +484,130 @@
     <string name="backup_select_location">Please create and select a backup directory…</string>
 
     <!-- Theme names -->
-    <string name="theme_default">Default</string>
-    <string name="theme_monet">Dynamic</string>
-    <string name="theme_greenapple">Green Apple</string>
-    <string name="theme_strawberrydaiquiri">Strawberry Daiquiri</string>
     <string name="theme_sailor_tangerine">Sailor &amp; Tangerine</string>
+    <string name="theme_summerwood_wreath">Summerwood &amp; Wreath</string>
+    <string name="theme_woodland_sage">Woodland &amp; Sage</string>
     <string name="theme_river_delta">River Delta</string>
     <string name="theme_amethyst">Amethyst Mineral</string>
     <string name="theme_hydrangea">Hydrangea Matte</string>
-    <string name="theme_honey">Honey</string>
+    <string name="theme_custom">Custom Studio</string>
+
+    <!-- Custom Studio Palette -->
+    <string name="appearance_custom_edit_title">Customize &amp; save palette</string>
+    <string name="appearance_custom_edit_summary">Pick your own accent, secondary, and matte canvas colors</string>
+    <string name="custom_theme_dialog_title">Custom Studio Palette</string>
+    <string name="custom_theme_preview_title">Dynamic Bass &amp; Convolver</string>
+    <string name="custom_theme_preview_badge">Active</string>
+    <string name="custom_theme_preview_sub">48k · 21ms · Live preview</string>
+    <string name="custom_theme_role_accent">Accent</string>
+    <string name="custom_theme_role_secondary">Secondary</string>
+    <string name="custom_theme_role_canvas">Canvas</string>
+    <string name="custom_theme_hue">Hue</string>
+    <string name="custom_theme_saturation">Chroma</string>
+    <string name="custom_theme_lightness">Tone</string>
+    <string name="custom_theme_saved_header">Saved palettes</string>
+    <string name="custom_theme_save_preset">Save…</string>
+    <string name="custom_theme_preset_name_hint">Palette name (e.g. Warm Espresso)</string>
+    <string name="custom_theme_saved_toast">Saved palette \"%1$s\"</string>
+    <string name="custom_theme_apply">Apply</string>
+    <string name="custom_theme_reset">Reset</string>
+
+    <!-- Dead-Space Surface Grain -->
+    <string name="appearance_surface_section">Background texture</string>
+    <string name="appearance_bg_texture_title">Dead-space grain</string>
+    <string name="appearance_bg_texture_intensity_title">Grain strength</string>
+    <string name="bg_texture_none">Off (clean matte)</string>
+    <string name="bg_texture_marble">Marble vein</string>
+    <string name="bg_texture_film">Film grain</string>
+    <string name="bg_texture_rock">Rock grain</string>
+    <string name="bg_texture_intensity_subtle">Subtle</string>
+    <string name="bg_texture_intensity_balanced">Balanced</string>
+    <string name="bg_texture_intensity_expressive">Expressive</string>
+
+    <!-- Live Notification Monitor -->
+    <string name="notif_monitor_section_header">Live notification monitor</string>
+    <string name="notif_live_monitor_title">Live notification monitor</string>
+    <string name="notif_live_monitor_summary">Show sample rate, latency, and active app in the shade (pauses automatically when screen is off)</string>
+    <string name="notif_show_meters_title">Show L/R level meters</string>
+    <string name="notif_show_meters_summary">Compact live dB bar readout while music plays</string>
+    <string name="notif_keep_pinned_title">Keep notification pinned</string>
+    <string name="notif_keep_pinned_summary">Prevent accidental swipe-away while the audio engine is running</string>
+
+    <!-- Simplified Settings Labels -->
+    <string name="settings_look_title">Look &amp; feel</string>
+    <string name="settings_look_summary">Palettes, custom colors, grain texture, font &amp; workspace mode</string>
+    <string name="settings_audio_title">Audio &amp; live monitor</string>
+    <string name="settings_audio_summary">Latency, auto-bypass, battery saver &amp; live notification</string>
+    <string name="settings_profiles_title">Headphone profiles</string>
+    <string name="settings_profiles_summary">Auto-switch presets per wired, Bluetooth, or USB DAC</string>
+    <string name="settings_app_title">App &amp; permissions</string>
+    <string name="settings_app_summary">Auto-start, setup permissions &amp; diagnostics</string>
+    <string name="settings_diagnostics_title">Diagnostics &amp; session engine</string>
+    <string name="settings_diagnostics_summary">App detection tweaks, limitations &amp; debug report</string>
+    <string name="settings_smart_bypass_header">Smart auto-bypass</string>
+    <string name="settings_engine_header">Sound engine &amp; battery</string>
+    <string name="settings_typography_header">Typography &amp; workspace</string>
+
+    <!-- Plain-English Info (i) Explainers -->
+    <string name="info_got_it">Got it</string>
+    <string name="info_button_cd">Explain %1$s</string>
+
+    <string name="info_buffer_title">Buffer size (delay vs. smoothness)</string>
+    <string name="info_buffer_body">Controls how much audio the app prepares ahead of time.\n\n• Smaller (1024–2048): Snappier response and lower delay — best for videos and everyday listening.\n• Larger (4096+): Safer against crackles on busy or older phones, with slightly more delay.\n\n2048 is the sweet spot for most phones.</string>
+
+    <string name="info_encoding_title">Audio format (Float vs. 16-bit)</string>
+    <string name="info_encoding_body">Chooses the number precision used inside the sound engine.\n\n• 32-bit Float (recommended): Highest accuracy with zero clipping distortion inside effects.\n• 16-bit Integer: Uses slightly less memory; only switch if an older phone has trouble with Float.</string>
+
+    <string name="info_bypass_games_title">Auto-bypass games</string>
+    <string name="info_bypass_games_body">Automatically skips sound effects for games so footsteps and button taps stay completely instant with zero extra audio delay. Music and video apps keep your effects on.</string>
+
+    <string name="info_bypass_speaker_title">Auto-bypass phone speaker</string>
+    <string name="info_bypass_speaker_body">Pauses your headphone EQ and effects whenever sound plays through the built-in phone speakers, then turns them right back on as soon as you plug in or connect headphones.</string>
+
+    <string name="info_suspend_title">Sleep when silent (Battery saver)</string>
+    <string name="info_suspend_body">Puts the audio engine completely to sleep whenever no music is playing, dropping background CPU usage to 0%. Turn this off only if an app loses sound after pausing.</string>
+
+    <string name="info_benchmark_title">Convolver speed calibration</string>
+    <string name="info_benchmark_body">Runs a quick 3-second test on your phone\'s processor to pick the fastest math path for Convolver impulse files. Safe to leave off on modern phones since the built-in NEON engine is already fast.</string>
+
+    <string name="info_notif_live_title">Live monitor in notification</string>
+    <string name="info_notif_live_body">Turns the status notification into a mini audio monitor showing sample rate, latency, dropped frames, and the app currently playing.\n\nTo save battery, it updates once per second only while your screen is on and music is playing — and pauses completely when the screen locks.</string>
+
+    <string name="info_notif_meters_title">Live L/R level meters</string>
+    <string name="info_notif_meters_body">Shows tiny left/right loudness bars and dB peaks inside the live notification, plus a CLIP tag if your EQ is pushing the volume too hard.</string>
+
+    <string name="info_notif_pinned_title">Keep notification pinned</string>
+    <string name="info_notif_pinned_body">Marks the notification as persistent so you cannot accidentally swipe it away from your shade. Note: Android 14+ still lets you hide notifications from system notification settings if you prefer.</string>
+
+    <string name="info_bg_texture_title">Dead-space background grain</string>
+    <string name="info_bg_texture_body">Adds a subtle architectural texture (marble veins, 35mm film grain, or matte rock speckle) in the empty canvas behind cards, tinted in a contrasting shade of your chosen theme.\n\nIt is drawn once and cached in GPU memory, so it uses zero extra battery while scrolling.</string>
+
+    <string name="info_advanced_mode_title">Full DSP studio mode</string>
+    <string name="info_advanced_mode_body">Easy mode shows the everyday tools (Bass, Parametric EQ, Convolver + AutoEQ, Tube, Soundstage, Crossfeed) so the screen stays calm.\n\nTurn this on to reveal 6 deeper studio modules: Compander, Multimodal EQ, Graphic EQ, ViPER-DDC, Liveprog scripts, and Reverb.</string>
+
+    <string name="info_custom_theme_title">Custom Studio palette</string>
+    <string name="info_custom_theme_body">Pick your own Accent, Secondary, and Canvas colors (or enter exact #HEX codes) to build a matte palette that fits your taste, and save named combos so you can switch back anytime.</string>
+
+    <string name="info_session_method_title">How active music apps are detected</string>
+    <string name="info_session_method_body">Tells the app which Android system list to read when looking for playing music apps.\n\nKeep AudioService (recommended) unless music apps are never detected on your device.</string>
+
+    <string name="info_polling_title">Continuous background check</string>
+    <string name="info_polling_body">Checks every few seconds for newly playing apps instead of waiting for Android notifications. Only turn this on if a specific player does not trigger effects automatically, as constant polling uses slightly more battery.</string>
+
+    <string name="info_exclude_restricted_title">Auto-skip protected apps</string>
+    <string name="info_exclude_restricted_body">Some apps block Android\'s audio capture (like certain DRM video or banking apps). Keeping this on automatically skips them so they don\'t go mute.</string>
+
+    <string name="info_session_loss_title">Ignore audio session drops</string>
+    <string name="info_session_loss_body">Normally the app warns you if Android resets an audio stream. Turn this on only if you get false warning popups while music still sounds fine.</string>
+
+    <string name="info_app_problem_title">Ignore app compatibility alerts</string>
+    <string name="info_app_problem_body">Hides the warning screen when an app refuses audio capture. Useful if you already know a certain app won\'t work and don\'t want to be interrupted.</string>
+
+    <string name="info_autostart_title">Start automatically after reboot</string>
+    <string name="info_autostart_body">Either starts the audio engine automatically (when overlay + projection permissions are granted) or shows a 1-tap reminder notification after your phone restarts.</string>
+
+    <string name="info_device_profiles_title">Automatic headphone profiles</string>
+    <string name="info_device_profiles_body">Remembers a separate preset for each pair of headphones, Bluetooth earbuds, car stereo, or USB DAC — and switches automatically the moment you connect them.</string>
 
     <string name="appearance_mono_font">Full monospace typography</string>
     <string name="appearance_mono_font_summary">Use JetBrains Mono across the entire interface instead of Swiss Sans + Mono readouts</string>

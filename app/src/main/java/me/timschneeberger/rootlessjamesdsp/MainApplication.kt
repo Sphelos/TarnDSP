@@ -21,7 +21,9 @@ import com.pluto.plugins.rooms.db.PlutoRoomsDBWatcher
 import com.pluto.plugins.rooms.db.PlutoRoomsDatabasePlugin
 import fr.bipi.tressence.file.FileLoggerTree
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
 import me.timschneeberger.rootlessjamesdsp.flavor.UpdateManager
 import me.timschneeberger.rootlessjamesdsp.model.preference.ThemeMode
@@ -102,41 +104,38 @@ open class MainApplication : Application(), SharedPreferences.OnSharedPreference
     override fun onCreate() {
         instance = this
 
-        Timber.plant(DebugTree())
-
-        if(BuildConfig.DEBUG) {
+        if (BuildConfig.DEBUG) {
+            Timber.plant(DebugTree())
             Timber.plant(PlutoTimberTree())
             enableDebugTools()
         }
-        if(!BuildConfig.FOSS_ONLY)
+        if (!BuildConfig.FOSS_ONLY)
             Timber.plant(CrashReportingTree())
 
-        // Clean up
-        Cache.cleanup(this)
-
-        try {
-            Timber.plant(
-                FileLoggerTree.Builder()
-                    .withFileName("application.log")
-                    .withDirName(this.cacheDir.absolutePath)
-                    .withMinPriority(if (BuildConfig.DEBUG) Log.DEBUG else Log.WARN)
-                    .withSizeLimit(2 * 1000000)
-                    .withFileLimit(1)
-                    .appendToFile(false)
-                    .build()
-            )
-        }
-        catch (ex: Exception) {
-            // Log file creation may fail
-            Timber.e(ex)
+        // Defer disk cleanup & file-logger setup off the cold-start critical path
+        applicationScope.launch(Dispatchers.IO) {
+            Cache.cleanup(this@MainApplication)
+            val dumpFile = File(filesDir, "dump.txt")
+            if (dumpFile.exists()) {
+                dumpFile.delete()
+            }
+            try {
+                Timber.plant(
+                    FileLoggerTree.Builder()
+                        .withFileName("application.log")
+                        .withDirName(this@MainApplication.cacheDir.absolutePath)
+                        .withMinPriority(if (BuildConfig.DEBUG) Log.DEBUG else Log.WARN)
+                        .withSizeLimit(2 * 1000000)
+                        .withFileLimit(1)
+                        .appendToFile(false)
+                        .build()
+                )
+            } catch (ex: Exception) {
+                Timber.e(ex)
+            }
         }
 
         Timber.i("====> Application starting up")
-
-        val dumpFile = File(filesDir, "dump.txt")
-        if(dumpFile.exists()) {
-            dumpFile.delete()
-        }
 
         Notifications.createChannels(this)
 

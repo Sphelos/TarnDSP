@@ -445,6 +445,8 @@ class OnboardingFragment : Fragment() {
         val welcome = binding.welcomePage
         val swatches = listOf(
             welcome.swatchSailor to AppTheme.SAILOR_TANGERINE,
+            welcome.swatchSummerwood to AppTheme.SUMMERWOOD_WREATH,
+            welcome.swatchWoodland to AppTheme.WOODLAND_SAGE,
             welcome.swatchRiverdelta to AppTheme.RIVER_DELTA,
             welcome.swatchAmethyst to AppTheme.AMETHYST,
             welcome.swatchHydrangea to AppTheme.HYDRANGEA,

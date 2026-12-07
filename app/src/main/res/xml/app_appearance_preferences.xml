@@ -1,8 +1,10 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:android="http://schemas.android.com/apk/res/android">
+
     <PreferenceCategory
         app:title="@string/appearance_title"
         app:iconSpaceReserved="false">
+
         <ListPreference
             app:key="@string/key_appearance_theme_mode"
             app:title="@string/appearance_theme_mode"
@@ -19,16 +21,51 @@
             app:singleLineTitle="false"
             app:iconSpaceReserved="false" />
 
+        <Preference
+            android:key="@string/key_appearance_custom_edit"
+            android:title="@string/appearance_custom_edit_title"
+            android:summary="@string/appearance_custom_edit_summary"
+            app:iconSpaceReserved="false" />
+
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
             android:key="@string/key_appearance_pure_black"
             android:defaultValue="@bool/default_appearance_pure_black"
             android:title="@string/appearance_pure_black_mode"
             app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:title="@string/appearance_surface_section"
+        app:iconSpaceReserved="false">
+
+        <ListPreference
+            app:key="@string/key_appearance_bg_texture"
+            app:title="@string/appearance_bg_texture_title"
+            app:entries="@array/bg_texture_styles"
+            app:entryValues="@array/bg_texture_styles_values"
+            app:useSimpleSummaryProvider="true"
+            app:defaultValue="@string/default_appearance_bg_texture"
+            app:iconSpaceReserved="false" />
+
+        <ListPreference
+            app:key="@string/key_appearance_bg_texture_intensity"
+            app:title="@string/appearance_bg_texture_intensity_title"
+            app:entries="@array/bg_texture_intensities"
+            app:entryValues="@array/bg_texture_intensities_values"
+            app:useSimpleSummaryProvider="true"
+            app:defaultValue="@string/default_appearance_bg_texture_intensity"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:title="@string/settings_typography_header"
+        app:iconSpaceReserved="false">
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_appearance_show_icons"
-            android:defaultValue="@bool/default_appearance_show_icons"
-            android:title="@string/appearance_show_icons"
+            android:key="@string/key_appearance_advanced_mode"
+            android:defaultValue="@bool/default_appearance_advanced_mode"
+            android:title="@string/appearance_advanced_mode"
+            android:summary="@string/appearance_advanced_mode_summary"
             app:iconSpaceReserved="false" />
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
@@ -39,23 +76,16 @@
             app:iconSpaceReserved="false" />
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_appearance_advanced_mode"
-            android:defaultValue="@bool/default_appearance_advanced_mode"
-            android:title="@string/appearance_advanced_mode"
-            android:summary="@string/appearance_advanced_mode_summary"
+            android:key="@string/key_appearance_show_icons"
+            android:defaultValue="@bool/default_appearance_show_icons"
+            android:title="@string/appearance_show_icons"
             app:iconSpaceReserved="false" />
-
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        app:title="@string/appearance_navigation_title"
-        app:iconSpaceReserved="false">
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
             android:key="@string/key_appearance_nav_hide"
             android:defaultValue="@bool/default_appearance_nav_hide"
             android:title="@string/appearance_nav_hide"
             app:iconSpaceReserved="false" />
-
     </PreferenceCategory>
+
 </PreferenceScreen>

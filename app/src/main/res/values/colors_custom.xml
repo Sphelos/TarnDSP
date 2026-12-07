@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Customizable Studio Palette (overridden dynamically at runtime via ColorResourcesOverride) — Light -->
+<resources>
+    <color name="custom_primary">#2E5A6B</color>
+    <color name="custom_onPrimary">#FFFFFF</color>
+    <color name="custom_primaryContainer">#D4E5EC</color>
+    <color name="custom_onPrimaryContainer">#0F2B36</color>
+    <color name="custom_secondary">#B86A3B</color>
+    <color name="custom_onSecondary">#FFFFFF</color>
+    <color name="custom_secondaryContainer">#F2DFD1</color>
+    <color name="custom_onSecondaryContainer">#3D1F0D</color>
+    <color name="custom_tertiary">#5A6F62</color>
+    <color name="custom_onTertiary">#FFFFFF</color>
+    <color name="custom_tertiaryContainer">#DCE6DF</color>
+    <color name="custom_onTertiaryContainer">#1B2A21</color>
+    <color name="custom_background">#F1EFEA</color>
+    <color name="custom_onBackground">#1B1F21</color>
+    <color name="custom_surface">#E8E5DF</color>
+    <color name="custom_onSurface">#1B1F21</color>
+    <color name="custom_surfaceVariant">#DDD9D1</color>
+    <color name="custom_onSurfaceVariant">#50575B</color>
+    <color name="custom_surfaceContainerHigh">#E1DDD6</color>
+    <color name="custom_outline">#7E8589</color>
+    <color name="custom_outlineVariant">#C9C5BD</color>
+    <color name="custom_inverseOnSurface">#EFEDE9</color>
+    <color name="custom_inverseSurface">#1E2224</color>
+    <color name="custom_primaryInverse">#8CC4D9</color>
+    <color name="custom_elevationOverlay">#2E5A6B</color>
+</resources>

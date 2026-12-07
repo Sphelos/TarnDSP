@@ -105,6 +105,7 @@ class SettingsMiscFragment : SettingsBaseFragment() {
         debugDatabase?.parent?.isVisible = BuildConfig.DEBUG
         autoStartNotify?.isVisible = isRootless()
         permRestartSetup?.parent?.isVisible = isRootless()
+        findPreference<Preference>(getString(R.string.key_troubleshooting))?.isVisible = isRootless()
     }
 
     override fun onResume() {

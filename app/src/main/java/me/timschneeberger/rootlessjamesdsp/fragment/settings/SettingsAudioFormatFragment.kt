@@ -43,9 +43,17 @@ class SettingsAudioFormatFragment : SettingsBaseFragment() {
         preferenceManager.sharedPreferencesName = Constants.PREF_APP
         setPreferencesFromResource(R.xml.app_audio_format_preferences, rootKey)
 
-        // Root: Hide audio format & benchmark category
-        encoding?.parent?.isVisible = isRootless()
-        benchmark?.parent?.isVisible = !isRoot()
+        // Rootless-only sections: Live notification monitor & Smart auto-bypass
+        findPreference<Preference>(getString(R.string.key_notif_live_monitor))?.parent?.isVisible = isRootless()
+        findPreference<Preference>(getString(R.string.key_audioformat_bypass_games))?.parent?.isVisible = isRootless()
+        findPreference<Preference>(getString(R.string.key_powersave_suspend))?.isVisible = isRootless()
+
+        // Root: Hide audio format & benchmark items
+        encoding?.isVisible = isRootless()
+        bufferSize?.isVisible = isRootless()
+        benchmark?.isVisible = !isRoot()
+        benchmarkRefresh?.isVisible = !isRoot()
+        encoding?.parent?.isVisible = !isRoot()
 
         // Rootless: Hide audio processing category
         legacyMode?.parent?.isVisible = isRoot()

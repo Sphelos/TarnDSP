@@ -13,6 +13,7 @@
     <bool name="default_reset_proc_mode_fix_applied" translatable="false" tools:keep="@bool/default_reset_proc_mode_fix_applied">false</bool>
     <bool name="default_is_activity_active" translatable="false" tools:keep="@bool/default_is_activity_active">false</bool>
     <bool name="default_is_app_compat_activity_active" translatable="false" tools:keep="@bool/default_is_app_compat_activity_active">false</bool>
+    <integer name="default_assets_installed_version" translatable="false" tools:keep="@integer/default_assets_installed_version">0</integer>
 
     <!-- Internal DSP -->
     <bool name="default_powered_on" translatable="false" tools:keep="@bool/default_powered_on">true</bool>
@@ -46,10 +47,21 @@
     <string name="default_appearance_theme_mode" translatable="false">0</string>
     <bool name="default_appearance_pure_black" translatable="false">false</bool>
     <string name="default_appearance_app_theme" translatable="false">SAILOR_TANGERINE</string>
+    <string name="default_custom_theme_accent" translatable="false" tools:keep="@string/default_custom_theme_accent">#D9945E</string>
+    <string name="default_custom_theme_secondary" translatable="false" tools:keep="@string/default_custom_theme_secondary">#7BA8A0</string>
+    <string name="default_custom_theme_canvas" translatable="false" tools:keep="@string/default_custom_theme_canvas">#16191C</string>
+    <string name="default_custom_theme_saved_presets" translatable="false" tools:keep="@string/default_custom_theme_saved_presets" />
+    <string name="default_appearance_bg_texture" translatable="false" tools:keep="@string/default_appearance_bg_texture">marble</string>
+    <string name="default_appearance_bg_texture_intensity" translatable="false" tools:keep="@string/default_appearance_bg_texture_intensity">balanced</string>
     <bool name="default_appearance_nav_hide" translatable="false">false</bool>
     <bool name="default_appearance_show_icons" translatable="false">true</bool>
     <bool name="default_appearance_mono_font" translatable="false">false</bool>
     <bool name="default_appearance_advanced_mode" translatable="false">false</bool>
+
+    <!-- Live Notification Monitor -->
+    <bool name="default_notif_live_monitor" translatable="false" tools:keep="@bool/default_notif_live_monitor">true</bool>
+    <bool name="default_notif_show_meters" translatable="false" tools:keep="@bool/default_notif_show_meters">true</bool>
+    <bool name="default_notif_keep_pinned" translatable="false" tools:keep="@bool/default_notif_keep_pinned">true</bool>
 
     <!-- Backups -->
     <string name="default_backup_frequency" translatable="false">0</string>

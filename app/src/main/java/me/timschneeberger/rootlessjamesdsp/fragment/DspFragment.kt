@@ -3,6 +3,7 @@ package me.timschneeberger.rootlessjamesdsp.fragment
 import android.animation.LayoutTransition
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +22,7 @@ import me.timschneeberger.rootlessjamesdsp.databinding.FragmentDspBinding
 import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
@@ -35,15 +37,20 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     private lateinit var binding: FragmentDspBinding
     private var updateNoticeOnClick: (() -> Unit)? = null
     private var updateNoticeOnCloseClick: (() -> Unit)? = null
+
+    private var deviceProfilesAttached = false
+    private var advancedFragmentsAttached = false
+
     private val hudHandler = Handler(Looper.getMainLooper())
     private var lastHudStatus: String? = null
     private var lastHudMetrics: String? = null
     private var lastHudBypass: String? = null
     private var lastHudDrops: String? = null
+    private var lastHudDotState: Int = -1
     private val hudTick = object : Runnable {
         override fun run() {
             updateLiveHud()
-            hudHandler.postDelayed(this, 160L)
+            hudHandler.postDelayed(this, 180L)
         }
     }
 
@@ -55,6 +62,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     override fun onResume() {
         super.onResume()
         if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            RootlessAudioProcessorService.liveHudActive = true
             hudHandler.removeCallbacks(hudTick)
             hudHandler.post(hudTick)
         }
@@ -62,6 +70,9 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
 
     override fun onPause() {
         hudHandler.removeCallbacks(hudTick)
+        if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            RootlessAudioProcessorService.liveHudActive = false
+        }
         super.onPause()
     }
 
@@ -81,6 +92,23 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         val clip = RootlessAudioProcessorService.liveClipping
         val underruns = RootlessAudioProcessorService.liveUnderruns
 
+        val dotState = when {
+            bypassed -> 2
+            idle -> 1
+            else -> 0
+        }
+        if (dotState != lastHudDotState) {
+            lastHudDotState = dotState
+            val ctx = requireContext()
+            val dotColor = when (dotState) {
+                2 -> ctx.resolveColorAttribute(com.google.android.material.R.attr.colorSecondary)
+                1 -> ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOutline)
+                else -> ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+            }
+            binding.hudStatusDot.backgroundTintList = ColorStateList.valueOf(dotColor)
+            binding.hudStatusText.setTextColor(dotColor)
+        }
+
         val statusStr = when {
             bypassed -> getString(R.string.hud_status_bypassed)
             idle -> getString(R.string.hud_status_idle)
@@ -91,7 +119,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             binding.hudStatusText.text = statusStr
         }
 
-        val dropsStr = "• $underruns drops"
+        val dropsStr = "· $underruns drops"
         if (dropsStr != lastHudDrops) {
             lastHudDrops = dropsStr
             binding.hudUnderrunBadge.text = dropsStr
@@ -111,9 +139,9 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         val srStr = if (sr > 0) {
             if (sr % 1000 == 0) "${sr / 1000}k" else String.format(Locale.ENGLISH, "%.1fk", sr / 1000f)
         } else "--k"
-        val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.1fms", lat) else "--ms"
-        val peakStr = if (idle) "silent" else String.format(Locale.ENGLISH, "L %+.0f / R %+.0f dB", peakL, peakR)
-        val metricsStr = "$srStr • $latStr • $peakStr"
+        val latStr = if (lat > 0f) String.format(Locale.ENGLISH, "%.0fms", lat) else "--ms"
+        val peakStr = if (idle) "standby" else String.format(Locale.ENGLISH, "L %+.0f / R %+.0f dB", peakL, peakR)
+        val metricsStr = "$srStr · $latStr · $peakStr"
         if (metricsStr != lastHudMetrics) {
             lastHudMetrics = metricsStr
             binding.hudMetricsText.text = metricsStr
@@ -155,74 +183,31 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             prefsApp.set(R.string.key_appearance_advanced_mode, true)
         }
 
-        // Should show notice?
-        Timber.e(Locale.getDefault().language.toString())
         binding.translationNotice.isVisible =
-           prefsVar.get<Long>(R.string.key_snooze_translation_notice) < (System.currentTimeMillis() / 1000L) &&
-                    !Locale.getDefault().language.equals("en")
+            prefsVar.get<Long>(R.string.key_snooze_translation_notice) < (System.currentTimeMillis() / 1000L) &&
+                !Locale.getDefault().language.equals("en")
         binding.updateNotice.isVisible = false
 
         val transition = LayoutTransition()
         transition.enableTransitionType(LayoutTransition.CHANGING)
         binding.cardContainer.layoutTransition = transition
 
-        childFragmentManager.beginTransaction()
-            .replace(R.id.card_device_profiles, DeviceProfilesCardFragment.newInstance())
-            .replace(
-                R.id.card_output_control, PreferenceGroupFragment.newInstance(Constants.PREF_OUTPUT,
-                    R.xml.dsp_output_control_preferences
-                ))
-            .replace(
-                R.id.card_compressor, PreferenceGroupFragment.newInstance(Constants.PREF_COMPANDER,
-                    R.xml.dsp_compander_preferences
-                ))
-            .replace(
-                R.id.card_bass, PreferenceGroupFragment.newInstance(Constants.PREF_BASS,
-                    R.xml.dsp_bass_preferences
-                ))
-            .replace(
-                R.id.card_eq, PreferenceGroupFragment.newInstance(Constants.PREF_EQ,
-                    R.xml.dsp_equalizer_preferences
-                ))
-            .replace(
-                R.id.card_peq, PreferenceGroupFragment.newInstance(Constants.PREF_PEQ,
-                    R.xml.dsp_parametriceq_preferences
-                ))
-            .replace(
-                R.id.card_geq, PreferenceGroupFragment.newInstance(Constants.PREF_GEQ,
-                    R.xml.dsp_graphiceq_preferences
-                ))
-            .replace(
-                R.id.card_ddc, PreferenceGroupFragment.newInstance(Constants.PREF_DDC,
-                    R.xml.dsp_ddc_preferences
-                ))
-            .replace(
-                R.id.card_convolver, PreferenceGroupFragment.newInstance(Constants.PREF_CONVOLVER,
-                    R.xml.dsp_convolver_preferences
-                ))
-            .replace(
-                R.id.card_liveprog, PreferenceGroupFragment.newInstance(Constants.PREF_LIVEPROG,
-                    R.xml.dsp_liveprog_preferences
-                ))
-            .replace(
-                R.id.card_tube, PreferenceGroupFragment.newInstance(Constants.PREF_TUBE,
-                    R.xml.dsp_tube_preferences
-                ))
-            .replace(
-                R.id.card_stereowide, PreferenceGroupFragment.newInstance(Constants.PREF_STEREOWIDE,
-                    R.xml.dsp_stereowide_preferences
-                ))
-            .replace(
-                R.id.card_crossfeed, PreferenceGroupFragment.newInstance(Constants.PREF_CROSSFEED,
-                    R.xml.dsp_crossfeed_preferences
-                ))
-            .replace(
-                R.id.card_reverb, PreferenceGroupFragment.newInstance(Constants.PREF_REVERB,
-                    R.xml.dsp_reverb_preferences
-                ))
-            .commit()
+        // Attach ONLY the core 7 Easy-mode DSP cards at startup (cuts cold-start RecyclerViews in half!)
+        val tx = childFragmentManager.beginTransaction()
+        if (childFragmentManager.findFragmentById(R.id.card_output_control) == null) {
+            tx.replace(R.id.card_output_control, PreferenceGroupFragment.newInstance(Constants.PREF_OUTPUT, R.xml.dsp_output_control_preferences))
+                .replace(R.id.card_bass, PreferenceGroupFragment.newInstance(Constants.PREF_BASS, R.xml.dsp_bass_preferences))
+                .replace(R.id.card_peq, PreferenceGroupFragment.newInstance(Constants.PREF_PEQ, R.xml.dsp_parametriceq_preferences))
+                .replace(R.id.card_convolver, PreferenceGroupFragment.newInstance(Constants.PREF_CONVOLVER, R.xml.dsp_convolver_preferences))
+                .replace(R.id.card_tube, PreferenceGroupFragment.newInstance(Constants.PREF_TUBE, R.xml.dsp_tube_preferences))
+                .replace(R.id.card_stereowide, PreferenceGroupFragment.newInstance(Constants.PREF_STEREOWIDE, R.xml.dsp_stereowide_preferences))
+                .replace(R.id.card_crossfeed, PreferenceGroupFragment.newInstance(Constants.PREF_CROSSFEED, R.xml.dsp_crossfeed_preferences))
+        }
+        deviceProfilesAttached = childFragmentManager.findFragmentById(R.id.card_device_profiles) != null
+        advancedFragmentsAttached = childFragmentManager.findFragmentById(R.id.card_compressor) != null
+        tx.commit()
 
-        // Load initial preferences
+        // Apply visibility and lazily attach optional/studio fragments only when enabled
         arrayOf(
             R.string.key_device_profiles_enable,
             R.string.key_appearance_advanced_mode,
@@ -233,14 +218,38 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         return binding.root
     }
 
+    private fun ensureDeviceProfilesAttached() {
+        if (deviceProfilesAttached || !isAdded) return
+        deviceProfilesAttached = true
+        childFragmentManager.beginTransaction()
+            .replace(R.id.card_device_profiles, DeviceProfilesCardFragment.newInstance())
+            .commitAllowingStateLoss()
+    }
+
+    private fun ensureAdvancedFragmentsAttached() {
+        if (advancedFragmentsAttached || !isAdded) return
+        advancedFragmentsAttached = true
+        childFragmentManager.beginTransaction()
+            .replace(R.id.card_compressor, PreferenceGroupFragment.newInstance(Constants.PREF_COMPANDER, R.xml.dsp_compander_preferences))
+            .replace(R.id.card_eq, PreferenceGroupFragment.newInstance(Constants.PREF_EQ, R.xml.dsp_equalizer_preferences))
+            .replace(R.id.card_geq, PreferenceGroupFragment.newInstance(Constants.PREF_GEQ, R.xml.dsp_graphiceq_preferences))
+            .replace(R.id.card_ddc, PreferenceGroupFragment.newInstance(Constants.PREF_DDC, R.xml.dsp_ddc_preferences))
+            .replace(R.id.card_liveprog, PreferenceGroupFragment.newInstance(Constants.PREF_LIVEPROG, R.xml.dsp_liveprog_preferences))
+            .replace(R.id.card_reverb, PreferenceGroupFragment.newInstance(Constants.PREF_REVERB, R.xml.dsp_reverb_preferences))
+            .commitAllowingStateLoss()
+    }
+
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
-        when(key) {
+        if (!::binding.isInitialized) return
+        when (key) {
             getString(R.string.key_device_profiles_enable) -> {
-                (binding.cardDeviceProfiles.parent as ViewGroup).isVisible =
-                    prefsApp.get<Boolean>(R.string.key_device_profiles_enable)
+                val enabled = prefsApp.get<Boolean>(R.string.key_device_profiles_enable)
+                if (enabled) ensureDeviceProfilesAttached()
+                (binding.cardDeviceProfiles.parent as ViewGroup).isVisible = enabled
             }
             getString(R.string.key_appearance_advanced_mode) -> {
                 val showAdvanced = prefsApp.get<Boolean>(R.string.key_appearance_advanced_mode)
+                if (showAdvanced) ensureAdvancedFragmentsAttached()
                 listOf(
                     binding.cardCompressor,
                     binding.cardEq,
@@ -258,7 +267,6 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
 
     private fun hideTranslationNotice() {
         binding.translationNotice.isVisible = false
-        // Set timer +1y
         prefsVar.set<Long>(R.string.key_snooze_translation_notice, (System.currentTimeMillis() / 1000L) + 31536000L)
     }
 
@@ -284,8 +292,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
                 childFragmentManager.beginTransaction()
                     .replace(id, newFragment)
                     .commitAllowingStateLoss()
-            }
-            catch(ex: IllegalStateException) {
+            } catch (ex: IllegalStateException) {
                 Timber.e("Failed to restart fragment")
                 Timber.i(ex)
             }

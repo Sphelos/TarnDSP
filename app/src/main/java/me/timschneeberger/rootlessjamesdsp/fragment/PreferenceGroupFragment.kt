@@ -40,6 +40,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.AudioSampleRateDetector
 import me.timschneeberger.rootlessjamesdsp.utils.AutoEqImpulseGenerator
 import me.timschneeberger.rootlessjamesdsp.utils.ConvolverSampleRateFiles
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
@@ -152,7 +153,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         val args = requireArguments()
         preferenceManager.sharedPreferencesName = args.getString(BUNDLE_PREF_NAME)
         @Suppress("DEPRECATION")
-        preferenceManager.sharedPreferencesMode = Context.MODE_MULTI_PROCESS
+        preferenceManager.sharedPreferencesMode = if (isRootless()) Context.MODE_PRIVATE else Context.MODE_MULTI_PROCESS
         addPreferencesFromResource(args.getInt(BUNDLE_XML_RES))
 
         requireContext().registerLocalReceiver(receiver, IntentFilter().apply {
@@ -430,7 +431,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         convolverStatusUpdater = null
         super.onDestroy()
         requireContext().unregisterLocalReceiver(receiver)
-        prefsApp.unregisterOnSharedPreferenceChangeListener(listener)
+        prefsApp.unregisterOnSharedPreferenceChangeListener(listenerApp)
         preferenceManager.sharedPreferences?.unregisterOnSharedPreferenceChangeListener(listener)
     }
 

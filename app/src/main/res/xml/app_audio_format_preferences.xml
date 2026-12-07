@@ -1,15 +1,56 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:android="http://schemas.android.com/apk/res/android">
-    <PreferenceCategory app:title="@string/audio_format_section_header"
+
+    <PreferenceCategory
+        app:title="@string/notif_monitor_section_header"
         app:iconSpaceReserved="false">
-        <ListPreference
-            app:key="@string/key_audioformat_encoding"
-            app:title="@string/audio_format_encoding"
-            app:entries="@array/audio_format_encodings"
-            app:entryValues="@array/audio_format_encodings_values"
-            app:useSimpleSummaryProvider="true"
-            app:defaultValue="@string/default_audioformat_encoding"
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_live_monitor"
+            android:defaultValue="@bool/default_notif_live_monitor"
+            android:title="@string/notif_live_monitor_title"
+            android:summary="@string/notif_live_monitor_summary"
             app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_show_meters"
+            android:defaultValue="@bool/default_notif_show_meters"
+            android:dependency="@string/key_notif_live_monitor"
+            android:title="@string/notif_show_meters_title"
+            android:summary="@string/notif_show_meters_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_notif_keep_pinned"
+            android:defaultValue="@bool/default_notif_keep_pinned"
+            android:title="@string/notif_keep_pinned_title"
+            android:summary="@string/notif_keep_pinned_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:title="@string/settings_smart_bypass_header"
+        app:iconSpaceReserved="false">
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_audioformat_bypass_games"
+            android:defaultValue="@bool/default_audioformat_bypass_games"
+            android:title="@string/audio_format_bypass_games"
+            android:summary="@string/audio_format_bypass_games_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_audioformat_bypass_speaker"
+            android:defaultValue="@bool/default_audioformat_bypass_speaker"
+            android:title="@string/audio_format_bypass_speaker"
+            android:summary="@string/audio_format_bypass_speaker_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:title="@string/settings_engine_header"
+        app:iconSpaceReserved="false">
+
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
             android:key="@string/key_audioformat_buffersize"
             android:title="@string/audio_format_buffer_size"
@@ -25,19 +66,35 @@
             app:showSeekBarValue="true"
             app:iconSpaceReserved="false"/>
 
-        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_audioformat_bypass_games"
-            android:defaultValue="@bool/default_audioformat_bypass_games"
-            android:title="@string/audio_format_bypass_games"
-            android:summary="@string/audio_format_bypass_games_summary"
+        <ListPreference
+            app:key="@string/key_audioformat_encoding"
+            app:title="@string/audio_format_encoding"
+            app:entries="@array/audio_format_encodings"
+            app:entryValues="@array/audio_format_encodings_values"
+            app:useSimpleSummaryProvider="true"
+            app:defaultValue="@string/default_audioformat_encoding"
             app:iconSpaceReserved="false" />
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_audioformat_bypass_speaker"
-            android:defaultValue="@bool/default_audioformat_bypass_speaker"
-            android:title="@string/audio_format_bypass_speaker"
-            android:summary="@string/audio_format_bypass_speaker_summary"
+            app:key="@string/key_powersave_suspend"
+            app:title="@string/powersave_suspend"
+            app:defaultValue="@bool/default_powersave_suspend"
+            app:summaryOff="@string/powersave_suspend_off"
+            app:summaryOn="@string/powersave_suspend_on"
             app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_audioformat_optimization_benchmark"
+            android:defaultValue="@bool/default_audioformat_optimization_benchmark"
+            android:title="@string/audio_format_optimization_benchmark"
+            android:summary="@string/audio_format_optimization_benchmark_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="@string/key_audioformat_optimization_refresh"
+            android:title="@string/audio_format_optimization_refresh"
+            android:dependency="@string/key_audioformat_optimization_benchmark"
+            app:iconSpaceReserved="false"/>
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -66,25 +123,6 @@
             android:title="@string/audio_format_enhanced_processing_info_title"
             android:summary="@string/audio_format_enhanced_processing_info"
             app:iconSpaceReserved="false"/>
-
     </PreferenceCategory>
 
-    <PreferenceCategory
-        android:title="@string/audio_format_optimization_header"
-        app:iconSpaceReserved="false">
-
-        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
-            android:key="@string/key_audioformat_optimization_benchmark"
-            android:defaultValue="@bool/default_audioformat_optimization_benchmark"
-            android:title="@string/audio_format_optimization_benchmark"
-            android:summary="@string/audio_format_optimization_benchmark_summary"
-            app:iconSpaceReserved="false" />
-
-        <Preference
-            android:key="@string/key_audioformat_optimization_refresh"
-            android:title="@string/audio_format_optimization_refresh"
-            android:dependency="@string/key_audioformat_optimization_benchmark"
-            app:iconSpaceReserved="false"/>
-
-    </PreferenceCategory>
 </PreferenceScreen>

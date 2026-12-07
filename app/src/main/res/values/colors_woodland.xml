@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matte architectural palette: Sage Porcelain (#EDEED7, #748E7C, #A3B7A7, #CEDBCB, #AB9C7A) — Light -->
+<resources>
+    <color name="woodland_primary">#385841</color>
+    <color name="woodland_onPrimary">#F4F6EA</color>
+    <color name="woodland_primaryContainer">#CEDBCB</color>
+    <color name="woodland_onPrimaryContainer">#16291D</color>
+    <color name="woodland_secondary">#748E7C</color>
+    <color name="woodland_onSecondary">#FFFFFF</color>
+    <color name="woodland_secondaryContainer">#D8E4DA</color>
+    <color name="woodland_onSecondaryContainer">#203527</color>
+    <color name="woodland_tertiary">#8B7D5E</color>
+    <color name="woodland_onTertiary">#FFFFFF</color>
+    <color name="woodland_tertiaryContainer">#E8DFCA</color>
+    <color name="woodland_onTertiaryContainer">#2D2616</color>
+    <color name="woodland_background">#EDEED7</color>
+    <color name="woodland_onBackground">#17241D</color>
+    <color name="woodland_surface">#E4E6CF</color>
+    <color name="woodland_onSurface">#17241D</color>
+    <color name="woodland_surfaceVariant">#D7DFCE</color>
+    <color name="woodland_onSurfaceVariant">#495D50</color>
+    <color name="woodland_surfaceContainerHigh">#CEDBCB</color>
+    <color name="woodland_outline">#748E7C</color>
+    <color name="woodland_outlineVariant">#BDC9B9</color>
+    <color name="woodland_inverseOnSurface">#E9EFE8</color>
+    <color name="woodland_inverseSurface">#1D3228</color>
+    <color name="woodland_primaryInverse">#699B7A</color>
+    <color name="woodland_elevationOverlay">#385841</color>
+</resources>

@@ -20,6 +20,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.Process
 import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
@@ -79,6 +80,41 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private lateinit var mediaProjectionManager: MediaProjectionManager
     private lateinit var notificationManager: NotificationManager
     private lateinit var audioManager: AudioManager
+    private var powerManager: PowerManager? = null
+
+    // Cheap, screen-aware live notification monitor (1 Hz only when playing + screen ON)
+    @Volatile
+    private var notifLiveMonitor = true
+    @Volatile
+    private var notifShowMeters = true
+    @Volatile
+    private var isScreenInteractive = true
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val liveNotifTick: Runnable = object : Runnable {
+        override fun run() {
+            if (isServiceDisposing || !isRunning || !notifLiveMonitor || !isScreenInteractive) {
+                return
+            }
+            ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions)
+            if (!liveIdleGated) {
+                mainHandler.postDelayed(this, LIVE_NOTIF_INTERVAL_MS)
+            }
+        }
+    }
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    isScreenInteractive = false
+                    mainHandler.removeCallbacks(liveNotifTick)
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    isScreenInteractive = true
+                    scheduleLiveNotifIfNeeded(immediate = true)
+                }
+            }
+        }
+    }
 
     // Media projection token
     private var mediaProjection: MediaProjection? = null
@@ -158,6 +194,15 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         audioManager = getSystemService<AudioManager>()!!
         mediaProjectionManager = getSystemService<MediaProjectionManager>()!!
         notificationManager = getSystemService<NotificationManager>()!!
+        powerManager = getSystemService<PowerManager>()
+        isScreenInteractive = powerManager?.isInteractive ?: true
+        registerReceiver(
+            screenStateReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }
+        )
 
         // Setup session manager
         sessionManager = RootlessSessionManager(this)
@@ -186,6 +231,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         loadFromPreferences(getString(R.string.key_session_exclude_restricted))
         loadFromPreferences(getString(R.string.key_audioformat_bypass_games))
         loadFromPreferences(getString(R.string.key_audioformat_bypass_speaker))
+        loadFromPreferences(getString(R.string.key_notif_live_monitor))
+        loadFromPreferences(getString(R.string.key_notif_show_meters))
+        loadFromPreferences(getString(R.string.key_notif_keep_pinned))
 
         routingObserver.registerOnRoutingChangeListener(routingCallback)
 
@@ -269,6 +317,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     override fun onDestroy() {
         isServiceDisposing = true
         liveBypassed = false
+        mainHandler.removeCallbacks(liveNotifTick)
+        try { unregisterReceiver(screenStateReceiver) } catch (_: Exception) {}
+        ServiceNotificationHelper.resetCache()
 
         // Stop recording and release engine
         stopRecording()
@@ -475,6 +526,34 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 Timber.d("Bypass speaker set to $bypassSpeaker")
                 applyEffectiveBypassState()
             }
+            getString(R.string.key_notif_live_monitor) -> {
+                notifLiveMonitor = preferences.get<Boolean>(R.string.key_notif_live_monitor)
+                scheduleLiveNotifIfNeeded(immediate = true, force = true)
+            }
+            getString(R.string.key_notif_show_meters) -> {
+                notifShowMeters = preferences.get<Boolean>(R.string.key_notif_show_meters)
+                scheduleLiveNotifIfNeeded(immediate = true, force = true)
+            }
+            getString(R.string.key_notif_keep_pinned) -> {
+                if (!isServiceDisposing) {
+                    ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = true)
+                }
+            }
+        }
+    }
+
+    private fun scheduleLiveNotifIfNeeded(immediate: Boolean = false, force: Boolean = false) {
+        mainHandler.removeCallbacks(liveNotifTick)
+        if (isServiceDisposing) return
+        if (force) {
+            ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = true)
+        }
+        if (notifLiveMonitor && isScreenInteractive && isRunning && !liveIdleGated) {
+            if (immediate) {
+                mainHandler.post(liveNotifTick)
+            } else {
+                mainHandler.postDelayed(liveNotifTick, LIVE_NOTIF_INTERVAL_MS)
+            }
         }
     }
 
@@ -615,10 +694,16 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         }
                         silentFramesAccum = 0
                         silenceGated = false
+                        val wasActive = !liveIdleGated
                         liveIdleGated = true
                         livePeakLeftDb = -96f
                         livePeakRightDb = -96f
                         liveClipping = false
+                        if (wasActive && notifLiveMonitor && isScreenInteractive) {
+                            mainHandler.post {
+                                ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions)
+                            }
+                        }
 
                         try {
                             idleLock.withLock {
@@ -696,13 +781,22 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                                     track.pause()
                                     track.flush()
                                 }
+                                if (notifLiveMonitor && isScreenInteractive) {
+                                    mainHandler.post {
+                                        ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions)
+                                    }
+                                }
                             }
                             continue
                         }
                     } else {
+                        val wasIdle = liveIdleGated
                         silentFramesAccum = 0
                         silenceGated = false
                         liveIdleGated = false
+                        if (wasIdle && notifLiveMonitor && isScreenInteractive) {
+                            scheduleLiveNotifIfNeeded(immediate = true)
+                        }
                     }
 
                     // Resume track if paused/stopped
@@ -719,8 +813,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     val writeBuf = if (processed) outBuf else inBuf
                     val writeBytes = framesRead * frameSizeBytes
 
-                    // Decimated live peak/clip meter (~20-25 Hz updates, zero allocations)
-                    if ((++telemetryCounter and 1) == 0) {
+                    // Decimated live peak/clip meter (~20-25 Hz), ONLY computed when HUD or live notification is watching!
+                    val needTelemetry = liveHudActive || (notifLiveMonitor && notifShowMeters && isScreenInteractive)
+                    if (needTelemetry && (++telemetryCounter and 1) == 0) {
                         var peakL = 0f
                         var peakR = 0f
                         val samples = framesRead * 2
@@ -932,8 +1027,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
     companion object {
         const val SESSION_LOSS_MAX_RETRIES = 1
+        private const val LIVE_NOTIF_INTERVAL_MS = 1000L
 
-        // Live telemetry for HUD / Quick Tile (lock-free volatile reads)
+        // Live telemetry for HUD / Quick Tile / Live Notification (lock-free volatile reads)
+        @Volatile var liveHudActive: Boolean = false
         @Volatile var livePeakLeftDb: Float = -96f
         @Volatile var livePeakRightDb: Float = -96f
         @Volatile var liveClipping: Boolean = false

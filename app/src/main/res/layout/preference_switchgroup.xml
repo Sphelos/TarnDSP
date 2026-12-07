@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:minHeight="?android:attr/listPreferredItemHeightSmall"
+    android:minHeight="52dp"
     android:gravity="center_vertical"
-    android:paddingStart="?android:attr/listPreferredItemPaddingStart"
-    android:paddingEnd="?android:attr/listPreferredItemPaddingEnd"
+    android:paddingStart="16dp"
+    android:paddingEnd="14dp"
     android:background="?android:attr/selectableItemBackground"
     android:foreground="@drawable/ripple_rounded"
     android:clipToPadding="false"
@@ -17,20 +17,21 @@
         android:id="@+id/icon_frame"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:minWidth="28dp"
+        android:minWidth="24dp"
         android:gravity="center"
         android:orientation="horizontal"
-        android:layout_marginEnd="?android:attr/listPreferredItemPaddingStart"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp">
+        android:layout_marginEnd="14dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@android:id/icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
             android:layout_gravity="center"
-            app:maxWidth="24dp"
-            app:maxHeight="24dp"/>
+            android:alpha="0.86"
+            app:maxWidth="21dp"
+            app:maxHeight="21dp" />
 
     </LinearLayout>
 
@@ -38,8 +39,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:paddingTop="16dp"
-        android:paddingBottom="16dp">
+        android:paddingTop="13dp"
+        android:paddingBottom="13dp">
 
         <TextView
             android:id="@android:id/title"
@@ -47,6 +48,7 @@
             android:layout_height="wrap_content"
             android:singleLine="true"
             android:textAppearance="?android:attr/textAppearanceListItem"
+            android:textSize="15sp"
             android:ellipsize="marquee"
             tools:text="Title" />
 
@@ -72,8 +74,8 @@
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:gravity="end|center_vertical"
-        android:paddingStart="16dp"
+        android:paddingStart="12dp"
         android:paddingEnd="0dp"
-        android:orientation="vertical"/>
+        android:orientation="vertical" />
 
 </LinearLayout>

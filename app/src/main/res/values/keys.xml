@@ -9,6 +9,7 @@
     <string name="key_reset_proc_mode_fix_applied" translatable="false">reset_proc_mode_fix_applied</string>
     <string name="key_is_activity_active" translatable="false">is_activity_active</string>
     <string name="key_is_app_compat_activity_active" translatable="false">is_app_compat_activity_active</string>
+    <string name="key_assets_installed_version" translatable="false">assets_installed_version</string>
 
     <!-- Internal DSP -->
     <string name="key_powered_on" translatable="false">powered_on</string>
@@ -50,10 +51,22 @@
     <string name="key_appearance_theme_mode" translatable="false">appearance_theme_mode</string>
     <string name="key_appearance_pure_black" translatable="false">appearance_pure_black</string>
     <string name="key_appearance_app_theme" translatable="false">appearance_app_theme</string>
+    <string name="key_appearance_custom_edit" translatable="false">appearance_custom_edit</string>
+    <string name="key_custom_theme_accent" translatable="false">custom_theme_accent</string>
+    <string name="key_custom_theme_secondary" translatable="false">custom_theme_secondary</string>
+    <string name="key_custom_theme_canvas" translatable="false">custom_theme_canvas</string>
+    <string name="key_custom_theme_saved_presets" translatable="false">custom_theme_saved_presets</string>
+    <string name="key_appearance_bg_texture" translatable="false">appearance_bg_texture</string>
+    <string name="key_appearance_bg_texture_intensity" translatable="false">appearance_bg_texture_intensity</string>
     <string name="key_appearance_nav_hide" translatable="false">appearance_nav_hide</string>
     <string name="key_appearance_show_icons" translatable="false">appearance_show_icons</string>
     <string name="key_appearance_mono_font" translatable="false">appearance_mono_font</string>
     <string name="key_appearance_advanced_mode" translatable="false">appearance_advanced_mode</string>
+
+    <!-- Live Notification Monitor -->
+    <string name="key_notif_live_monitor" translatable="false">notif_live_monitor</string>
+    <string name="key_notif_show_meters" translatable="false">notif_show_meters</string>
+    <string name="key_notif_keep_pinned" translatable="false">notif_keep_pinned</string>
 
     <!-- Backups -->
     <string name="key_backup_frequency" translatable="false">backup_frequency</string>

@@ -55,6 +55,32 @@
         <item>2</item>
     </string-array>
 
+    <string-array name="bg_texture_styles" translatable="false">
+        <item>@string/bg_texture_none</item>
+        <item>@string/bg_texture_marble</item>
+        <item>@string/bg_texture_film</item>
+        <item>@string/bg_texture_rock</item>
+    </string-array>
+
+    <string-array name="bg_texture_styles_values" translatable="false">
+        <item>none</item>
+        <item>marble</item>
+        <item>film</item>
+        <item>rock</item>
+    </string-array>
+
+    <string-array name="bg_texture_intensities" translatable="false">
+        <item>@string/bg_texture_intensity_subtle</item>
+        <item>@string/bg_texture_intensity_balanced</item>
+        <item>@string/bg_texture_intensity_expressive</item>
+    </string-array>
+
+    <string-array name="bg_texture_intensities_values" translatable="false">
+        <item>subtle</item>
+        <item>balanced</item>
+        <item>expressive</item>
+    </string-array>
+
     <string-array name="audio_format_encodings" translatable="false">
         <item>@string/audio_format_encoding_int16</item>
         <item>@string/audio_format_encoding_float</item>
