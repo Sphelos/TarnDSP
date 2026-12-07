@@ -57,6 +57,18 @@
                 app:checkboxVisible="true"
                 app:cardMargin="8dp" />
 
+            <me.timschneeberger.rootlessjamesdsp.view.Card
+                android:id="@+id/privacy_device_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:titleText="@string/onboarding_perm_diag_device"
+                app:bodyText="@string/onboarding_perm_diag_device_caption"
+                app:iconCentered="true"
+                app:iconSrc="@drawable/ic_twotone_info_24dp"
+                app:iconTint="?attr/colorOnSurface"
+                app:checkboxVisible="true"
+                app:cardMargin="8dp" />
+
 
             <me.timschneeberger.rootlessjamesdsp.view.Card
                 android:layout_width="match_parent"

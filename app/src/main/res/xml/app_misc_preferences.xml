@@ -75,5 +75,18 @@
             android:summaryOn="@string/privacy_share_crash_reports_on"
             android:summaryOff="@string/privacy_share_crash_reports_off"
             app:iconSpaceReserved="false" />
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_crash_report_include_device"
+            android:dependency="@string/key_share_crash_reports"
+            android:defaultValue="@bool/default_crash_report_include_device"
+            android:title="@string/privacy_crash_include_device"
+            android:summaryOn="@string/privacy_crash_include_device_on"
+            android:summaryOff="@string/privacy_crash_include_device_off"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="@string/key_crash_report_preview"
+            android:title="@string/privacy_crash_preview"
+            android:summary="@string/privacy_crash_preview_summary"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 </PreferenceScreen>

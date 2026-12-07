@@ -18,3 +18,6 @@ local.properties
 /hidden-refine-api/build/
 /app/src/main/cpp/libjamesdsp/Main/DSPManager/.idea
 /app/src/main/cpp/libjamesdsp/Main/DSPManager/DSPManager.iml
+tools/crash-worker/wrangler.local.toml
+.kotlin/
+tools/crash-worker/.wrangler/

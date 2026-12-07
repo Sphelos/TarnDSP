@@ -14,6 +14,8 @@
     <bool name="default_is_activity_active" translatable="false" tools:keep="@bool/default_is_activity_active">false</bool>
     <bool name="default_is_app_compat_activity_active" translatable="false" tools:keep="@bool/default_is_app_compat_activity_active">false</bool>
     <integer name="default_assets_installed_version" translatable="false" tools:keep="@integer/default_assets_installed_version">0</integer>
+    <bool name="default_crash_report_prompt_shown" translatable="false" tools:keep="@bool/default_crash_report_prompt_shown">false</bool>
+    <integer name="default_crash_last_native_ts" translatable="false" tools:keep="@integer/default_crash_last_native_ts">0</integer>
 
     <!-- Internal DSP -->
     <bool name="default_powered_on" translatable="false" tools:keep="@bool/default_powered_on">true</bool>
@@ -21,7 +23,8 @@
     <string name="default_benchmark_c1" translatable="false" tools:keep="@string/default_benchmark_c0" />
 
     <!-- Settings -->
-    <bool name="default_share_crash_reports" translatable="false">true</bool>
+    <bool name="default_share_crash_reports" translatable="false" tools:keep="@bool/default_share_crash_reports">false</bool>
+    <bool name="default_crash_report_include_device" translatable="false" tools:keep="@bool/default_crash_report_include_device">false</bool>
     <string name="default_network_autoeq_api_url" translatable="false">https://aeq.timschneeberger.me/</string>
     <bool name="default_session_exclude_restricted">true</bool>
     <string name="default_app_filter_mode" translatable="false" tools:keep="@string/default_app_filter_mode">blacklist</string>

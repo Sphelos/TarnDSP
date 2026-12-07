@@ -15,6 +15,7 @@ import me.timschneeberger.rootlessjamesdsp.flavor.CrashlyticsImpl
 import me.timschneeberger.rootlessjamesdsp.preference.IconPreference
 import me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.CrashReportManager
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.AssetManagerExtensions.installPrivateAssets
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showAlert
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showYesNoAlert
@@ -29,7 +30,9 @@ class SettingsMiscFragment : SettingsBaseFragment() {
 
     private val autoStartNotify by lazy { findPreference<MaterialSwitchPreference>(getString(R.string.key_autostart_prompt_at_boot)) }
     private val repairAssets by lazy { findPreference<Preference>(getString(R.string.key_troubleshooting_repair_assets)) }
-    private val crashReports by lazy { findPreference<Preference>(getString(R.string.key_share_crash_reports)) }
+    private val crashReports by lazy { findPreference<MaterialSwitchPreference>(getString(R.string.key_share_crash_reports)) }
+    private val crashIncludeDevice by lazy { findPreference<MaterialSwitchPreference>(getString(R.string.key_crash_report_include_device)) }
+    private val crashPreview by lazy { findPreference<Preference>(getString(R.string.key_crash_report_preview)) }
     private val aeqApiUrl by lazy { findPreference<EditTextPreference>(getString(R.string.key_network_autoeq_api_url)) }
     private val debugDatabase by lazy { findPreference<Preference>(getString(R.string.key_debug_database)) }
     private val permSkipPrompt by lazy { findPreference<IconPreference>(getString(R.string.key_misc_permission_skip_prompt)) }
@@ -43,7 +46,20 @@ class SettingsMiscFragment : SettingsBaseFragment() {
         setPreferencesFromResource(R.xml.app_misc_preferences, rootKey)
 
         crashReports?.setOnPreferenceChangeListener { _, newValue ->
-            CrashlyticsImpl.setCollectionEnabled(newValue as Boolean)
+            val enabled = newValue as Boolean
+            CrashlyticsImpl.setCollectionEnabled(enabled)
+            if (!enabled) {
+                crashIncludeDevice?.isChecked = false
+                preferences.set(R.string.key_crash_report_include_device, false)
+            } else {
+                CrashReportManager.triggerBackgroundFlush(requireContext())
+            }
+            true
+        }
+
+        crashPreview?.setOnPreferenceClickListener {
+            val includeDev = preferences.get<Boolean>(R.string.key_crash_report_include_device)
+            CrashReportManager.showSamplePreviewDialog(requireContext(), includeDev)
             true
         }
 
@@ -101,7 +117,7 @@ class SettingsMiscFragment : SettingsBaseFragment() {
 
         updatePermissionStates()
 
-        crashReports?.parent?.isVisible = !BuildConfig.FOSS_ONLY
+        crashReports?.parent?.isVisible = true
         debugDatabase?.parent?.isVisible = BuildConfig.DEBUG
         autoStartNotify?.isVisible = isRootless()
         permRestartSetup?.parent?.isVisible = isRootless()

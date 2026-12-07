@@ -1,0 +1,16 @@
+name = "tarndsp-crash"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+POW_ZERO_BITS = "16"
+
+# Create the KV namespace with:
+#   npx wrangler kv namespace create CRASH_KV
+# Then copy wrangler.toml.local or paste the returned id locally (never commit secrets).
+# Set the admin pull token with:
+#   npx wrangler secret put ADMIN_TOKEN
+[[kv_namespaces]]
+binding = "CRASH_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

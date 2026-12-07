@@ -10,6 +10,8 @@
     <string name="key_is_activity_active" translatable="false">is_activity_active</string>
     <string name="key_is_app_compat_activity_active" translatable="false">is_app_compat_activity_active</string>
     <string name="key_assets_installed_version" translatable="false">assets_installed_version</string>
+    <string name="key_crash_report_prompt_shown" translatable="false">crash_report_prompt_shown</string>
+    <string name="key_crash_last_native_ts" translatable="false">crash_last_native_ts</string>
 
     <!-- Internal DSP -->
     <string name="key_powered_on" translatable="false">powered_on</string>
@@ -28,6 +30,8 @@
 
     <!-- Settings -->
     <string name="key_share_crash_reports" translatable="false">share_crash_reports</string>
+    <string name="key_crash_report_include_device" translatable="false">crash_report_include_device</string>
+    <string name="key_crash_report_preview" translatable="false">crash_report_preview</string>
     <string name="key_network_autoeq_api_url" translatable="false">network_autoeq_api_url</string>
     <string name="key_session_exclude_restricted" translatable="false">session_exclude_restricted</string>
     <string name="key_app_filter_mode" translatable="false">app_filter_mode</string>

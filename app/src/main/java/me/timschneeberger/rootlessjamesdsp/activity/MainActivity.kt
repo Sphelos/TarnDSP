@@ -54,6 +54,7 @@ import me.timschneeberger.rootlessjamesdsp.service.RootAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.CrashReportManager
 import me.timschneeberger.rootlessjamesdsp.utils.Result
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.AssetManagerExtensions.installPrivateAssets
@@ -198,6 +199,15 @@ class MainActivity : BaseActivity() {
             })
             this.finish()
             return
+        }
+
+        // One-time opt-in crash reporting prompt for users who already finished onboarding
+        if (!firstBoot) {
+            binding.root.post {
+                if (!isFinishing && !isDestroyed) {
+                    CrashReportManager.showFirstRunPromptIfNeeded(this)
+                }
+            }
         }
 
         // Inflate bottom left menu

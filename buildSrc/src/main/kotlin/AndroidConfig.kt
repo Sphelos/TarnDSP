@@ -14,4 +14,5 @@ object AndroidConfig {
 
     // Set to "owner/repo" once published on GitHub (or override via -PgithubUpdateRepo=owner/repo)
     const val githubUpdateRepo = "Sphelos/TarnDSP"
+    const val crashReportUrl = "https://tarndsp-crash.sphelos.workers.dev/v1/crash"
 }

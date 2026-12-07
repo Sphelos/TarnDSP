@@ -35,6 +35,11 @@ android {
             "GITHUB_UPDATE_REPO",
             "\"${project.findProperty("githubUpdateRepo")?.toString()?.trim() ?: AndroidConfig.githubUpdateRepo}\""
         )
+        buildConfigField(
+            "String",
+            "CRASH_REPORT_URL",
+            "\"${project.findProperty("crashReportUrl")?.toString()?.trim() ?: AndroidConfig.crashReportUrl}\""
+        )
         buildConfigField("boolean", "PLUGIN", "false")
 
         externalNativeBuild {

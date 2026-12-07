@@ -324,8 +324,10 @@
     <string name="onboarding_perm_cast_caption">You need to explicitly grant this app permission to record audio content every time it launches.</string>
     <string name="onboarding_perm_missing_title">Runtime permissions not granted</string>
     <string name="onboarding_perm_missing">Please grant all requested runtime permissions to continue.\nIf you repeatedly denied the permissions, you need to grant them manually in the system settings.</string>
-    <string name="onboarding_perm_diag">Allow sending diagnostic reports</string>
-    <string name="onboarding_perm_diag_caption">This app submits crash reports and other diagnostic data, including information about other active applications, to allow me to detect and solve compatibility issues and bugs easier.</string>
+    <string name="onboarding_perm_diag">Auto-send anonymous crash reports</string>
+    <string name="onboarding_perm_diag_caption">Off by default. When enabled, sends only the crash trace so bugs can be fixed faster. No ads, no analytics, and no personal data.</string>
+    <string name="onboarding_perm_diag_device">Include device &amp; setup details</string>
+    <string name="onboarding_perm_diag_device_caption">Off by default. Optionally adds phone model, Android version, audio mode, and active DSP switches to crash reports.</string>
     <string name="onboarding_finish_header">JamesDSP is set-up!</string>
     <string name="onboarding_finish_caption">If you encounter any issues, please visit the troubleshooting options.</string>
 
@@ -442,9 +444,19 @@
     <string name="about_settings">About</string>
     <string name="about_settings_summary">Credits, support, updates</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_share_crash_reports">Share application crash reports</string>
-    <string name="privacy_share_crash_reports_on">Send crash reports to the developer</string>
-    <string name="privacy_share_crash_reports_off">Don\'t send crash reports to the developer</string>
+    <string name="privacy_share_crash_reports">Auto-send anonymous crash reports</string>
+    <string name="privacy_share_crash_reports_on">Automatically sends anonymized Java and native crash traces on next launch</string>
+    <string name="privacy_share_crash_reports_off">Off — no crash reports are sent</string>
+    <string name="privacy_crash_include_device">Include device &amp; setup details</string>
+    <string name="privacy_crash_include_device_on">Includes phone model, Android version, audio mode, and active DSP switches</string>
+    <string name="privacy_crash_include_device_off">Off — only TarnDSP version and the crash trace are sent</string>
+    <string name="privacy_crash_preview">Preview sample report</string>
+    <string name="privacy_crash_preview_summary">See the exact JSON data that would be sent if a crash happens</string>
+    <string name="privacy_crash_preview_title">Sample crash report</string>
+    <string name="crash_prompt_title">Help fix crashes?</string>
+    <string name="crash_prompt_body">TarnDSP can optionally send anonymous crash reports when something breaks. Everything is off by default, contains no personal data, and can be changed anytime in Settings → Misc.</string>
+    <string name="crash_prompt_save">Save choice</string>
+    <string name="crash_prompt_not_now">Keep off</string>
     <string name="credits">Credits</string>
     <string name="translators">Translators</string>
     <string name="credits_app">App &amp; rootless implementation developed by</string>
@@ -545,7 +557,7 @@
     <string name="settings_experimental_header">Experimental</string>
     <string name="shizuku_submix_title">Shizuku Submix mode</string>
     <string name="shizuku_submix_summary">Capture all media apps via Shizuku without Screen Share</string>
-    <string name="shizuku_submix_explainer">Routes media audio directly through Shizuku\'s AudioPolicy loopback instead of Android\'s Screen Share capture.\n\n• Works on unpatched Play Store Spotify and other apps that normally block audio capture.\n• Needs no Screen Share dialog and shows no casting icon in your status bar.\n• Hardware volume buttons, Bluetooth/USB/speaker switching, App Blocklist, and phone calls work normally.\n• Sleeps at 0% CPU after 3 seconds of silence and wakes automatically when playback starts.\n\nRequires Shizuku running in the background. After a phone reboot (before Shizuku is started again), TarnDSP automatically falls back to normal capture.</string>
+    <string name="shizuku_submix_explainer">Routes media audio directly through Shizuku\'s AudioPolicy loopback instead of Android\'s Screen Share capture.\n\n• Works on unpatched Play Store Spotify and other apps that normally block audio capture.\n• Needs no Screen Share dialog and shows no casting icon in your status bar.\n• Hardware volume buttons, Bluetooth/USB/speaker switching, App filter (Blacklist &amp; Exclusive), and phone calls work normally.\n• Sleeps at 0% CPU after 3 seconds of silence and wakes automatically when playback starts.\n\nRequires Shizuku running in the background. After a phone reboot (before Shizuku is started again), TarnDSP automatically falls back to normal capture.</string>
     <string name="shizuku_submix_unavailable">Shizuku is not running or permission not granted — falling back to normal capture</string>
     <string name="info_shizuku_submix_title">Shizuku Submix mode</string>
     <string name="info_shizuku_submix_body">Uses Shizuku\'s elevated audio capture to grab the master output stream directly.</string>

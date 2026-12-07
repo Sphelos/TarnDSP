@@ -393,14 +393,30 @@ class OnboardingFragment : Fragment() {
             if(!SdkCheck.isTiramisu) {
                 pageBinding.findViewById<View>(R.id.onboarding_notification_permission).visibility = View.GONE
             }
-            pageBinding.findViewById<Card>(R.id.privacy_card).apply {
-                isVisible = !BuildConfig.FOSS_ONLY
-                checkboxIsChecked = prefsApp.get(R.string.key_share_crash_reports)
-                setOnCheckChangedListener {
-                    Timber.d("Should share crash reports? $it")
-                    prefsApp.set(R.string.key_share_crash_reports, it)
+            val privacyDeviceCard = pageBinding.findViewById<Card>(R.id.privacy_device_card)
+            val crashEnabled = prefsApp.get<Boolean>(R.string.key_share_crash_reports)
+            privacyDeviceCard.apply {
+                isVisible = crashEnabled
+                checkboxIsChecked = crashEnabled && prefsApp.get<Boolean>(R.string.key_crash_report_include_device)
+                setOnCheckChangedListener { checked ->
+                    prefsApp.set(R.string.key_crash_report_include_device, checked)
                 }
             }
+            pageBinding.findViewById<Card>(R.id.privacy_card).apply {
+                isVisible = true
+                checkboxIsChecked = crashEnabled
+                setOnCheckChangedListener { checked ->
+                    Timber.d("Should share crash reports? $checked")
+                    prefsApp.set(R.string.key_share_crash_reports, checked)
+                    prefsVar.set(R.string.key_crash_report_prompt_shown, true)
+                    privacyDeviceCard.isVisible = checked
+                    if (!checked) {
+                        privacyDeviceCard.checkboxIsChecked = false
+                        prefsApp.set(R.string.key_crash_report_include_device, false)
+                    }
+                }
+            }
+            prefsVar.set(R.string.key_crash_report_prompt_shown, true)
         }
 
         // Hide next button because user should continue by choosing a setup method

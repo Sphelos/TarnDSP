@@ -4,6 +4,15 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
+## Unreleased (Next Update — v0.5.0) — Opt-In Anonymous Crash Reporter
+
+### Privacy-First Crash Reporting (100% Off by Default)
+- **Optional automatic crash reporting:** Captures unexpected app crashes (Java/Kotlin) and native audio engine crashes (Android 11+ tombstones) with zero third-party analytics SDKs. Off by default and asks once during first-time setup (or once on upgrade).
+- **Separate toggle for device & setup details:** Phone model, Android version, audio capture mode, and active DSP toggles are kept in a separate switch that is also **off by default** — when off, only TarnDSP's version and the scrubbed crash trace are sent.
+- **Full transparency & edge protection:** Preview the exact JSON payload anytime in *Settings → Misc → Privacy*. Reports are scrubbed for personal paths/IPs/emails on your phone and again at the Cloudflare edge collector (`tarndsp-crash.sphelos.workers.dev`) with Proof-of-Work anti-spam, strict size/rate limits, and automatic crash grouping.
+
+---
+
 ## v0.4.1 — Critical Crash Fixes, Real Game Bypass & Exclusive App Filter
 
 ### Stability & Sound Engine Fixes (18/18 Automated Audio & Concurrency Tests Passing)
