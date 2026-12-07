@@ -699,10 +699,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         }
                     } else {
                         silentFramesAccum = 0
-                        if (silenceGated) {
-                            silenceGated = false
-                            liveIdleGated = false
-                        }
+                        silenceGated = false
+                        liveIdleGated = false
                     }
 
                     // Resume track if paused/stopped
@@ -719,8 +717,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     val writeBuf = if (processed) outBuf else inBuf
                     val writeBytes = framesRead * frameSizeBytes
 
-                    // Decimated live peak/clip meter (~10-15 Hz updates, zero allocations)
-                    if ((++telemetryCounter and 3) == 0) {
+                    // Decimated live peak/clip meter (~20-25 Hz updates, zero allocations)
+                    if ((++telemetryCounter and 1) == 0) {
                         var peakL = 0f
                         var peakR = 0f
                         val samples = framesRead * 2
