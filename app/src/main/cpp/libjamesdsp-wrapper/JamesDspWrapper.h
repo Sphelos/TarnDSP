@@ -6,6 +6,7 @@
 typedef struct
 {
     void* dsp;
+    JavaVM* jvm;
     JNIEnv* env;
     jobject callbackInterface;
     jmethodID callbackOnLiveprogOutput;

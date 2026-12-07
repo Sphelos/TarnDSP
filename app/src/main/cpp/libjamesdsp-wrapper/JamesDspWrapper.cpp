@@ -85,6 +85,9 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *env, jobject obj, jobject callback)
 {
     auto* self = new JamesDspWrapper();
+    self->dsp = nullptr;
+    self->jvm = nullptr;
+    env->GetJavaVM(&self->jvm);
     self->callbackInterface = env->NewGlobalRef(callback);
     self->env = env;
 
@@ -92,6 +95,7 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *e
     if (callbackClass == nullptr)
     {
         LOGE("JamesDspWrapper::ctor: Cannot find callback class");
+        env->DeleteGlobalRef(self->callbackInterface);
         delete self;
         return 0;
     }
@@ -105,24 +109,24 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *e
                                                           "(ILjava/lang/String;Ljava/lang/String;)V");
         self->callbackOnVdcParseError = env->GetMethodID(callbackClass, "onVdcParseError",
                                                           "()V");
+        env->DeleteLocalRef(callbackClass);
         if (self->callbackOnLiveprogOutput == nullptr || self->callbackOnLiveprogExec == nullptr ||
             self->callbackOnLiveprogResult == nullptr || self->callbackOnVdcParseError == nullptr)
         {
             LOGE("JamesDspWrapper::ctor: Cannot find callback method");
+            env->DeleteGlobalRef(self->callbackInterface);
             delete self;
             return 0;
         }
     }
 
-
-    auto* _dsp = (JamesDSPLib*)malloc(sizeof(JamesDSPLib));
-    memset(_dsp, 0, sizeof(JamesDSPLib));
-
+    auto* _dsp = (JamesDSPLib*)calloc(1, sizeof(JamesDSPLib));
     if(!_dsp)
     {
         LOGE("JamesDspWrapper::ctor: Failed to allocate memory for libjamesdsp class object");
+        env->DeleteGlobalRef(self->callbackInterface);
         delete self;
-        return 1;
+        return 0;
     }
 
     JamesDSPGlobalMemoryAllocation();
@@ -133,9 +137,11 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_alloc(JNIEnv *e
         LOGE("JamesDspWrapper::ctor: JamesDSPGetMutexStatus returned false. "
                     "Cannot run safely in multi-threaded environment.");
         JamesDSPFree(_dsp);
+        free(_dsp);
         JamesDSPGlobalMemoryDeallocation();
+        env->DeleteGlobalRef(self->callbackInterface);
         delete self;
-        return 2;
+        return 0;
     }
 
     self->dsp = _dsp;
@@ -275,7 +281,7 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt24Pac
 
     auto input = env->GetBooleanArrayElements(inputObj, nullptr);
     auto output = env->GetBooleanArrayElements(outputObj, nullptr);
-    dsp->processInt24PackedMultiplexd(dsp, input, output, inputLength / 2);
+    dsp->processInt24PackedMultiplexd(dsp, input, output, inputLength / 6);
     env->ReleaseBooleanArrayElements(inputObj, input, JNI_ABORT);
     env->ReleaseBooleanArrayElements(outputObj, output, 0);
     return outputObj;
@@ -322,6 +328,50 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processFloat(JN
     env->ReleaseFloatArrayElements(outputObj, output, 0);
 }
 
+extern "C"
+JNIEXPORT void JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processFloatDirect(
+        JNIEnv *env, jobject obj, jlong self, jobject inputBuf, jobject outputBuf, jint frames)
+{
+    DECLARE_DSP_V
+    if (frames <= 0 || inputBuf == nullptr || outputBuf == nullptr)
+        return;
+
+    auto* input = static_cast<float*>(env->GetDirectBufferAddress(inputBuf));
+    auto* output = static_cast<float*>(env->GetDirectBufferAddress(outputBuf));
+    if (input == nullptr || output == nullptr)
+        return;
+
+    const jlong requiredBytes = static_cast<jlong>(frames) * 2 * static_cast<jlong>(sizeof(float));
+    if (env->GetDirectBufferCapacity(inputBuf) < requiredBytes ||
+        env->GetDirectBufferCapacity(outputBuf) < requiredBytes)
+        return;
+
+    dsp->processFloatMultiplexd(dsp, input, output, static_cast<size_t>(frames));
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16Direct(
+        JNIEnv *env, jobject obj, jlong self, jobject inputBuf, jobject outputBuf, jint frames)
+{
+    DECLARE_DSP_V
+    if (frames <= 0 || inputBuf == nullptr || outputBuf == nullptr)
+        return;
+
+    auto* input = static_cast<int16_t*>(env->GetDirectBufferAddress(inputBuf));
+    auto* output = static_cast<int16_t*>(env->GetDirectBufferAddress(outputBuf));
+    if (input == nullptr || output == nullptr)
+        return;
+
+    const jlong requiredBytes = static_cast<jlong>(frames) * 2 * static_cast<jlong>(sizeof(int16_t));
+    if (env->GetDirectBufferCapacity(inputBuf) < requiredBytes ||
+        env->GetDirectBufferCapacity(outputBuf) < requiredBytes)
+        return;
+
+    dsp->processInt16Multiplexd(dsp, input, output, static_cast<size_t>(frames));
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setLimiter(JNIEnv *env, jobject obj, jlong self, jfloat threshold, jfloat release)
 {
@@ -345,18 +395,18 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setMultiEqualiz
 {
     DECLARE_DSP_B
 
-    if(env->GetArrayLength(bands) != 30)
-    {
-        LOGE("JamesDspWrapper::setMultiEqualizer: Invalid EQ data. 30 semicolon-separated fields expected, "
-                      "found %d fields instead.", env->GetArrayLength(bands));
-        return false;
-    }
-
     if(bands == nullptr)
     {
         LOGW("JamesDspWrapper::setMultiEqualizer: EQ band pointer is NULL. Disabling EQ");
         MultimodalEqualizerDisable(dsp);
         return true;
+    }
+
+    if(env->GetArrayLength(bands) != 30)
+    {
+        LOGE("JamesDspWrapper::setMultiEqualizer: Invalid EQ data. 30 semicolon-separated fields expected, "
+                      "found %d fields instead.", env->GetArrayLength(bands));
+        return false;
     }
 
     if(enable)
@@ -408,18 +458,18 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setCompander(JN
 {
     DECLARE_DSP_B
 
+    if(bands == nullptr)
+    {
+        LOGW("JamesDspWrapper::setCompander: Compander band pointer is NULL. Disabling compander");
+        CompressorDisable(dsp);
+        return true;
+    }
+
     if(env->GetArrayLength(bands) != 14)
     {
         LOGE("JamesDspWrapper::setCompander: Invalid compander data. 14 semicolon-separated fields expected, "
              "found %d fields instead.", env->GetArrayLength(bands));
         return false;
-    }
-
-    if(bands == nullptr)
-    {
-        LOGW("JamesDspWrapper::setCompander: Compander band pointer is NULL. Disabling compander");
-        MultimodalEqualizerDisable(dsp);
-        return true;
     }
 
     if(enable)
@@ -533,6 +583,7 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setCrossfeed(JN
         memset(&dsp->advXF.bs2b, 0, sizeof(dsp->advXF.bs2b));
         BS2BInit(&dsp->advXF.bs2b[1], (unsigned int)dsp->fs, ((unsigned int)customFcut | ((unsigned int)customFeed << 16)));
         dsp->advXF.mode = 1;
+        dsp->advXF.customBs2b = 1;
     }
     else
     {
@@ -618,10 +669,7 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setLiveprog(JNI
     int ret = LiveProgStringParser(dsp, (char*)nativeString); // Ignore constness, libjamesdsp does not modify it
     env->ReleaseStringUTFChars(liveprogContent, nativeString);
 
-    // Workaround due to library bug
-    jdsp_unlock(dsp);
-
-    const char* errorString = NSEEL_code_getcodeerror(dsp->eel.vm);
+    const char* errorString = dsp->eel.vm ? NSEEL_code_getcodeerror(dsp->eel.vm) : nullptr;
     if(errorString != nullptr)
     {
         LOGW("JamesDspWrapper::setLiveprog: NSEEL_code_getcodeerror: Syntax error in script file, cannot load. Reason: %s", errorString);
@@ -631,9 +679,10 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setLiveprog(JNI
         LOGW("JamesDspWrapper::setLiveprog: %s", checkErrorCode(ret));
     }
 
-    jstring errorStringJni = env->NewStringUTF(errorString);
+    jstring errorStringJni = errorString ? env->NewStringUTF(errorString) : nullptr;
     env->CallVoidMethod(wrapper->callbackInterface, wrapper->callbackOnLiveprogResult, ret, id, errorStringJni);
-    env->DeleteLocalRef(errorStringJni);
+    if (errorStringJni)
+        env->DeleteLocalRef(errorStringJni);
 
     if(enable)
         LiveProgEnable(dsp);
@@ -652,26 +701,34 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_enumerateEelVar
     DECLARE_DSP(array.getJavaReference())
 
     auto *ctx = (compileContext*)dsp->eel.vm;
+    if (ctx == nullptr)
+        return array.getJavaReference();
+
     for (int i = 0; i < ctx->varTable_numBlocks; i++)
     {
         for (int j = 0; j < NSEEL_VARS_PER_BLOCK; j++)
         {
-            // TODO fix string handling (broke after last libjamesdsp update)
-            const char *valid = nullptr;//(char*)GetStringForIndex(ctx->region_context, ctx->varTable_Values[i][j], 1);
-            bool isString = valid;
+            const char *valid = nullptr;
+            bool isString = valid != nullptr;
 
             if (ctx->varTable_Names[i][j])
             {
                 const char* name = ctx->varTable_Names[i][j];
+                std::string valueBuf;
                 const char* value;
 
                 if(isString)
                     value = valid;
                 else
-                    value = std::to_string(ctx->varTable_Values[i][j]).c_str();
+                {
+                    valueBuf = std::to_string(ctx->varTable_Values[i][j]);
+                    value = valueBuf.c_str();
+                }
 
                 auto var = EelVmVariable(env, name, value, isString);
-                array.add(var.getJavaReference());
+                jobject ref = var.getJavaReference();
+                array.add(ref);
+                env->DeleteLocalRef(ref);
             }
         }
     }
@@ -685,18 +742,21 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_manipulateEelVa
 {
     DECLARE_DSP_B
     auto* ctx = (compileContext*)dsp->eel.vm;
+    if (ctx == nullptr || name == nullptr)
+        return false;
+
+    const char *nativeName = env->GetStringUTFChars(name, nullptr);
+    if (nativeName == nullptr)
+        return false;
+
     for (int i = 0; i < ctx->varTable_numBlocks; i++)
     {
         for (int j = 0; j < NSEEL_VARS_PER_BLOCK; j++)
         {
-            const char *nativeName = env->GetStringUTFChars(name, nullptr);
             if(!ctx->varTable_Names[i][j] || std::strcmp(ctx->varTable_Names[i][j], nativeName) != 0)
-            {
-                env->ReleaseStringUTFChars(name, nativeName);
                 continue;
-            }
 
-            const char *valid = nullptr;//(char*)GetStringForIndex(ctx->region_context, ctx->varTable_Values[i][j], 1);
+            const char *valid = nullptr;
             if(valid)
             {
                 LOGE("JamesDspWrapper::manipulateEelVariable: variable '%s' is a string; currently only numerical variables can be manipulated", nativeName);
@@ -705,13 +765,11 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_manipulateEelVa
             }
 
             ctx->varTable_Values[i][j] = value;
-
             env->ReleaseStringUTFChars(name, nativeName);
             return true;
         }
     }
 
-    const char *nativeName = env->GetStringUTFChars(name, nullptr);
     LOGE("JamesDspWrapper::manipulateEelVariable: variable '%s' not found", nativeName);
     env->ReleaseStringUTFChars(name, nativeName);
     return false;
@@ -737,14 +795,37 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_eelErrorCodeToS
 void receiveLiveprogStdOut(const char *buffer, void* userData)
 {
     auto* self = static_cast<JamesDspWrapper*>(userData);
-    if(self == nullptr)
+    if(self == nullptr || self->jvm == nullptr || buffer == nullptr)
     {
         LOGE("JamesDspWrapper::receiveLiveprogStdOut: Self reference is NULL");
-        LOGE("JamesDspWrapper::receiveLiveprogStdOut: Unhandled output: %s", buffer);
+        if (buffer)
+            LOGE("JamesDspWrapper::receiveLiveprogStdOut: Unhandled output: %s", buffer);
         return;
     }
 
-    self->env->CallVoidMethod(self->callbackInterface, self->callbackOnLiveprogOutput, self->env->NewStringUTF(buffer));
+    JNIEnv* curEnv = nullptr;
+    bool didAttach = false;
+    jint envStat = self->jvm->GetEnv(reinterpret_cast<void**>(&curEnv), JNI_VERSION_1_6);
+    if (envStat == JNI_EDETACHED)
+    {
+        if (self->jvm->AttachCurrentThread(&curEnv, nullptr) != JNI_OK || curEnv == nullptr)
+            return;
+        didAttach = true;
+    }
+    else if (envStat != JNI_OK || curEnv == nullptr)
+    {
+        return;
+    }
+
+    jstring msg = curEnv->NewStringUTF(buffer);
+    if (msg != nullptr)
+    {
+        curEnv->CallVoidMethod(self->callbackInterface, self->callbackOnLiveprogOutput, msg);
+        curEnv->DeleteLocalRef(msg);
+    }
+
+    if (didAttach)
+        self->jvm->DetachCurrentThread();
 }
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *, void *)
