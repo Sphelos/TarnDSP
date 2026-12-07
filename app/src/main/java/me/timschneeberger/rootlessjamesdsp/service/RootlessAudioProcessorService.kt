@@ -56,6 +56,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_HARD_R
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_RELOAD_LIVEPROG
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_SOFT_REBOOT_CORE
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_TOGGLE_BYPASS
+import me.timschneeberger.rootlessjamesdsp.utils.EarSafetyManager
 import me.timschneeberger.rootlessjamesdsp.utils.RoutingObserver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getParcelableAs
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
@@ -204,11 +205,28 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private var manualBypass = false
     @Volatile
     private var speakerActive = false
+    @Volatile
+    private var earSafetyConfig: EarSafetyManager.Config = EarSafetyManager.Config(
+        enabled = false, mode = EarSafetyManager.MODE_NUDGE, ceilingDba = 82f,
+        spikeGuard = true, maxSplDb = 100f, showHud = true, breakMinutes = 0, skipSpeaker = true,
+    )
 
     private val routingObserver: RoutingObserver by inject()
     private val routingCallback = object : RoutingObserver.RoutingChangedCallback {
         override fun onRoutingDeviceChanged(device: RoutingObserver.Device?) {
             speakerActive = device?.group == RoutingObserver.DeviceGroup.SPEAKER
+            val isHeadphone = device != null && device.group != RoutingObserver.DeviceGroup.SPEAKER
+            liveOutputDeviceName = if (isHeadphone) device?.name else null
+            if (isHeadphone) {
+                val savedSpl = EarSafetyManager.loadDeviceMaxSpl(applicationContext, device?.name)
+                if (savedSpl != null && savedSpl != earSafetyConfig.maxSplDb) {
+                    getSharedPreferences(Constants.PREF_EAR_SAFETY, Context.MODE_PRIVATE)
+                        .edit()
+                        .putFloat(getString(R.string.key_earsafety_max_spl), savedSpl)
+                        .apply()
+                    refreshEarSafetyConfig(syncEngine = true)
+                }
+            }
             applyEffectiveBypassState()
         }
     }
@@ -273,6 +291,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         // Setup core engine
         engine = JamesDspLocalEngine(this, ProcessorMessageHandler())
         engine.syncWithPreferences()
+        refreshEarSafetyConfig(syncEngine = false)
         updateDynamicLoudnessVolume()
 
         // Setup general-purpose broadcast receiver
@@ -389,8 +408,12 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
     override fun onDestroy() {
         isServiceDisposing = true
+        EarSafetyManager.flushNow(applicationContext)
         liveBypassed = false
         liveSubmixActive = false
+        liveEarSafetyActive = false
+        liveEarSafetyDba = 0f
+        liveEarSafetyReductionDb = 0f
         mainHandler.removeCallbacks(liveNotifTick)
         try { unregisterReceiver(screenStateReceiver) } catch (_: Exception) {}
         try { audioManager.unregisterAudioDeviceCallback(submixDeviceCallback) } catch (_: Exception) {}
@@ -469,7 +492,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 }
                 ACTION_PREFERENCES_UPDATED -> {
                     fadeInRequested = true
+                    refreshEarSafetyConfig(syncEngine = false)
                     engine.syncWithPreferences()
+                    updateDynamicLoudnessVolume()
                 }
                 ACTION_SERVICE_RELOAD_LIVEPROG -> {
                     fadeInRequested = true
@@ -519,6 +544,25 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             ((1.0 - ratio) * 40.0).coerceIn(0.0, 45.0)
         }
         engine.setDynamicLoudnessVolumeAttenuation(attenuationDb)
+        engine.setEarSafetyVolume(-attenuationDb)
+        engine.setEarSafetySpeakerPaused(earSafetyConfig.skipSpeaker && speakerActive)
+    }
+
+    private fun refreshEarSafetyConfig(syncEngine: Boolean) {
+        val cfg = EarSafetyManager.readConfig(applicationContext)
+        earSafetyConfig = cfg
+        liveEarSafetyEnabled = cfg.enabled
+        liveEarSafetyShowHud = cfg.showHud
+        liveEarSafetyCeilingDba = cfg.ceilingDba
+        val snap = EarSafetyManager.getSnapshot(applicationContext)
+        liveEarSafetyTodayDosePct = snap.todayDosePercent
+        liveEarSafetyWeeklyDosePct = snap.weeklyDosePercent
+        if (::engine.isInitialized) {
+            engine.setEarSafetySpeakerPaused(cfg.skipSpeaker && speakerActive)
+            if (syncEngine) {
+                engine.syncWithPreferences(arrayOf(Constants.PREF_EAR_SAFETY))
+            }
+        }
     }
 
     // Session loss listener
@@ -902,6 +946,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
                     val needTelemetry = liveHudActive || (notifLiveMonitor && notifShowMeters && isScreenInteractive)
                     frameProcessor.updateTelemetryIfWatched(framesRead, needTelemetry, track, initialUnderruns, engine)
+                    frameProcessor.updateEarSafetyIfActive(applicationContext, framesRead, engine, earSafetyConfig, speakerActive)
 
                     writeBuf.position(0)
                     writeBuf.limit(writeBytes)
@@ -1265,6 +1310,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
                     val needTelemetry = liveHudActive || (notifLiveMonitor && notifShowMeters && isScreenInteractive)
                     frameProcessor.updateTelemetryIfWatched(framesRead, needTelemetry, track, initialUnderruns, engine)
+                    frameProcessor.updateEarSafetyIfActive(applicationContext, framesRead, engine, earSafetyConfig, speakerActive)
 
                     writeBuf.position(0)
                     writeBuf.limit(writeBytes)
@@ -1454,6 +1500,16 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         @Volatile var liveBypassed: Boolean = false
         @Volatile var liveSubmixActive: Boolean = false
         @Volatile var liveUnderruns: Int = 0
+        @Volatile var liveEarSafetyEnabled: Boolean = false
+        @Volatile var liveEarSafetyShowHud: Boolean = true
+        @Volatile var liveEarSafetyActive: Boolean = false
+        @Volatile var liveEarSafetySpeakerPaused: Boolean = false
+        @Volatile var liveEarSafetyDba: Float = 0f
+        @Volatile var liveEarSafetyReductionDb: Float = 0f
+        @Volatile var liveEarSafetyCeilingDba: Float = 82f
+        @Volatile var liveEarSafetyTodayDosePct: Float = 0f
+        @Volatile var liveEarSafetyWeeklyDosePct: Float = 0f
+        @Volatile var liveOutputDeviceName: String? = null
 
         const val ACTION_START = BuildConfig.APPLICATION_ID + ".rootless.service.START"
         const val ACTION_START_SUBMIX = BuildConfig.APPLICATION_ID + ".rootless.service.START_SUBMIX"

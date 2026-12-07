@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -20,6 +22,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import java.util.Locale
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.Preference.SummaryProvider
 import androidx.preference.PreferenceFragmentCompat
@@ -43,10 +46,12 @@ import me.timschneeberger.rootlessjamesdsp.preference.EqualizerPreference
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
 import me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.AudioSampleRateDetector
 import me.timschneeberger.rootlessjamesdsp.utils.AutoEqImpulseGenerator
 import me.timschneeberger.rootlessjamesdsp.utils.ConvolverSampleRateFiles
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.EarSafetyManager
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
@@ -66,6 +71,16 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
     private var recyclerView: RecyclerView? = null
     private var reportedProcessingSampleRate: Int? = null
     private var convolverStatusUpdater: (() -> Unit)? = null
+    private var earSafetyStatusUpdater: (() -> Unit)? = null
+    private val earSafetyHandler = Handler(Looper.getMainLooper())
+    private val earSafetyTick = object : Runnable {
+        override fun run() {
+            earSafetyStatusUpdater?.invoke()
+            if (earSafetyStatusUpdater != null) {
+                earSafetyHandler.postDelayed(this, 1000L)
+            }
+        }
+    }
 
     private val convolverAutoEqLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -350,6 +365,9 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                     true
                 }
             }
+            R.xml.dsp_ear_safety_preferences -> {
+                setupEarSafetyPreferences()
+            }
         }
 
         updateIconState()
@@ -480,6 +498,90 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         updateSummary()
     }
 
+    private fun setupEarSafetyPreferences() {
+        val statusPref = findPreference<Preference>(getString(R.string.key_earsafety_status))
+        val presetPref = findPreference<ListPreference>(getString(R.string.key_earsafety_headphone_preset))
+        val maxSplPref = findPreference<MaterialSeekbarPreference>(getString(R.string.key_earsafety_max_spl))
+        val resetPref = findPreference<Preference>(getString(R.string.key_earsafety_reset_dose))
+
+        fun refreshStatus() {
+            if (!isAdded || statusPref == null) return
+            val ctx = requireContext()
+            val snap = EarSafetyManager.getSnapshot(ctx)
+            val weekPct = snap.weeklyDosePercent.roundToInt()
+            val liveDba = RootlessAudioProcessorService.liveEarSafetyDba
+            val liveRed = RootlessAudioProcessorService.liveEarSafetyReductionDb
+            val active = RootlessAudioProcessorService.liveEarSafetyActive && !RootlessAudioProcessorService.liveIdleGated
+            val speakerPaused = RootlessAudioProcessorService.liveEarSafetySpeakerPaused
+
+            statusPref.summary = when {
+                speakerPaused && active -> getString(R.string.earsafety_status_speaker, weekPct)
+                active && liveDba >= 30f && liveRed <= -0.5f -> getString(
+                    R.string.earsafety_status_live_guard,
+                    liveDba.roundToInt(),
+                    liveRed,
+                    weekPct,
+                )
+                active && liveDba >= 30f -> getString(
+                    R.string.earsafety_status_live,
+                    liveDba.roundToInt(),
+                    weekPct,
+                    snap.todayMinutes,
+                )
+                else -> getString(R.string.earsafety_status_idle, weekPct, snap.todayMinutes)
+            }
+        }
+
+        earSafetyStatusUpdater = ::refreshStatus
+        refreshStatus()
+
+        presetPref?.setOnPreferenceChangeListener { _, newValue ->
+            val spl = (newValue as? String)?.toFloatOrNull()
+            if (spl != null) {
+                maxSplPref?.setValue(spl)
+                EarSafetyManager.saveDeviceMaxSpl(requireContext(), RootlessAudioProcessorService.liveOutputDeviceName, spl)
+            }
+            true
+        }
+
+        maxSplPref?.setOnPreferenceChangeListener { _, newValue ->
+            val spl = (newValue as? Float) ?: (newValue as? Number)?.toFloat()
+            if (spl != null) {
+                EarSafetyManager.saveDeviceMaxSpl(requireContext(), RootlessAudioProcessorService.liveOutputDeviceName, spl)
+            }
+            true
+        }
+
+        resetPref?.setOnPreferenceClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.earsafety_reset_confirm_title)
+                .setMessage(R.string.earsafety_reset_confirm_body)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    EarSafetyManager.resetHistory(requireContext())
+                    RootlessAudioProcessorService.liveEarSafetyTodayDosePct = 0f
+                    RootlessAudioProcessorService.liveEarSafetyWeeklyDosePct = 0f
+                    refreshStatus()
+                    requireContext().toast(R.string.earsafety_reset_done, false)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (earSafetyStatusUpdater != null) {
+            earSafetyHandler.removeCallbacks(earSafetyTick)
+            earSafetyHandler.post(earSafetyTick)
+        }
+    }
+
+    override fun onPause() {
+        earSafetyHandler.removeCallbacks(earSafetyTick)
+        super.onPause()
+    }
+
     override fun onCreateRecyclerView(
         inflater: LayoutInflater,
         parent: ViewGroup,
@@ -499,6 +601,8 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
     override fun onDestroy() {
         convolverStatusUpdater = null
+        earSafetyStatusUpdater = null
+        earSafetyHandler.removeCallbacks(earSafetyTick)
         super.onDestroy()
         requireContext().unregisterLocalReceiver(receiver)
         prefsApp.unregisterOnSharedPreferenceChangeListener(listenerApp)

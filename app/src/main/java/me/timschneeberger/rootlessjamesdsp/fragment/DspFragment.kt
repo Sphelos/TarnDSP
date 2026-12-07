@@ -97,6 +97,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             hudStatusText = binding.hudStatusText,
             hudUnderrunBadge = binding.hudUnderrunBadge,
             hudClipBadge = binding.hudClipBadge,
+            hudEarSafetyBadge = binding.hudEarSafetyBadge,
             hudMetricsText = binding.hudMetricsText,
             hudBypassBtn = binding.hudBypassBtn,
             quickPresetStrip = binding.quickPresetStrip,
@@ -140,6 +141,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         if (childFragmentManager.findFragmentById(R.id.card_output_control) == null) {
             tx.replace(R.id.card_output_control, PreferenceGroupFragment.newInstance(Constants.PREF_OUTPUT, R.xml.dsp_output_control_preferences))
                 .replace(R.id.card_loudness, PreferenceGroupFragment.newInstance(Constants.PREF_LOUDNESS, R.xml.dsp_loudness_preferences))
+                .replace(R.id.card_ear_safety, PreferenceGroupFragment.newInstance(Constants.PREF_EAR_SAFETY, R.xml.dsp_ear_safety_preferences))
                 .replace(R.id.card_bass, PreferenceGroupFragment.newInstance(Constants.PREF_BASS, R.xml.dsp_bass_preferences))
                 .replace(R.id.card_peq, PreferenceGroupFragment.newInstance(Constants.PREF_PEQ, R.xml.dsp_parametriceq_preferences))
                 .replace(R.id.card_convolver, PreferenceGroupFragment.newInstance(Constants.PREF_CONVOLVER, R.xml.dsp_convolver_preferences))
@@ -206,6 +208,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         binding.sectionHeaderDynamics.isVisible = showDynamics && cat == DspCategory.ALL
         setCardVisible(binding.cardOutputControl, showDynamics)
         setCardVisible(binding.cardLoudness, showDynamics)
+        setCardVisible(binding.cardEarSafety, showDynamics)
         setCardVisible(binding.cardBass, showDynamics)
         setCardVisible(binding.cardCompressor, (showDynamics && showAdvancedPref) || cat == DspCategory.STUDIO)
 

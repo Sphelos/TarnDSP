@@ -96,6 +96,21 @@
                     </LinearLayout>
 
                     <TextView
+                        android:id="@+id/hud_ear_safety_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:background="?attr/colorSecondaryContainer"
+                        android:fontFamily="@font/turbo_mono"
+                        android:maxLines="1"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="2dp"
+                        android:textAppearance="?attr/textAppearanceLabelSmall"
+                        android:textColor="?attr/colorOnSecondaryContainer"
+                        android:visibility="gone"
+                        tools:text="~74 dBA · 12% dose" />
+
+                    <TextView
                         android:id="@+id/hud_metrics_text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -367,6 +382,16 @@
 
                     <androidx.fragment.app.FragmentContainerView
                         android:id="@+id/card_loudness"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <androidx.fragment.app.FragmentContainerView
+                        android:id="@+id/card_ear_safety"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </com.google.android.material.card.MaterialCardView>

@@ -164,4 +164,16 @@
     <string name="key_loudness_enable" translatable="false">loudness_enable</string>
     <string name="key_loudness_strength" translatable="false">loudness_strength</string>
     <string name="key_loudness_reference_spl" translatable="false">loudness_reference_spl</string>
+
+    <string name="key_earsafety_enable" translatable="false">earsafety_enable</string>
+    <string name="key_earsafety_status" translatable="false">earsafety_status</string>
+    <string name="key_earsafety_mode" translatable="false">earsafety_mode</string>
+    <string name="key_earsafety_ceiling_dba" translatable="false">earsafety_ceiling_dba</string>
+    <string name="key_earsafety_spike_guard" translatable="false">earsafety_spike_guard</string>
+    <string name="key_earsafety_headphone_preset" translatable="false">earsafety_headphone_preset</string>
+    <string name="key_earsafety_max_spl" translatable="false">earsafety_max_spl</string>
+    <string name="key_earsafety_show_hud" translatable="false">earsafety_show_hud</string>
+    <string name="key_earsafety_break_minutes" translatable="false">earsafety_break_minutes</string>
+    <string name="key_earsafety_skip_speaker" translatable="false">earsafety_skip_speaker</string>
+    <string name="key_earsafety_reset_dose" translatable="false">earsafety_reset_dose</string>
 </resources>

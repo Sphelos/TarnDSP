@@ -28,6 +28,9 @@ object Notifications {
     const val ID_SERVICE_APPCOMPAT = 3
     const val CHANNEL_SERVICE_STARTUP = "service_startup"
     const val ID_SERVICE_STARTUP = 4
+    const val CHANNEL_EAR_SAFETY = "ear_safety_alerts"
+    const val ID_EAR_SAFETY_DOSE = 5
+    const val ID_EAR_SAFETY_BREAK = 6
 
     /**
      * Notification channel and ids used by the backup/restore system.
@@ -109,6 +112,13 @@ object Notifications {
                         setName(context.getString(R.string.notification_channel_permission_prompt))
                         setGroup(GROUP_SERVICE)
                         setVibrationEnabled(false)
+                    },
+                    buildNotificationChannel(CHANNEL_EAR_SAFETY, IMPORTANCE_LOW) {
+                        setName(context.getString(R.string.notification_channel_ear_safety))
+                        setGroup(GROUP_SERVICE)
+                        setShowBadge(false)
+                        setVibrationEnabled(false)
+                        setSound(null, null)
                     },
                 )
             )

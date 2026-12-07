@@ -71,6 +71,14 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val loudnessStrength = cache.get(R.string.key_loudness_strength, 75f) / 100.0
             val loudnessRefSpl = cache.get(R.string.key_loudness_reference_spl, 80f).toDouble()
 
+            cache.select(Constants.PREF_EAR_SAFETY)
+            val earSafetyEnabled = cache.get(R.string.key_earsafety_enable, false)
+            val earSafetyMode = cache.get(R.string.key_earsafety_mode, "1").toIntOrNull() ?: 1
+            val earSafetyAutoGuard = earSafetyMode == 2
+            val earSafetySpikeGuard = cache.get(R.string.key_earsafety_spike_guard, true)
+            val earSafetyMaxSpl = cache.get(R.string.key_earsafety_max_spl, 100f).toDouble()
+            val earSafetyCeilingDba = cache.get(R.string.key_earsafety_ceiling_dba, 82f).toDouble()
+
             cache.select(Constants.PREF_COMPANDER)
             val compEnabled = cache.get(R.string.key_compander_enable, false)
             val compTimeConst = cache.get(R.string.key_compander_timeconstant, 0.22f)
@@ -135,6 +143,13 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                 val result = when (it) {
                     Constants.PREF_OUTPUT -> setOutputControl(limiterThreshold, limiterRelease, outputPostGain) and setLimiterTruePeak(limiterTruePeak)
                     Constants.PREF_LOUDNESS -> setDynamicLoudness(loudnessEnabled, loudnessRefSpl, loudnessStrength)
+                    Constants.PREF_EAR_SAFETY -> setEarSafety(
+                        earSafetyEnabled,
+                        earSafetyAutoGuard,
+                        earSafetySpikeGuard,
+                        earSafetyMaxSpl,
+                        earSafetyCeilingDba,
+                    )
                     Constants.PREF_COMPANDER -> setCompander(compEnabled, compTimeConst, compGranularity, compTfTransforms, compResponse)
                     Constants.PREF_BASS -> setBassBoost(bassEnabled, bassMaxGain)
                     Constants.PREF_EQ -> setMultiEqualizer(eqEnabled, eqFilterType, eqInterpolationMode, eqBands)
@@ -443,6 +458,17 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
     open fun setLimiterTruePeak(enable: Boolean): Boolean = true
     open fun setDynamicLoudness(enable: Boolean, referenceSpl: Double, strength: Double): Boolean = true
     open fun setDynamicLoudnessVolumeAttenuation(attenuationDb: Double) {}
+    open fun setEarSafety(
+        enable: Boolean,
+        autoGuard: Boolean,
+        spikeGuard: Boolean,
+        maxSplDb: Double,
+        ceilingDba: Double,
+    ): Boolean = true
+    open fun setEarSafetyVolume(volumeDb: Double) {}
+    open fun setEarSafetySpeakerPaused(paused: Boolean) {}
+    open fun getEarSafetyEstimatedDba(): Float = 0f
+    open fun getEarSafetyReductionDb(): Float = 0f
     abstract fun setReverb(enable: Boolean, preset: Int): Boolean
     abstract fun setCrossfeed(enable: Boolean, mode: Int): Boolean
     abstract fun setCrossfeedCustom(enable: Boolean, fcut: Int, feed: Int): Boolean

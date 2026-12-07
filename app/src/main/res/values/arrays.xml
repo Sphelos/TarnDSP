@@ -443,4 +443,46 @@
         <item>spl0</item>
         <item>spl1</item>
     </string-array>
+
+    <string-array name="earsafety_modes" translatable="false">
+        <item>@string/earsafety_mode_monitor</item>
+        <item>@string/earsafety_mode_nudge</item>
+        <item>@string/earsafety_mode_autoguard</item>
+    </string-array>
+
+    <string-array name="earsafety_modes_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="earsafety_headphone_presets" translatable="false">
+        <item>@string/earsafety_preset_overear</item>
+        <item>@string/earsafety_preset_earbuds</item>
+        <item>@string/earsafety_preset_iem</item>
+        <item>@string/earsafety_preset_usbdac</item>
+    </string-array>
+
+    <string-array name="earsafety_headphone_presets_values" translatable="false">
+        <item>95</item>
+        <item>100</item>
+        <item>108</item>
+        <item>112</item>
+    </string-array>
+
+    <string-array name="earsafety_break_intervals" translatable="false">
+        <item>@string/earsafety_break_off</item>
+        <item>@string/earsafety_break_45</item>
+        <item>@string/earsafety_break_60</item>
+        <item>@string/earsafety_break_90</item>
+        <item>@string/earsafety_break_120</item>
+    </string-array>
+
+    <string-array name="earsafety_break_intervals_values" translatable="false">
+        <item>0</item>
+        <item>45</item>
+        <item>60</item>
+        <item>90</item>
+        <item>120</item>
+    </string-array>
 </resources>

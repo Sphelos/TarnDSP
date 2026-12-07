@@ -968,4 +968,56 @@ Please press \'Continue\' below to re-do the setup wizard.</string>
     <string name="info_dsp_ddc_body">Loads legacy .vdc headphone correction files (biquad filter cascades). Useful if you already have a favorite ViPER4Android headphone profile.</string>
     <string name="info_dsp_liveprog_title">Live programmable DSP (EEL2)</string>
     <string name="info_dsp_liveprog_body">Runs custom EEL2 audio scripts right inside the audio engine for advanced DIY effects, filters, and experimental audio math.</string>
+
+    <!-- Ear Safety & WHO Safe Listening Suite -->
+    <string name="notification_channel_ear_safety">Ear safety alerts</string>
+    <string name="earsafety_enable">Ear safety &amp; hearing guard</string>
+    <string name="earsafety_status_title">Estimated exposure (WHO 7-day)</string>
+    <string name="earsafety_status_idle">Standby · Weekly dose %1$d%% · Today %2$d min</string>
+    <string name="earsafety_status_speaker">Paused on phone speaker · Weekly dose %1$d%%</string>
+    <string name="earsafety_status_live">~%1$d dBA (est.) · Weekly %2$d%% · Today %3$d min</string>
+    <string name="earsafety_status_live_guard">~%1$d dBA (est.) · Guard %2$.1f dB · Weekly %3$d%%</string>
+    <string name="earsafety_mode_title">Protection mode</string>
+    <string name="earsafety_mode_monitor">Monitor only (meter &amp; dose, never alter volume)</string>
+    <string name="earsafety_mode_nudge" formatted="false">Gentle nudge (notify at 80% &amp; 100% weekly dose)</string>
+    <string name="earsafety_mode_autoguard">Smart Auto-Guard (smoothly hold safe ceiling)</string>
+    <string name="earsafety_ceiling_title">Safe listening ceiling</string>
+    <string name="earsafety_spike_guard_title">Instant spike &amp; surprise guard</string>
+    <string name="earsafety_spike_guard_summary">Smoothly tames sudden loud screams, ads, or hot preset jumps</string>
+    <string name="earsafety_headphone_preset_title">Headphone sensitivity preset</string>
+    <string name="earsafety_preset_overear">Over-ear / Planar (~95 dB max)</string>
+    <string name="earsafety_preset_earbuds">Typical earbuds / Bluetooth (~100 dB max)</string>
+    <string name="earsafety_preset_iem">Sensitive IEMs (~108 dB max)</string>
+    <string name="earsafety_preset_usbdac">High-output USB DAC (~112 dB max)</string>
+    <string name="earsafety_max_spl_title">Calibrated max SPL (saved per device)</string>
+    <string name="earsafety_show_hud_title">Show live ~dBA badge in HUD</string>
+    <string name="earsafety_show_hud_summary">Displays a subtle estimated level &amp; dose pill in the live strip</string>
+    <string name="earsafety_break_title">Continuous listening break reminder</string>
+    <string name="earsafety_break_off">Off</string>
+    <string name="earsafety_break_45">Every 45 minutes</string>
+    <string name="earsafety_break_60">Every 60 minutes</string>
+    <string name="earsafety_break_90">Every 90 minutes</string>
+    <string name="earsafety_break_120">Every 120 minutes</string>
+    <string name="earsafety_skip_speaker_title">Pause on phone speaker</string>
+    <string name="earsafety_skip_speaker_summary">Skip exposure tracking and auto-guard when using built-in speakers</string>
+    <string name="earsafety_reset_title">Reset exposure history</string>
+    <string name="earsafety_reset_summary">Clear today &amp; 7-day sound dose counters</string>
+    <string name="earsafety_reset_confirm_title">Reset ear safety history?</string>
+    <string name="earsafety_reset_confirm_body">This clears today\'s listening time and your 7-day WHO sound dose counters. Per-headphone SPL calibrations stay saved.</string>
+    <string name="earsafety_reset_done">Ear safety exposure history cleared</string>
+    <string name="earsafety_notif_80_title" formatted="false">80% of weekly safe listening dose</string>
+    <string name="earsafety_notif_80_body">You have used about %1$d%% of your 7-day WHO listening budget. Turning volume down by just 3 dB doubles safe listening time.</string>
+    <string name="earsafety_notif_100_title">Weekly safe listening dose reached</string>
+    <string name="earsafety_notif_100_body">Estimated 7-day sound dose is at %1$d%%. Consider lowering volume slightly or enabling Smart Auto-Guard to rest your ears.</string>
+    <string name="earsafety_notif_break_title">Time for a quick ear break</string>
+    <string name="earsafety_notif_break_body">You have been listening continuously for %1$d minutes. A 5-minute pause helps prevent listening fatigue.</string>
+
+    <string name="info_dsp_earsafety_title">Ear safety &amp; hearing guard</string>
+    <string name="info_dsp_earsafety_body" formatted="false">Protects your hearing using real audio energy (IEC 61672 A-weighting) combined with your live phone volume — instead of Android\'s blind volume-slider nag.\n\n• Instant Spike Guard catches sudden screams, loud ads, and accidental hot presets even without calibration.\n• WHO / ITU-T H.870 Dose tracks your 7-day listening budget (80 dBA for 40h/week = 100%; every +3 dB halves safe time).\n• Completely optional: flip this switch off for zero CPU and zero tracking.</string>
+    <string name="info_dsp_earsafety_mode_title">Protection modes</string>
+    <string name="info_dsp_earsafety_mode_body" formatted="false">• Monitor only: quietly measures estimated dBA &amp; weekly dose without ever altering audio or sending alerts.\n• Gentle nudge: sends at most one quiet notification per day if you reach 80% or 100% of your weekly safe budget.\n• Smart Auto-Guard: smoothly and gently trims output when sustained listening stays above your Safe Ceiling, keeping bass rich if Dynamic Loudness is on.</string>
+    <string name="info_dsp_earsafety_spike_title">Instant spike &amp; surprise guard</string>
+    <string name="info_dsp_earsafety_spike_body">Uses a fast 125 ms A-weighted detector to smoothly duck sudden ear-blasters (Discord mic screams, loud ads, hot tracks, or extreme EQ boosts) while leaving normal music dynamics completely untouched.</string>
+    <string name="info_dsp_earsafety_spl_title">Headphone max SPL calibration</string>
+    <string name="info_dsp_earsafety_spl_body">Different headphones produce very different loudness at the same phone volume (sensitive IEMs can be 15+ dB louder than over-ear planars).\n\nPick the closest preset or fine-tune the slider once — TarnDSP remembers this calibration automatically for each connected Bluetooth or wired headphone. Readings are always labeled as estimates (~dBA).</string>
 </resources>

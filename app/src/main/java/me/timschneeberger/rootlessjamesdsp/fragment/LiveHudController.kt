@@ -41,6 +41,7 @@ internal class LiveHudController(
     private val hudStatusText: TextView,
     private val hudUnderrunBadge: TextView,
     private val hudClipBadge: TextView,
+    private val hudEarSafetyBadge: TextView,
     private val hudMetricsText: TextView,
     private val hudBypassBtn: MaterialButton,
     private val quickPresetStrip: HorizontalScrollView,
@@ -53,6 +54,8 @@ internal class LiveHudController(
     private var lastHudBypass: String? = null
     private var lastHudDrops: String? = null
     private var lastHudClipText: String? = null
+    private var lastHudEarText: String? = null
+    private var lastHudEarLevel: Int = -1
     private var lastHudDotState: Int = -1
 
     private var activeQuickPresetName: String? = null
@@ -149,6 +152,43 @@ internal class LiveHudController(
             if (clipText != lastHudClipText) {
                 lastHudClipText = clipText
                 hudClipBadge.text = clipText
+            }
+        }
+
+        val earEnabled = RootlessAudioProcessorService.liveEarSafetyEnabled &&
+            RootlessAudioProcessorService.liveEarSafetyShowHud
+        val earDba = RootlessAudioProcessorService.liveEarSafetyDba
+        val earRed = RootlessAudioProcessorService.liveEarSafetyReductionDb
+        val earWeek = RootlessAudioProcessorService.liveEarSafetyWeeklyDosePct
+        val earCeiling = RootlessAudioProcessorService.liveEarSafetyCeilingDba
+        val showEar = earEnabled && !idle && !RootlessAudioProcessorService.liveEarSafetySpeakerPaused && earDba >= 30f
+        if (hudEarSafetyBadge.isVisible != showEar) {
+            hudEarSafetyBadge.isVisible = showEar
+        }
+        if (showEar) {
+            val earText = if (earRed <= -0.5f) {
+                String.format(Locale.ENGLISH, "~%ddBA · %+.0fdB", earDba.roundToInt(), earRed)
+            } else {
+                String.format(Locale.ENGLISH, "~%ddBA · %d%%", earDba.roundToInt(), earWeek.roundToInt())
+            }
+            if (earText != lastHudEarText) {
+                lastHudEarText = earText
+                hudEarSafetyBadge.text = earText
+            }
+            val earLevel = when {
+                earRed <= -0.5f || earWeek >= 100f || earDba >= earCeiling + 2f -> 2
+                earWeek >= 80f || earDba >= earCeiling - 3f -> 1
+                else -> 0
+            }
+            if (earLevel != lastHudEarLevel) {
+                lastHudEarLevel = earLevel
+                val (bgAttr, fgAttr) = when (earLevel) {
+                    2 -> com.google.android.material.R.attr.colorErrorContainer to com.google.android.material.R.attr.colorOnErrorContainer
+                    1 -> com.google.android.material.R.attr.colorTertiaryContainer to com.google.android.material.R.attr.colorOnTertiaryContainer
+                    else -> com.google.android.material.R.attr.colorSecondaryContainer to com.google.android.material.R.attr.colorOnSecondaryContainer
+                }
+                hudEarSafetyBadge.setBackgroundColor(ctx.resolveColorAttribute(bgAttr))
+                hudEarSafetyBadge.setTextColor(ctx.resolveColorAttribute(fgAttr))
             }
         }
 

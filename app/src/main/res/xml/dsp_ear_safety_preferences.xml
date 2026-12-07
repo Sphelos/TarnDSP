@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+        android:key="@string/key_earsafety_enable"
+        android:disableDependentsState="false"
+        android:title="@string/earsafety_enable"
+        android:icon="@drawable/ic_ear_safety_24dp"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="@string/key_earsafety_status"
+            android:title="@string/earsafety_status_title"
+            android:selectable="false"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:key="@string/key_earsafety_mode"
+            android:title="@string/earsafety_mode_title"
+            android:entries="@array/earsafety_modes"
+            android:entryValues="@array/earsafety_modes_values"
+            android:defaultValue="1"
+            app:useSimpleSummaryProvider="true"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_earsafety_ceiling_dba"
+            android:title="@string/earsafety_ceiling_title"
+            android:defaultValue="82"
+            app:minValue="70"
+            app:maxValue="95"
+            app:precision="0"
+            app:unit=" dBA"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/key_earsafety_spike_guard"
+            android:title="@string/earsafety_spike_guard_title"
+            android:summary="@string/earsafety_spike_guard_summary"
+            android:defaultValue="true"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:key="@string/key_earsafety_headphone_preset"
+            android:title="@string/earsafety_headphone_preset_title"
+            android:entries="@array/earsafety_headphone_presets"
+            android:entryValues="@array/earsafety_headphone_presets_values"
+            android:defaultValue="100"
+            app:useSimpleSummaryProvider="true"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_earsafety_max_spl"
+            android:title="@string/earsafety_max_spl_title"
+            android:defaultValue="100"
+            app:minValue="85"
+            app:maxValue="120"
+            app:precision="0"
+            app:unit=" dB"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/key_earsafety_show_hud"
+            android:title="@string/earsafety_show_hud_title"
+            android:summary="@string/earsafety_show_hud_summary"
+            android:defaultValue="true"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:key="@string/key_earsafety_break_minutes"
+            android:title="@string/earsafety_break_title"
+            android:entries="@array/earsafety_break_intervals"
+            android:entryValues="@array/earsafety_break_intervals_values"
+            android:defaultValue="0"
+            app:useSimpleSummaryProvider="true"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/key_earsafety_skip_speaker"
+            android:title="@string/earsafety_skip_speaker_title"
+            android:summary="@string/earsafety_skip_speaker_summary"
+            android:defaultValue="true"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="@string/key_earsafety_reset_dose"
+            android:title="@string/earsafety_reset_title"
+            android:summary="@string/earsafety_reset_summary"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+    </me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup>
+</PreferenceScreen>

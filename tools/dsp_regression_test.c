@@ -311,10 +311,78 @@ int main(void) {
         DynamicLoudnessDisable(&jdsp);
     }
 
+    /* 13. IEC 61672-1 A-weighting accuracy & monitor-only zero-alteration check */
+    {
+        EarSafetySetParams(&jdsp, 0, 0, 100.0, 82.0);
+        EarSafetySetVolume(&jdsp, 0.0);
+        EarSafetySetSpeakerPaused(&jdsp, 0);
+        EarSafetyEnable(&jdsp);
+        double amp = pow(10.0, -10.0 / 20.0); // -10 dBFS sine -> 90.0 dBA at 1 kHz
+
+        gen_sine(inL, inR, TOTAL_FRAMES, 1000.0, amp);
+        for (int r = 0; r < 3; r++) run_dsp(&jdsp, inL, inR, outL, outR);
+        double dba1k = jdsp.earSafety.currentEstimatedDba;
+        double redMon = jdsp.earSafety.currentReductionDb;
+
+        gen_sine(inL, inR, TOTAL_FRAMES, 100.0, amp);
+        for (int r = 0; r < 4; r++) run_dsp(&jdsp, inL, inR, outL, outR);
+        double dba100 = jdsp.earSafety.currentEstimatedDba;
+
+        gen_sine(inL, inR, TOTAL_FRAMES, 4000.0, amp);
+        for (int r = 0; r < 4; r++) run_dsp(&jdsp, inL, inR, outL, outR);
+        double dba4k = jdsp.earSafety.currentEstimatedDba;
+
+        double diff100 = dba100 - dba1k; // IEC 61672-1 target: -19.1 dB
+        double diff4k = dba4k - dba1k;   // IEC 61672-1 target: +1.0 dB
+        int ok = (fabs(dba1k - 90.0) < 0.25 && fabs(redMon) < 0.01 &&
+                  fabs(diff100 - (-19.1)) < 0.6 && fabs(diff4k - 1.0) < 0.5);
+        printf("[%s] %-24s 1k=%.2fdBA 100Hz=%+.2fdB 4kHz=%+.2fdB red=%.2fdB\n",
+               ok ? "PASS" : "FAIL", "ear_safety_a_weighting", dba1k, diff100, diff4k, redMon);
+        if (!ok) failures++;
+    }
+
+    /* 14. Ear Safety Smart Auto-Guard holds sustained listening near safe ceiling */
+    {
+        EarSafetySetParams(&jdsp, 1, 0, 100.0, 82.0);
+        EarSafetySetVolume(&jdsp, 0.0);
+        EarSafetyEnable(&jdsp);
+        double amp = pow(10.0, -3.0 / 20.0); // 97 dBA raw -> expect ~-15 dB guard to ~82 dBA
+        gen_sine(inL, inR, TOTAL_FRAMES, 1000.0, amp);
+        for (int r = 0; r < 14; r++) run_dsp(&jdsp, inL, inR, outL, outR);
+        Stats stGuard = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+        double estDba = jdsp.earSafety.currentEstimatedDba;
+        double redDb = jdsp.earSafety.currentReductionDb;
+        int ok = (stGuard.nonFinite == 0 && fabs(estDba - 82.0) < 1.0 && redDb < -13.0 && redDb > -17.0);
+        printf("[%s] %-24s est=%.2fdBA red=%.2fdB nonFinite=%d\n",
+               ok ? "PASS" : "FAIL", "ear_safety_auto_guard", estDba, redDb, stGuard.nonFinite);
+        if (!ok) failures++;
+    }
+
+    /* 15. Ear Safety Spike Guard catches sudden bursts & speaker pause / disable bypasses cleanly */
+    {
+        EarSafetySetParams(&jdsp, 0, 1, 100.0, 82.0);
+        EarSafetySetVolume(&jdsp, 0.0);
+        EarSafetyEnable(&jdsp);
+        gen_sine(inL, inR, TOTAL_FRAMES, 1000.0, 0.95); // loud 0 dBFS sudden scream
+        run_dsp(&jdsp, inL, inR, outL, outR);
+        double spikeRed = jdsp.earSafety.currentReductionDb;
+
+        // Speaker pause must release cleanly to 0 dB reduction
+        EarSafetySetSpeakerPaused(&jdsp, 1);
+        for (int r = 0; r < 8; r++) run_dsp(&jdsp, inL, inR, outL, outR);
+        double pausedRed = jdsp.earSafety.currentReductionDb;
+
+        EarSafetyDisable(&jdsp);
+        int ok = (spikeRed < -10.0 && fabs(pausedRed) < 0.05 && jdsp.earSafetyEnabled == 0);
+        printf("[%s] %-24s spikeRed=%.2fdB pausedRed=%.2fdB\n",
+               ok ? "PASS" : "FAIL", "ear_safety_spike_pause", spikeRed, pausedRed);
+        if (!ok) failures++;
+    }
+
     free(ir);
     JamesDSPFree(&jdsp);
     JamesDSPGlobalMemoryDeallocation();
     free(inL); free(inR); free(outL); free(outR);
-    printf("DSP regression summary: %d failures (12 tests)\n", failures);
+    printf("DSP regression summary: %d failures (15 tests)\n", failures);
     return failures ? 1 : 0;
 }

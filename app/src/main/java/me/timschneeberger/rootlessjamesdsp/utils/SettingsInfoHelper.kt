@@ -39,6 +39,14 @@ object SettingsInfoHelper {
                 InfoEntry(R.string.info_dsp_true_peak_title, R.string.info_dsp_true_peak_body)
             context.getString(R.string.key_loudness_enable) ->
                 InfoEntry(R.string.info_dsp_loudness_title, R.string.info_dsp_loudness_body)
+            context.getString(R.string.key_earsafety_enable) ->
+                InfoEntry(R.string.info_dsp_earsafety_title, R.string.info_dsp_earsafety_body)
+            context.getString(R.string.key_earsafety_mode) ->
+                InfoEntry(R.string.info_dsp_earsafety_mode_title, R.string.info_dsp_earsafety_mode_body)
+            context.getString(R.string.key_earsafety_spike_guard) ->
+                InfoEntry(R.string.info_dsp_earsafety_spike_title, R.string.info_dsp_earsafety_spike_body)
+            context.getString(R.string.key_earsafety_max_spl) ->
+                InfoEntry(R.string.info_dsp_earsafety_spl_title, R.string.info_dsp_earsafety_spl_body)
             context.getString(R.string.key_peq_enable) ->
                 InfoEntry(R.string.info_dsp_peq_title, R.string.info_dsp_peq_body)
             context.getString(R.string.key_tube_enable) ->

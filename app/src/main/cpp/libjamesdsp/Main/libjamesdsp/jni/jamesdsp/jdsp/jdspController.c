@@ -396,6 +396,9 @@ void JamesDSPProcess(JamesDSPLib *jdsp, size_t n)
 	// ISO 226:2023 Dynamic Equal-Loudness Compensation
 	if (jdsp->loudnessEnabled)
 		DynamicLoudnessProcess(jdsp, n);
+	// IEC 61672-1 / ITU-T H.870 Ear Safety & Smart Guard
+	if (jdsp->earSafetyEnabled)
+		EarSafetyProcess(jdsp, n);
 	// Output Limiter (Lookahead True-Peak or Classic Zero-Latency)
 	JLimiterProcess(jdsp, n);
 #if defined(__aarch64__)
@@ -1051,6 +1054,7 @@ void JamesDSPInit(JamesDSPLib *jdsp, int n, float sample_rate)
 	MultimodalEqualizerDisable(jdsp);
 	ParametricEqConstructor(jdsp);
 	DynamicLoudnessConstructor(jdsp);
+	EarSafetyConstructor(jdsp);
 	// Init binary blobs, random number generator
 	jdsp->rndstate[0] = time(0);
 	for (int i = 0; i < 3; i++)
@@ -1131,6 +1135,7 @@ void JamesDSPSetSampleRate(JamesDSPLib *jdsp, float new_sample_rate, int forceRe
 	if (jdsp->blobsLoaded)
 		JamesDSPRefreshBlob(jdsp, jdsp->fs);
 	JLimiterSetCoefficients(jdsp, jdsp->limiter.thresholdDb, jdsp->limiter.releaseMs);
+	EarSafetyRefresh(jdsp);
 	if (forceRefresh)
 	{
 		BassBoostSetParam(jdsp, jdsp->dbb.maxGain);

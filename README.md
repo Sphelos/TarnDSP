@@ -35,7 +35,7 @@
 
 ## What's Changed vs. Upstream RootlessJamesDSP
 
-- **Paper-backed DSP upgrades (`v0.4.0`):** De-cramped **Vicanek (2016) Matched PEQ**, **3 ms Lookahead True-Peak Limiter** (4× inter-sample peak guard for DACs & Bluetooth codecs), **ADAA-1 Vacuum Tube** (DAFx-16, ~2× lighter CPU), and **ISO 226:2023 Dynamic Loudness** (Zavalishin TPT/ZDF shelving filters driven by live Android volume). See [`docs/DSP_ARCHITECTURE.md`](docs/DSP_ARCHITECTURE.md) for all citations & 12/12 math tests.
+- **Paper-backed DSP upgrades (`v0.4.0`):** De-cramped **Vicanek (2016) Matched PEQ**, **3 ms Lookahead True-Peak Limiter** (4× inter-sample peak guard for DACs & Bluetooth codecs), **ADAA-1 Vacuum Tube** (DAFx-16, ~2× lighter CPU), **ISO 226:2023 Dynamic Loudness** (Zavalishin TPT/ZDF shelving filters driven by live Android volume), and an optional, fully configurable **Ear Safety & Hearing Guard** (IEC 61672-1 A-weighting, Instant Spike Guard, WHO / ITU-T H.870 7-day dose tracker & optional Smart Auto-Guard). See [`docs/DSP_ARCHITECTURE.md`](docs/DSP_ARCHITECTURE.md) for all citations & 15/15 math tests.
 - **Much lower latency & RAM:** Halved output buffer with Android FastMixer (~4× lower output latency), ~45–55% less RAM in Normal Mode, true `0%` CPU idle sleep, and a ~12 MB `arm64-v8a` APK.
 - **Shizuku Submix mode (`TEST`):** Optional Shizuku mode that captures **unpatched Play Store Spotify** and other capture-blocked apps with no Screen Share prompt, no casting icon, and normal volume buttons.
 - **Smooth audio & everyday controls:** Click-free 12 ms fades on bypass/preset switches, 1-tap Quick Preset strip, tap-to-type exact slider numbers with `0 dB` haptic detents, and auto-bypass for games & built-in speakers.

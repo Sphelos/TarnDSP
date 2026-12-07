@@ -422,6 +422,58 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setDynamicLoudn
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setEarSafety(
+        JNIEnv *env, jobject obj, jlong self,
+        jboolean enable, jboolean autoGuard, jboolean spikeGuard,
+        jdouble maxSplDb, jdouble ceilingDba)
+{
+    DECLARE_DSP_B
+    EarSafetySetParams(dsp, autoGuard ? 1 : 0, spikeGuard ? 1 : 0, maxSplDb, ceilingDba);
+    if (enable)
+    {
+        if (!dsp->earSafetyEnabled)
+            EarSafetyEnable(dsp);
+    }
+    else
+    {
+        EarSafetyDisable(dsp);
+    }
+    return true;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setEarSafetyVolume(JNIEnv *env, jobject obj, jlong self, jdouble volumeDb)
+{
+    DECLARE_DSP_V
+    EarSafetySetVolume(dsp, volumeDb);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setEarSafetySpeakerPaused(JNIEnv *env, jobject obj, jlong self, jboolean paused)
+{
+    DECLARE_DSP_V
+    EarSafetySetSpeakerPaused(dsp, paused ? 1 : 0);
+}
+
+extern "C" JNIEXPORT jfloat JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_getEarSafetyEstimatedDba(JNIEnv *env, jobject obj, jlong self)
+{
+    if (self == 0) return 0.0f;
+    auto *wrapper = reinterpret_cast<JamesDspWrapper *>(self);
+    if (wrapper == nullptr || wrapper->dsp == nullptr) return 0.0f;
+    return static_cast<JamesDSPLib *>(wrapper->dsp)->earSafety.currentEstimatedDba;
+}
+
+extern "C" JNIEXPORT jfloat JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_getEarSafetyReductionDb(JNIEnv *env, jobject obj, jlong self)
+{
+    if (self == 0) return 0.0f;
+    auto *wrapper = reinterpret_cast<JamesDspWrapper *>(self);
+    if (wrapper == nullptr || wrapper->dsp == nullptr) return 0.0f;
+    return static_cast<JamesDSPLib *>(wrapper->dsp)->earSafety.currentReductionDb;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setPostGain(JNIEnv *env, jobject obj, jlong self, jfloat gain)
 {
     DECLARE_DSP_B

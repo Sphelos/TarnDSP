@@ -131,6 +131,44 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         }
     }
 
+    override fun setEarSafety(
+        enable: Boolean,
+        autoGuard: Boolean,
+        spikeGuard: Boolean,
+        maxSplDb: Double,
+        ceilingDba: Double,
+    ): Boolean {
+        val h = handle
+        if (h == 0L) return false
+        return JamesDspWrapper.setEarSafety(h, enable, autoGuard, spikeGuard, maxSplDb, ceilingDba)
+    }
+
+    override fun setEarSafetyVolume(volumeDb: Double) {
+        val h = handle
+        if (h != 0L) {
+            JamesDspWrapper.setEarSafetyVolume(h, volumeDb)
+        }
+    }
+
+    override fun setEarSafetySpeakerPaused(paused: Boolean) {
+        val h = handle
+        if (h != 0L) {
+            JamesDspWrapper.setEarSafetySpeakerPaused(h, paused)
+        }
+    }
+
+    override fun getEarSafetyEstimatedDba(): Float {
+        val h = handle
+        if (!enabled || h == 0L) return 0f
+        return JamesDspWrapper.getEarSafetyEstimatedDba(h)
+    }
+
+    override fun getEarSafetyReductionDb(): Float {
+        val h = handle
+        if (!enabled || h == 0L) return 0f
+        return JamesDspWrapper.getEarSafetyReductionDb(h)
+    }
+
     override fun setReverb(enable: Boolean, preset: Int): Boolean
     {
         return JamesDspWrapper.setReverb(handle, enable, preset)

@@ -6,11 +6,12 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ## v0.4.0 — Research-Backed DSP Upgrades, Adaptive Landscape/Tablet UI & ~37.5k-Line Cleanup
 
-### Studio-Grade DSP Upgrades (Paper-Backed, 12/12 Native Math Tests)
+### Studio-Grade DSP Upgrades (Paper-Backed, 15/15 Native Math Tests)
 - **Vicanek (2016) Matched Second-Order Biquad PEQ:** Replaced classic bilinear-transform RBJ coefficients with de-cramped matched biquads (`0.000 dB` error at 12 kHz, accurate AutoEQ treble/air shelves up to 20 kHz, **0% extra per-sample CPU**).
 - **3 ms Lookahead True-Peak Limiter (ITU-R BS.1770 inspired):** Added 4× Catmull-Rom cubic inter-sample peak detection + O(1) monotonic-deque 3 ms lookahead delay + smooth attack/release envelope (`0.00 dB` overshoot on worst-case `+2.56 dBTP` signals, protecting DACs & Bluetooth AAC/LDAC codecs; classic 0 ms mode still toggleable in Output Control).
 - **ADAA-1 Vacuum Tube (DAFx-16):** Replaced 2× crossover oversampling at `>= 40 kHz` with exact algebraic first-order Antiderivative Antialiasing (`(xₙ² + xₙxₙ₋₁ + xₙ₋₁²) / 3`) vectorized in ARM64 NEON — roughly **2× lighter CPU** with warm, alias-free 2nd harmonics.
 - **ISO 226:2023 Dynamic Equal-Loudness Compensation:** New DSP module tracking live Android media volume (`AudioManager.getStreamVolumeDb()`) to smoothly boost deep bass (85 Hz) and subtle air (9.5 kHz) at quiet night-listening volumes using click-free **Zavalishin TPT/ZDF** state-variable shelving filters.
+- **Ear Safety & Hearing Guard (IEC 61672-1 / WHO ITU-T H.870 — Configurable & Disableable):** Optional opt-in hearing protection suite combining an IEC 61672-1 A-weighted real-time level meter, **Instant Spike & Surprise Guard** (catches loud screams, ads, and hot presets), rolling **7-day WHO safe-listening sound dose tracker**, per-headphone max SPL calibration memory, optional **Smart Auto-Guard** sustained ceiling, optional ear-break reminders, automatic phone-speaker pause, and a subtle Live HUD `~dBA · dose%` badge. Zero CPU & zero tracking when switched off.
 
 ### UI Navigation, Plain-English Explainers & Landscape / Tablet Layouts
 - **Signal-Flow Grouping & Category Filter:** Organized DSP cards into four clear groups (*Output & dynamics*, *Tone & equalization*, *Space & imaging*, *Studio & labs*) with 1-tap filter chips (`All`, `Dynamics`, `Tone & EQ`, `Space`, `Studio`).

@@ -546,6 +546,34 @@ typedef struct
 } DynamicLoudness;
 typedef struct
 {
+	double b0, b1, b2, a1, a2;
+	double z1L, z2L, z1R, z2R;
+} AWeightBiquad;
+typedef struct
+{
+	int autoGuardEnabled;
+	int spikeGuardEnabled;
+	int speakerPaused;
+	double maxSplDb;
+	double ceilingDba;
+	double volumeDb;
+	double fastPower;
+	double slowPower;
+	double fastAlpha;
+	double slowAlpha;
+	double spikeGain;
+	double guardGain;
+	double spikeAttackAlpha;
+	double spikeReleaseAlpha;
+	double guardAttackAlpha;
+	double guardReleaseAlpha;
+	AWeightBiquad aWeight[3];
+	float currentEstimatedDba;
+	float currentReductionDb;
+	float currentAWeightedDbfs;
+} EarSafety;
+typedef struct
+{
 	float *impulseResponse;
 	unsigned int impChannels, impulseLengthActual;
 } tmpIRData;
@@ -595,6 +623,9 @@ typedef struct dspsys
 	// ISO 226:2023 Dynamic Equal-Loudness Compensation
 	int loudnessEnabled;
 	DynamicLoudness loudness;
+	// IEC 61672-1 / ITU-T H.870 Ear Safety & Smart Guard
+	int earSafetyEnabled;
+	EarSafety earSafety;
 	// Output limiter
 	float postGain;
 	JLimiter limiter;
@@ -743,4 +774,13 @@ extern void DynamicLoudnessSetVolumeAttenuation(JamesDSPLib *jdsp, double attenu
 extern void DynamicLoudnessEnable(JamesDSPLib *jdsp);
 extern void DynamicLoudnessDisable(JamesDSPLib *jdsp);
 extern void DynamicLoudnessProcess(JamesDSPLib *jdsp, size_t n);
+// IEC 61672-1 / ITU-T H.870 Ear Safety & Smart Guard
+extern void EarSafetyConstructor(JamesDSPLib *jdsp);
+extern void EarSafetyRefresh(JamesDSPLib *jdsp);
+extern void EarSafetySetParams(JamesDSPLib *jdsp, int autoGuard, int spikeGuard, double maxSplDb, double ceilingDba);
+extern void EarSafetySetVolume(JamesDSPLib *jdsp, double volumeDb);
+extern void EarSafetySetSpeakerPaused(JamesDSPLib *jdsp, int paused);
+extern void EarSafetyEnable(JamesDSPLib *jdsp);
+extern void EarSafetyDisable(JamesDSPLib *jdsp);
+extern void EarSafetyProcess(JamesDSPLib *jdsp, size_t n);
 #endif

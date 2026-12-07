@@ -1,10 +1,12 @@
 package me.timschneeberger.rootlessjamesdsp.service
 
+import android.content.Context
 import android.media.AudioTrack
 import android.os.Build
 import androidx.annotation.RequiresApi
 import me.timschneeberger.rootlessjamesdsp.interop.JamesDspLocalEngine
 import me.timschneeberger.rootlessjamesdsp.model.preference.AudioEncoding
+import me.timschneeberger.rootlessjamesdsp.utils.EarSafetyManager
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -37,6 +39,9 @@ internal class AudioFrameProcessor(
     private var bypassFadeTarget: Boolean = initialBypassState
     private var fadeInRemaining: Int = crossfadeFrames
     private var telemetryCounter: Int = 0
+    private var earSafetyAccumFrames: Int = 0
+    private val earSafetySliceFrames: Int = (sampleRate / 3).coerceAtLeast(4096)
+    private val sampleRateHz: Double = sampleRate.toDouble().coerceAtLeast(8000.0)
 
     var lastProcessedWet: Boolean = false
         private set
@@ -213,5 +218,50 @@ internal class AudioFrameProcessor(
         RootlessAudioProcessorService.liveClipping = peakL >= 0.995f || peakR >= 0.995f || limGr <= -2.5f
         val curUnderruns = try { track.underrunCount - initialUnderruns } catch (_: Exception) { 0 }
         RootlessAudioProcessorService.liveUnderruns = if (curUnderruns > 0) curUnderruns else 0
+    }
+
+    /** Integrates WHO/ITU-T H.870 sound dose & updates live Ear Safety HUD metrics (~3 Hz). */
+    fun updateEarSafetyIfActive(
+        context: Context,
+        framesRead: Int,
+        engine: JamesDspLocalEngine,
+        config: EarSafetyManager.Config,
+        speakerActive: Boolean,
+    ) {
+        if (!config.enabled) {
+            if (RootlessAudioProcessorService.liveEarSafetyActive) {
+                RootlessAudioProcessorService.liveEarSafetyActive = false
+                RootlessAudioProcessorService.liveEarSafetyDba = 0f
+                RootlessAudioProcessorService.liveEarSafetyReductionDb = 0f
+            }
+            earSafetyAccumFrames = 0
+            return
+        }
+        val pausedForSpeaker = config.skipSpeaker && speakerActive
+        if (!lastProcessedWet || pausedForSpeaker) {
+            RootlessAudioProcessorService.liveEarSafetyActive = true
+            RootlessAudioProcessorService.liveEarSafetyDba = 0f
+            RootlessAudioProcessorService.liveEarSafetyReductionDb = 0f
+            RootlessAudioProcessorService.liveEarSafetySpeakerPaused = pausedForSpeaker
+            earSafetyAccumFrames = 0
+            return
+        }
+
+        earSafetyAccumFrames += framesRead
+        if (earSafetyAccumFrames < earSafetySliceFrames) return
+
+        val dtSec = earSafetyAccumFrames.toDouble() / sampleRateHz
+        earSafetyAccumFrames = 0
+
+        val estDba = engine.getEarSafetyEstimatedDba()
+        val redDb = engine.getEarSafetyReductionDb()
+        val snap = EarSafetyManager.recordActiveSlice(context, dtSec, estDba, config)
+
+        RootlessAudioProcessorService.liveEarSafetyActive = true
+        RootlessAudioProcessorService.liveEarSafetySpeakerPaused = false
+        RootlessAudioProcessorService.liveEarSafetyDba = estDba
+        RootlessAudioProcessorService.liveEarSafetyReductionDb = redDb
+        RootlessAudioProcessorService.liveEarSafetyTodayDosePct = snap.todayDosePercent
+        RootlessAudioProcessorService.liveEarSafetyWeeklyDosePct = snap.weeklyDosePercent
     }
 }

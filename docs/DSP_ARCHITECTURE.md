@@ -45,7 +45,7 @@ app/src/main/
     └── xml/                                 # DSP card & Settings preference schemas
 
 tools/
-├── dsp_regression_test.c                    # 12 host-side mathematical & stability regression tests
+├── dsp_regression_test.c                    # 15 host-side mathematical & stability regression tests
 ├── run_dsp_tests.sh                         # One-command gcc test runner (used in CI)
 └── bench_device.py                          # Real-device latency, CPU, RAM & underrun harness
 ```
@@ -67,6 +67,7 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
   ├─ ViPER-DDC / Liveprog (lazy 64 MiB EEL2 VM)
   ├─ Crossfeed (BS2B / HRTF) -> Stereo Widener -> Reverb
   ├─ Dynamic Equal-Loudness (ISO 226:2023 + Zavalishin TPT/ZDF Shelving SVF)
+  ├─ Ear Safety & Hearing Guard (IEC 61672-1 A-Weighting + Spike Guard + Smart Auto-Guard)
   └─ Output Limiter (3 ms Lookahead + 4× Catmull-Rom True-Peak Brickwall)
   │
   ▼  12 ms Click-Free Dry/Wet Bypass Crossfade -> Low-Latency AudioTrack
@@ -130,3 +131,15 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
   - William G. Gardner, *"Efficient Convolution without Input/Output Delay"*, *JAES*, vol. 43, no. 3, pp. 127–136, March 1995.
   - Julien Pommier, *PFFFT (Pretty Fast FFT)* — SIMD NEON real/complex FFT.
   - Jaakko Pasanen, *AutoEq* (MIT License) — real-cepstrum Hilbert minimum-phase FIR synthesis at 48 kHz / 4096 taps.
+
+### 3.6 Ear Safety & Hearing Guard (IEC 61672-1 A-Weighting + WHO / ITU-T H.870 Sound Dose)
+- **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/earSafety.c` + `EarSafetyManager.kt` + live volume/routing hooks in `RootlessAudioProcessorService.kt`
+- **Problem solved:** Android's built-in high-volume warning guesses blindly from the volume slider without seeing actual audio loudness or headphone sensitivity, while sudden loud spikes (screams, ads, hot EQ presets) can startle or fatigue ears.
+- **Technique:**
+  1. **IEC 61672-1:2013 A-Weighting Filter:** 3 cascaded bilinear-transformed biquads with exact pre-warped poles (`20.6 Hz`, `107.7 Hz`, `737.9 Hz`, `12194.2 Hz`) and exact digital `0.000 dB` magnitude normalization at `1000 Hz`.
+  2. **Dual Time-Weighted Detectors:** Fast (`125 ms`) for live `~dBA (est.)` metering & **Instant Spike Guard** (`25 ms` attack / `600 ms` release, catching spikes above `ceiling + 3 dB` or `-6 dBFS` digital momentary RMS); Slow (`1000 ms`) for musical **Smart Auto-Guard** (`250 ms` attack / `1.8 s` release, holding sustained listening near the user's configured safe ceiling).
+  3. **WHO / ITU-T H.870 7-Day Sound Dose:** Integrates `10^((dBA - 80) / 10) * dt / 144000` (40 hours/week at `80 dBA` = 100% weekly dose, 3 dB exchange rate, ignoring levels below `60 dBA` or built-in phone speakers), paired with per-headphone max SPL calibration memory. Completely opt-in & zero CPU when disabled.
+- **Verification:** Test #13 (`ear_safety_a_weighting`) confirms `89.99 dBA` at `-10 dBFS / 1 kHz`, `-19.01 dB` at `100 Hz`, `+1.27 dB` at `4 kHz`, and `0.00 dB` audio alteration in Monitor-Only mode; Test #14 (`ear_safety_auto_guard`) holds sustained `97 dBA` input to `82.16 dBA` (`-14.84 dB` guard); Test #15 (`ear_safety_spike_pause`) confirms fast spike ducking and `0.00 dB` release on speaker pause/disable.
+- **Sources:**
+  - IEC 61672-1:2013, *"Electroacoustics — Sound level meters — Part 1: Specifications"* (A-weighting frequency response & Fast/Slow time weightings).
+  - WHO-ITU Global Standard **ITU-T H.870**, *"Guidelines for safe listening devices/systems"*, World Health Organization & International Telecommunication Union, 2018.
