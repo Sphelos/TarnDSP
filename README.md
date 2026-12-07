@@ -35,13 +35,14 @@
 
 ## What's Changed vs. Upstream RootlessJamesDSP
 
+- **Paper-backed DSP upgrades (`v0.4.0`):** De-cramped **Vicanek (2016) Matched PEQ**, **3 ms Lookahead True-Peak Limiter** (4× inter-sample peak guard for DACs & Bluetooth codecs), **ADAA-1 Vacuum Tube** (DAFx-16, ~2× lighter CPU), and **ISO 226:2023 Dynamic Loudness** (Zavalishin TPT/ZDF shelving filters driven by live Android volume). See [`docs/DSP_ARCHITECTURE.md`](docs/DSP_ARCHITECTURE.md) for all citations & 12/12 math tests.
 - **Much lower latency & RAM:** Halved output buffer with Android FastMixer (~4× lower output latency), ~45–55% less RAM in Normal Mode, true `0%` CPU idle sleep, and a ~12 MB `arm64-v8a` APK.
 - **Shizuku Submix mode (`TEST`):** Optional Shizuku mode that captures **unpatched Play Store Spotify** and other capture-blocked apps with no Screen Share prompt, no casting icon, and normal volume buttons.
 - **Smooth audio & everyday controls:** Click-free 12 ms fades on bypass/preset switches, 1-tap Quick Preset strip, tap-to-type exact slider numbers with `0 dB` haptic detents, and auto-bypass for games & built-in speakers.
 - **AutoEQ Convolver:** Generates 48 kHz minimum-phase headphone correction impulses on-device from AutoEQ profiles, with built-in Warmth (105 Hz) & Air (8 kHz) shelf tuning.
 - **Live HUD & quiet notification:** Shows live L/R dB peaks, sample rate, drops, and real limiter gain reduction. Notification monitor defaults to `0 Hz` event-driven updates so it doesn't wake SystemUI.
-- **Plain-English settings:** Reorganized into 6 tidy screens with built-in `(i)` explainers, Easy vs. Full DSP Studio workspace modes, and Android 15/16 background survival fixes.
-- **Built-in GitHub auto-updater:** Checks GitHub Releases automatically (every 4h, snoozable) or manually from *Settings → About*, downloads the matching APK, and opens Android's installer.
+- **Adaptive phone, landscape & tablet UI:** Grouped DSP deck with 1-tap category filters, pinned control rail on landscape/tablets (`w600dp+`), plain-English `(i)` explainers on every DSP card & setting, Easy vs. Full DSP Studio modes, and Android 15/16 survival fixes.
+- **Built-in GitHub auto-updater:** Checks GitHub Releases automatically (every 24h, critical/security override) or manually from *Settings → About*, downloads the matching APK, and opens Android's installer.
 
 ---
 

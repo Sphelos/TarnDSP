@@ -70,7 +70,9 @@ class SwitchPreferenceGroup(context: Context, attrs: AttributeSet) : PreferenceG
 
         holder.itemView.apply {
             setOnClickListener {
-                switch?.toggle()
+                if (isSelectable) {
+                    switch?.toggle()
+                }
             }
         }
     }

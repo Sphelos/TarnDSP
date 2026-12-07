@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +30,8 @@ import timber.log.Timber
 import java.util.Locale
 
 class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListener {
+    private enum class DspCategory { ALL, DYNAMICS, TONE, SPACE, STUDIO }
+
     private val prefsApp: Preferences.App by inject()
     private val prefsVar: Preferences.Var by inject()
 
@@ -39,6 +42,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
 
     private var deviceProfilesAttached = false
     private var advancedFragmentsAttached = false
+    private var selectedCategory: DspCategory = DspCategory.ALL
 
     private val presetChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -51,7 +55,15 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     override fun onCreate(savedInstanceState: Bundle?) {
         prefsApp.registerOnSharedPreferenceChangeListener(this)
         requireContext().registerLocalReceiver(presetChangeReceiver, IntentFilter(Constants.ACTION_PRESET_LOADED))
+        savedInstanceState?.getString(STATE_CATEGORY)?.let { saved ->
+            selectedCategory = runCatching { DspCategory.valueOf(saved) }.getOrDefault(DspCategory.ALL)
+        }
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_CATEGORY, selectedCategory.name)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onResume() {
@@ -123,10 +135,11 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         transition.enableTransitionType(LayoutTransition.CHANGING)
         binding.cardContainer.layoutTransition = transition
 
-        // Attach ONLY the core Easy-mode DSP cards at startup (cuts cold-start RecyclerViews in half)
+        // Attach core Easy-mode DSP cards at startup (studio cards attach lazily on demand)
         val tx = childFragmentManager.beginTransaction()
         if (childFragmentManager.findFragmentById(R.id.card_output_control) == null) {
             tx.replace(R.id.card_output_control, PreferenceGroupFragment.newInstance(Constants.PREF_OUTPUT, R.xml.dsp_output_control_preferences))
+                .replace(R.id.card_loudness, PreferenceGroupFragment.newInstance(Constants.PREF_LOUDNESS, R.xml.dsp_loudness_preferences))
                 .replace(R.id.card_bass, PreferenceGroupFragment.newInstance(Constants.PREF_BASS, R.xml.dsp_bass_preferences))
                 .replace(R.id.card_peq, PreferenceGroupFragment.newInstance(Constants.PREF_PEQ, R.xml.dsp_parametriceq_preferences))
                 .replace(R.id.card_convolver, PreferenceGroupFragment.newInstance(Constants.PREF_CONVOLVER, R.xml.dsp_convolver_preferences))
@@ -138,14 +151,84 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         advancedFragmentsAttached = childFragmentManager.findFragmentById(R.id.card_compressor) != null
         tx.commit()
 
-        arrayOf(
-            R.string.key_device_profiles_enable,
-            R.string.key_appearance_advanced_mode,
-        ).forEach {
-            onSharedPreferenceChanged(null, getString(it))
-        }
+        setupCategoryFilter()
+        applyDeckVisibility()
 
         return binding.root
+    }
+
+    private fun setupCategoryFilter() {
+        val checkedId = when (selectedCategory) {
+            DspCategory.ALL -> R.id.chip_cat_all
+            DspCategory.DYNAMICS -> R.id.chip_cat_dynamics
+            DspCategory.TONE -> R.id.chip_cat_tone
+            DspCategory.SPACE -> R.id.chip_cat_space
+            DspCategory.STUDIO -> R.id.chip_cat_studio
+        }
+        binding.dspCategoryChips.check(checkedId)
+        binding.dspCategoryChips.setOnCheckedStateChangeListener { group, checkedIds ->
+            val id = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            group.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            selectedCategory = when (id) {
+                R.id.chip_cat_dynamics -> DspCategory.DYNAMICS
+                R.id.chip_cat_tone -> DspCategory.TONE
+                R.id.chip_cat_space -> DspCategory.SPACE
+                R.id.chip_cat_studio -> DspCategory.STUDIO
+                else -> DspCategory.ALL
+            }
+            applyDeckVisibility()
+            binding.dspScrollview.smoothScrollTo(0, 0)
+        }
+    }
+
+    private fun setCardVisible(container: View, visible: Boolean) {
+        (container.parent as? ViewGroup)?.isVisible = visible
+    }
+
+    private fun applyDeckVisibility() {
+        if (!::binding.isInitialized) return
+        val deviceProfilesEnabled = prefsApp.get<Boolean>(R.string.key_device_profiles_enable)
+        val showAdvancedPref = prefsApp.get<Boolean>(R.string.key_appearance_advanced_mode)
+        val revealStudio = showAdvancedPref || selectedCategory == DspCategory.STUDIO
+
+        if (deviceProfilesEnabled) ensureDeviceProfilesAttached()
+        if (revealStudio) ensureAdvancedFragmentsAttached()
+
+        val cat = selectedCategory
+        val showDynamics = cat == DspCategory.ALL || cat == DspCategory.DYNAMICS
+        val showTone = cat == DspCategory.ALL || cat == DspCategory.TONE
+        val showSpace = cat == DspCategory.ALL || cat == DspCategory.SPACE
+        val showStudioOnly = cat == DspCategory.STUDIO || (cat == DspCategory.ALL && showAdvancedPref)
+
+        setCardVisible(binding.cardDeviceProfiles, deviceProfilesEnabled && cat == DspCategory.ALL)
+
+        // Group 1: Output & dynamics
+        binding.sectionHeaderDynamics.isVisible = showDynamics && cat == DspCategory.ALL
+        setCardVisible(binding.cardOutputControl, showDynamics)
+        setCardVisible(binding.cardLoudness, showDynamics)
+        setCardVisible(binding.cardBass, showDynamics)
+        setCardVisible(binding.cardCompressor, (showDynamics && showAdvancedPref) || cat == DspCategory.STUDIO)
+
+        // Group 2: Tone & equalization
+        binding.sectionHeaderTone.isVisible = showTone && cat == DspCategory.ALL
+        setCardVisible(binding.cardPeq, showTone)
+        setCardVisible(binding.cardConvolver, showTone)
+        setCardVisible(binding.cardTube, showTone)
+        setCardVisible(binding.cardEq, (showTone && showAdvancedPref) || cat == DspCategory.STUDIO)
+        setCardVisible(binding.cardGeq, (showTone && showAdvancedPref) || cat == DspCategory.STUDIO)
+
+        // Group 3: Space & imaging
+        binding.sectionHeaderSpace.isVisible = showSpace && cat == DspCategory.ALL
+        setCardVisible(binding.cardStereowide, showSpace)
+        setCardVisible(binding.cardCrossfeed, showSpace)
+        setCardVisible(binding.cardReverb, (showSpace && showAdvancedPref) || cat == DspCategory.STUDIO)
+
+        // Group 4: Studio & labs
+        binding.sectionHeaderStudio.isVisible = showStudioOnly && cat == DspCategory.ALL
+        setCardVisible(binding.cardDdc, showStudioOnly)
+        setCardVisible(binding.cardLiveprog, showStudioOnly)
+
+        binding.easyModeFooterCard.isVisible = !showAdvancedPref && cat != DspCategory.STUDIO
     }
 
     private fun ensureDeviceProfilesAttached() {
@@ -171,27 +254,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (!::binding.isInitialized) return
-        when (key) {
-            getString(R.string.key_device_profiles_enable) -> {
-                val enabled = prefsApp.get<Boolean>(R.string.key_device_profiles_enable)
-                if (enabled) ensureDeviceProfilesAttached()
-                (binding.cardDeviceProfiles.parent as ViewGroup).isVisible = enabled
-            }
-            getString(R.string.key_appearance_advanced_mode) -> {
-                val showAdvanced = prefsApp.get<Boolean>(R.string.key_appearance_advanced_mode)
-                if (showAdvanced) ensureAdvancedFragmentsAttached()
-                listOf(
-                    binding.cardCompressor,
-                    binding.cardEq,
-                    binding.cardGeq,
-                    binding.cardDdc,
-                    binding.cardLiveprog,
-                    binding.cardReverb,
-                ).forEach { container ->
-                    (container.parent as ViewGroup).isVisible = showAdvanced
-                }
-                binding.easyModeFooterCard.isVisible = !showAdvanced
-            }
+        if (key == getString(R.string.key_device_profiles_enable) ||
+            key == getString(R.string.key_appearance_advanced_mode)
+        ) {
+            applyDeckVisibility()
         }
     }
 
@@ -230,6 +296,8 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     }
 
     companion object {
+        private const val STATE_CATEGORY = "selected_dsp_category"
+
         fun newInstance(): DspFragment {
             return DspFragment()
         }

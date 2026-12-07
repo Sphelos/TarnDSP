@@ -4,7 +4,6 @@
   <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
       android:key="@string/key_output_control_header"
       android:title="@string/output_control_header"
-      android:enabled="false"
       android:defaultValue="false"
       android:icon="@drawable/ic_twotone_volume_up_24dp"
       android:selectable="false"

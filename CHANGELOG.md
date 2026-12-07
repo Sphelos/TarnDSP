@@ -4,6 +4,26 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
+## v0.4.0 — Research-Backed DSP Upgrades, Adaptive Landscape/Tablet UI & ~37.5k-Line Cleanup
+
+### Studio-Grade DSP Upgrades (Paper-Backed, 12/12 Native Math Tests)
+- **Vicanek (2016) Matched Second-Order Biquad PEQ:** Replaced classic bilinear-transform RBJ coefficients with de-cramped matched biquads (`0.000 dB` error at 12 kHz, accurate AutoEQ treble/air shelves up to 20 kHz, **0% extra per-sample CPU**).
+- **3 ms Lookahead True-Peak Limiter (ITU-R BS.1770 inspired):** Added 4× Catmull-Rom cubic inter-sample peak detection + O(1) monotonic-deque 3 ms lookahead delay + smooth attack/release envelope (`0.00 dB` overshoot on worst-case `+2.56 dBTP` signals, protecting DACs & Bluetooth AAC/LDAC codecs; classic 0 ms mode still toggleable in Output Control).
+- **ADAA-1 Vacuum Tube (DAFx-16):** Replaced 2× crossover oversampling at `>= 40 kHz` with exact algebraic first-order Antiderivative Antialiasing (`(xₙ² + xₙxₙ₋₁ + xₙ₋₁²) / 3`) vectorized in ARM64 NEON — roughly **2× lighter CPU** with warm, alias-free 2nd harmonics.
+- **ISO 226:2023 Dynamic Equal-Loudness Compensation:** New DSP module tracking live Android media volume (`AudioManager.getStreamVolumeDb()`) to smoothly boost deep bass (85 Hz) and subtle air (9.5 kHz) at quiet night-listening volumes using click-free **Zavalishin TPT/ZDF** state-variable shelving filters.
+
+### UI Navigation, Plain-English Explainers & Landscape / Tablet Layouts
+- **Signal-Flow Grouping & Category Filter:** Organized DSP cards into four clear groups (*Output & dynamics*, *Tone & equalization*, *Space & imaging*, *Studio & labs*) with 1-tap filter chips (`All`, `Dynamics`, `Tone & EQ`, `Space`, `Studio`).
+- **Plain-English `(i)` Explainers Everywhere:** Every DSP card now shares the subtle `(i)` button pattern from Settings explaining what each processor does in everyday words.
+- **Responsive Landscape & Tablet (`w600dp+`) Layouts:** Added a Material 3 Supporting-Pane split layout with a pinned left control rail (Live HUD, 1-tap Bypass, Category Filter, Quick Presets) alongside the scrollable DSP deck, plus comfortable centered max-width reading columns for Settings and Onboarding.
+
+### Codebase Diet & Documentation
+- **~37,700 dead/duplicate lines removed:** Deduplicated `dr_flac`/`dr_wav`/`dr_mp3`, `libsamplerate`, and `cpthread` between `libjdspimptoolbox` and `libjamesdsp`, pruned uncompiled native files, and dropped unused `root`/`plugin`/`full`/Crashlytics/fastlane upstream scaffolding.
+- **Cleaner Kotlin architecture:** Extracted `AudioFrameProcessor` (deduplicating MediaProjection & Shizuku Submix DSP loops) and `LiveHudController`.
+- **Sourced technical docs:** Added [`docs/DSP_ARCHITECTURE.md`](docs/DSP_ARCHITECTURE.md) with repo map, signal chain diagram, and full paper citations.
+
+---
+
 ## Measured Wins (Xiaomi 14T · Android 16 · arm64-v8a)
 
 | Area | Original Upstream | TarnDSP | Improvement |

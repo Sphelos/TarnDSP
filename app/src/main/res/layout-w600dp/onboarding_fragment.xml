@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Constrained centered onboarding column for landscape & tablet screens (w600dp+) -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/onboarding_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingHorizontal="32dp">
+
+    <FrameLayout
+        android:id="@+id/onboarding_page1"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include
+            android:id="@+id/welcome_page"
+            layout="@layout/onboarding_page1" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/onboarding_page_mode"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include
+            android:id="@+id/mode_select"
+            layout="@layout/onboarding_page_mode" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/onboarding_page2"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include layout="@layout/onboarding_page2" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/onboarding_page3"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include
+            android:id="@+id/method_select"
+            layout="@layout/onboarding_page3" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/onboarding_page4"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include
+            android:id="@+id/adb_setup"
+            layout="@layout/onboarding_page4" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/onboarding_page5"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include
+            android:id="@+id/other_perms"
+            layout="@layout/onboarding_page5" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/onboarding_page6"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include layout="@layout/onboarding_page6" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/onboarding_page7"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include layout="@layout/onboarding_page6" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/controls_container"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include layout="@layout/onboarding_controls" />
+    </FrameLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

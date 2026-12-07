@@ -960,4 +960,12 @@ Please press \'Continue\' below to re-do the setup wizard.</string>
     <string name="info_dsp_compander_body">A multiband compressor/expander that evens out quiet and loud passages (helpful for noisy commutes or movies with quiet dialogue and loud explosions).</string>
     <string name="info_dsp_reverb_title">Reverberation</string>
     <string name="info_dsp_reverb_body">Adds realistic room, hall, or plate acoustics to dry recordings. Keep subtle for natural headphone listening.</string>
+    <string name="info_dsp_eq_title">Multimodal equalizer</string>
+    <string name="info_dsp_eq_body">Classic 15-band FIR/IIR graphic equalizer with smooth spline interpolation. Great for quick tonal tweaks; use Parametric EQ instead when importing precision AutoEQ profiles.</string>
+    <string name="info_dsp_geq_title">Arbitrary response equalizer</string>
+    <string name="info_dsp_geq_body">Lets you draw any custom frequency curve node by node and converts it into a linear- or minimum-phase FIR filter.</string>
+    <string name="info_dsp_ddc_title">ViPER-DDC</string>
+    <string name="info_dsp_ddc_body">Loads legacy .vdc headphone correction files (biquad filter cascades). Useful if you already have a favorite ViPER4Android headphone profile.</string>
+    <string name="info_dsp_liveprog_title">Live programmable DSP (EEL2)</string>
+    <string name="info_dsp_liveprog_body">Runs custom EEL2 audio scripts right inside the audio engine for advanced DIY effects, filters, and experimental audio math.</string>
 </resources>

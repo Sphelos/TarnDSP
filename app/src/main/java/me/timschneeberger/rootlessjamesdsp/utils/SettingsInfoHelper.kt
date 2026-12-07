@@ -55,6 +55,14 @@ object SettingsInfoHelper {
                 InfoEntry(R.string.info_dsp_compander_title, R.string.info_dsp_compander_body)
             context.getString(R.string.key_reverb_enable) ->
                 InfoEntry(R.string.info_dsp_reverb_title, R.string.info_dsp_reverb_body)
+            context.getString(R.string.key_eq_enable) ->
+                InfoEntry(R.string.info_dsp_eq_title, R.string.info_dsp_eq_body)
+            context.getString(R.string.key_geq_enable) ->
+                InfoEntry(R.string.info_dsp_geq_title, R.string.info_dsp_geq_body)
+            context.getString(R.string.key_ddc_enable) ->
+                InfoEntry(R.string.info_dsp_ddc_title, R.string.info_dsp_ddc_body)
+            context.getString(R.string.key_liveprog_enable) ->
+                InfoEntry(R.string.info_dsp_liveprog_title, R.string.info_dsp_liveprog_body)
 
             // Audio & Live Monitor
             context.getString(R.string.key_audioformat_buffersize) ->
