@@ -62,6 +62,18 @@ class RootlessSessionDatabase(context: Context) : BaseSessionDatabase(context), 
         return MutedEffectSession(uid, packageName, muteEffect)
     }
 
+    fun reattachMuteEffect(sid: Int, uid: Int, packageName: String): Boolean {
+        val existing = sessionList[sid] as? MutedEffectSession
+        if (existing != null) {
+            onSessionRemoved(existing)
+            sessionList.remove(sid)
+        }
+        val fresh = factory.make(sid, packageName) ?: return false
+        sessionList[sid] = MutedEffectSession(uid, packageName, fresh)
+        Timber.i("Re-attached mute effect on sid=$sid ($packageName)")
+        return true
+    }
+
     override fun onSessionRemoved(item: IEffectSession) {
         (item as MutedEffectSession).run {
             try {

@@ -16,6 +16,8 @@ abstract class BaseSessionDatabase(protected val context: Context) {
     private var whitelistMode = false
     private var allowedUids = arrayOf<Int>()
 
+    fun isUidCurrentlyAllowed(uid: Int): Boolean = isUidAllowed(uid)
+
     private fun isUidAllowed(uid: Int): Boolean {
         return if (whitelistMode) {
             allowedUids.contains(uid)

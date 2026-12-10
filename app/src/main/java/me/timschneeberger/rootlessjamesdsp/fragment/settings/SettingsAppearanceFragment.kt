@@ -13,6 +13,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeDialog
 import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeEngine
 import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
+import me.timschneeberger.rootlessjamesdsp.utils.TextureSeedDialog
 
 class SettingsAppearanceFragment : SettingsBaseFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
@@ -23,6 +24,8 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
     private val customEdit by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_edit)) }
     private val bgTexture by lazy { findPreference<TexturesPreference>(getString(R.string.key_appearance_bg_texture)) }
     private val bgTextureIntensity by lazy { findPreference<ListPreference>(getString(R.string.key_appearance_bg_texture_intensity)) }
+    private val bgTextureSeedAction by lazy { findPreference<Preference>(getString(R.string.key_appearance_bg_texture_seed_action)) }
+    private val bgTextureRandomizeOpen by lazy { findPreference<Preference>(getString(R.string.key_appearance_bg_texture_randomize_on_open)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,9 +40,12 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (!isAdded) return
         if (key == getString(R.string.key_appearance_bg_texture) ||
-            key == getString(R.string.key_appearance_bg_texture_intensity)
+            key == getString(R.string.key_appearance_bg_texture_intensity) ||
+            key == getString(R.string.key_appearance_bg_texture_seed) ||
+            key == getString(R.string.key_appearance_bg_texture_saved_seeds)
         ) {
             updateTextureIntensityVisibility(prefsApp.get<String>(R.string.key_appearance_bg_texture))
+            updateTextureSeedSummary()
             bgTexture?.refreshPreviews()
         }
     }
@@ -74,10 +80,18 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
             view?.post { bgTexture?.refreshPreviews() }
             true
         }
+        bgTextureSeedAction?.setOnPreferenceClickListener {
+            TextureSeedDialog.show(requireContext(), prefsApp) {
+                updateTextureSeedSummary()
+                bgTexture?.refreshPreviews()
+            }
+            true
+        }
 
         updateViewStates()
         updateCustomPaletteSummary()
         updateTextureIntensityVisibility(bgTexture?.value)
+        updateTextureSeedSummary()
 
         savedInstanceState?.let {
             appTheme?.lastScrollPosition = it.getInt(STATE_THEMES_SCROLL_POSITION, 0)
@@ -100,7 +114,18 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
     }
 
     private fun updateTextureIntensityVisibility(styleVal: String?) {
-        bgTextureIntensity?.isVisible = SurfaceTextureEngine.Style.fromPref(styleVal) != SurfaceTextureEngine.Style.NONE
+        val visible = SurfaceTextureEngine.Style.fromPref(styleVal) != SurfaceTextureEngine.Style.NONE
+        bgTextureIntensity?.isVisible = visible
+        bgTextureSeedAction?.isVisible = visible
+        bgTextureRandomizeOpen?.isVisible = visible
+    }
+
+    private fun updateTextureSeedSummary() {
+        val seed = SurfaceTextureEngine.currentSeed(prefsApp)
+        val savedCount = SurfaceTextureEngine.loadSavedSeeds(prefsApp).size
+        val seedLabel = if (seed == 0) getString(R.string.bg_texture_seed_default_label) else "#$seed"
+        val extra = if (savedCount > 0) " • $savedCount saved" else ""
+        bgTextureSeedAction?.summary = "$seedLabel$extra"
     }
 
     private fun updateCustomPaletteSummary() {

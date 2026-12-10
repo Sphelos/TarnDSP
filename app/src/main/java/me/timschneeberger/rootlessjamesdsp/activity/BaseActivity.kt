@@ -100,7 +100,8 @@ abstract class BaseActivity :
                 ActivityCompat.recreate(this)
             }
         } else if (key == getString(R.string.key_appearance_bg_texture) ||
-            key == getString(R.string.key_appearance_bg_texture_intensity)
+            key == getString(R.string.key_appearance_bg_texture_intensity) ||
+            key == getString(R.string.key_appearance_bg_texture_seed)
         ) {
             if (!disableAppTheme && applyDeadSpaceTexture) {
                 window.setBackgroundDrawable(SurfaceTextureEngine.createBackgroundDrawable(this, prefsApp))

@@ -100,6 +100,8 @@ class LiquidGlassView @JvmOverloads constructor(
 
     init {
         setWillNotDraw(false)
+        isClickable = true
+        isFocusable = true
         clipToOutline = true
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {

@@ -4,6 +4,24 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
+## Unreleased (Next Update) — Angular Deck Redesign, Seedable Textures & Bluetooth Single-Stream Guard
+
+### Angular Workspace Polish (Phones & Tablets)
+- **Separate Effect Groups Switch Bank:** Replaced the pill row with a crisp connected 5-button hardware switch bank (`ALL | DYN | EQ | SPC | LAB`) inside its own angular tile, paired with a left-accented active readout strip underneath.
+- **Separate Draggable Profiles Pad Matrix:** Moved quick presets into their own angular tile as a 2-column hardware pad grid (`P01`, `P02`, `P03`, … with corner LED indicators) that wraps cleanly across multiple rows instead of cutting off horizontally on tablets. If you have a `None` preset, it automatically pins flat across the very top as `P00 · NONE`, while every other preset underneath can be long-pressed and dragged into your preferred order (saved automatically).
+- **Removed thin divider lines everywhere:** Cleared the vertical hairline between the tablet side rail and DSP deck and removed all thin horizontal dividers across Settings screens so symmetrical background textures (*Studio dot grid*, *Acoustic grille*, *Marble vein*) stay clean and unbroken.
+- **Fixed Liquid Glass dock click-through:** Tapping the empty frosted glass between the Settings, Power, and More buttons on the floating dock now stops cleanly at the dock instead of accidentally clicking effect cards scrolling behind it.
+
+### Seedable & Auto-Randomizable Background Textures
+- **Pattern seeds & saved favorites:** Every procedural surface texture now supports a numeric pattern seed (`#0` stays the classic default). Open *Settings → Look & feel → Pattern seed* to type any seed number, roll random variations live, or save favorite seeds as 1-tap chips.
+- **Silent randomize on app open:** Added a *Randomize on app open* switch that quietly rolls a fresh texture seed before the screen appears whenever you open or return to TarnDSP — zero visible flash or flicker.
+
+### Bluetooth Doubled-Sound Fix & Duplicate-Effect Guard
+- **Event-driven single-stream mute guard:** Fixed a race where switching outputs (such as Speaker → Bluetooth) or launching playback could leave an app's original audio playing alongside TarnDSP's processed stream (heard as a doubled echo). TarnDSP now coalesces back-to-back session checks and re-verifies mute effects automatically on output switches and session changes — strictly event-driven with a 3-second cooldown and zero background polling timers, so idle battery drain stays at zero.
+- **Duplicate / conflicting effect detector:** When another app attaches its own competing system audio effect (such as an app's built-in Loudness Enhancer or a second EQ app) or refuses to stay muted, TarnDSP surfaces a clear, dismissible in-app alert naming the app and effect with quick guidance to turn it off or switch to Shizuku Submix mode.
+
+---
+
 ## v0.5.0 — Liquid Glass Dock, 10 Surface Textures, Monitor Controls, Opt-In Crash Reporter & Native Diet
 
 ### Cleaner Interface, Liquid Glass Dock, 10 Surface Textures & Dedicated Monitor Controls

@@ -551,6 +551,43 @@
     <string name="bg_texture_intensity_subtle">Subtle</string>
     <string name="bg_texture_intensity_balanced">Balanced</string>
     <string name="bg_texture_intensity_expressive">Expressive</string>
+    <string name="appearance_bg_texture_seed_title">Pattern seed</string>
+    <string name="appearance_bg_texture_seed_summary">Default (#0)</string>
+    <string name="appearance_bg_texture_randomize_open_title">Randomize on app open</string>
+    <string name="appearance_bg_texture_randomize_open_summary">Silently roll a fresh pattern seed before the screen appears each time you open TarnDSP</string>
+    <string name="bg_texture_seed_default_label">Default (#0)</string>
+    <string name="bg_texture_seed_dialog_hint">Enter any number to reproduce an exact pattern, roll a random one, or save your favorites.</string>
+    <string name="bg_texture_seed_roll">Randomize</string>
+    <string name="bg_texture_seed_save">Save seed</string>
+    <string name="bg_texture_seed_reset">Reset (#0)</string>
+    <string name="bg_texture_seed_saved_header">Saved seeds (tap to apply, × to remove)</string>
+    <string name="bg_texture_seed_saved_toast">Saved seed #%1$d</string>
+    <string name="info_bg_texture_seed_title">Pattern seed &amp; randomization</string>
+    <string name="info_bg_texture_seed_body">Every texture is generated mathematically from its seed number. Changing the seed creates a completely fresh layout for marble veins, silk waves, brushed aluminum, dot rhythm, fabric weave, and grain.\n\nSave your favorite seed numbers so you can switch back anytime, or turn on Randomize on app open for a fresh look before the app even appears.</string>
+
+    <!-- Angular Effect Group Switch Bank & Profile Pad Matrix -->
+    <string name="dsp_groups_tile_label">Effect groups</string>
+    <string name="dsp_groups_tile_tag">Switch</string>
+    <string name="dsp_seg_all">ALL</string>
+    <string name="dsp_seg_dyn">DYN</string>
+    <string name="dsp_seg_eq">EQ</string>
+    <string name="dsp_seg_spc">SPC</string>
+    <string name="dsp_seg_lab">LAB</string>
+    <string name="dsp_readout_all">All modules · Full DSP signal chain</string>
+    <string name="dsp_readout_dynamics">Dynamics · Output, Loudness, Ear Safety, Bass</string>
+    <string name="dsp_readout_tone">Tone &amp; EQ · Parametric EQ, Convolver &amp; AutoEQ, Tube</string>
+    <string name="dsp_readout_space">Space &amp; Imaging · Soundstage, Crossfeed, Reverb</string>
+    <string name="dsp_readout_studio">Studio &amp; Labs · Compander, GEQ, DDC, Liveprog</string>
+    <string name="dsp_profiles_tile_label">Profiles</string>
+    <string name="dsp_profiles_sort_hint">Hold &amp; drag to sort</string>
+
+    <!-- Audio Stream Guard & Duplicate Effect Detector -->
+    <string name="action_dismiss">Dismiss</string>
+    <string name="conflict_open_audio_settings">Open Audio settings</string>
+    <string name="conflict_dupe_fx_title">Conflicting audio effect detected</string>
+    <string name="conflict_dupe_fx_body">%1$s is running its own %2$s effect while TarnDSP is active, which can cause doubled or echoed sound (especially over Bluetooth). Turn it off inside %1$s or enable Shizuku Submix mode in Audio settings.</string>
+    <string name="conflict_unmuted_stream_title">Doubled audio stream detected</string>
+    <string name="conflict_unmuted_stream_body">%1$s is still playing an unmuted audio stream alongside TarnDSP (Android could not keep it muted after routing). Pause &amp; resume playback, or switch to Shizuku Submix mode in Audio settings for zero-echo capture.</string>
 
     <!-- In-App Live HUD & Notification Shade Monitor -->
     <string name="settings_monitor_title">Monitor &amp; alerts</string>

@@ -42,6 +42,13 @@ abstract class SettingsBaseFragment : PreferenceFragmentCompat() {
         }
     }
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        // Remove thin horizontal hairline dividers so symmetrical background textures flow unbroken
+        setDivider(null)
+        setDividerHeight(0)
+    }
+
     override fun onCreateRecyclerView(
         inflater: LayoutInflater,
         parent: ViewGroup,
@@ -66,6 +73,8 @@ abstract class SettingsBaseFragment : PreferenceFragmentCompat() {
 
         override fun onBindViewHolder(holder: PreferenceViewHolder, position: Int) {
             super.onBindViewHolder(holder, position)
+            holder.isDividerAllowedAbove = false
+            holder.isDividerAllowedBelow = false
             val pref = getItem(position) ?: return
             SettingsInfoHelper.bindInfoButton(holder.itemView, pref)
         }

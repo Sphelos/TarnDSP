@@ -57,6 +57,9 @@
     <string name="default_custom_theme_saved_presets" translatable="false" tools:keep="@string/default_custom_theme_saved_presets" />
     <string name="default_appearance_bg_texture" translatable="false" tools:keep="@string/default_appearance_bg_texture">marble</string>
     <string name="default_appearance_bg_texture_intensity" translatable="false" tools:keep="@string/default_appearance_bg_texture_intensity">balanced</string>
+    <integer name="default_appearance_bg_texture_seed" translatable="false" tools:keep="@integer/default_appearance_bg_texture_seed">0</integer>
+    <string name="default_appearance_bg_texture_saved_seeds" translatable="false" tools:keep="@string/default_appearance_bg_texture_saved_seeds" />
+    <bool name="default_appearance_bg_texture_randomize_on_open" translatable="false" tools:keep="@bool/default_appearance_bg_texture_randomize_on_open">false</bool>
     <bool name="default_appearance_nav_hide" translatable="false">false</bool>
     <bool name="default_appearance_show_icons" translatable="false">true</bool>
     <bool name="default_appearance_mono_font" translatable="false">false</bool>
@@ -69,6 +72,7 @@
     <bool name="default_hud_show_drops" translatable="false" tools:keep="@bool/default_hud_show_drops">true</bool>
     <bool name="default_hud_show_bypass_btn" translatable="false" tools:keep="@bool/default_hud_show_bypass_btn">true</bool>
     <bool name="default_hud_show_preset_strip" translatable="false" tools:keep="@bool/default_hud_show_preset_strip">true</bool>
+    <string name="default_hud_preset_order" translatable="false" tools:keep="@string/default_hud_preset_order" />
 
     <bool name="default_notif_live_monitor" translatable="false" tools:keep="@bool/default_notif_live_monitor">true</bool>
     <bool name="default_notif_show_meters" translatable="false" tools:keep="@bool/default_notif_show_meters">false</bool>

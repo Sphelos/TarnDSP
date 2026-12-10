@@ -1,5 +1,6 @@
 package me.timschneeberger.rootlessjamesdsp
 
+import android.app.Activity
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -7,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.Build
+import android.os.Bundle
 import android.os.StrictMode
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
@@ -35,6 +37,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.CrashReportManager
 import me.timschneeberger.rootlessjamesdsp.utils.ProfileManager
 import me.timschneeberger.rootlessjamesdsp.utils.RoutingObserver
+import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.isRoot
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
@@ -171,6 +174,40 @@ open class MainApplication : Application(), SharedPreferences.OnSharedPreference
 
         onSharedPreferenceChanged(prefs.preferences, getString(R.string.key_appearance_theme_mode))
         prefs.registerOnSharedPreferenceChangeListener(this)
+
+        // Pre-render texture seed randomization (before any Activity draws a frame!)
+        var startedActivities = 0
+        var coldLaunchRolled = false
+        if (prefs.get<Boolean>(R.string.key_appearance_bg_texture_randomize_on_open) &&
+            SurfaceTextureEngine.currentStyle(prefs) != SurfaceTextureEngine.Style.NONE
+        ) {
+            SurfaceTextureEngine.rollRandomSeed(prefs)
+            coldLaunchRolled = true
+        }
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityPreStarted(activity: Activity) {
+                if (startedActivities == 0) {
+                    if (coldLaunchRolled) {
+                        coldLaunchRolled = false
+                    } else if (prefs.get<Boolean>(R.string.key_appearance_bg_texture_randomize_on_open) &&
+                        SurfaceTextureEngine.currentStyle(prefs) != SurfaceTextureEngine.Style.NONE
+                    ) {
+                        SurfaceTextureEngine.rollRandomSeed(prefs)
+                    }
+                }
+            }
+            override fun onActivityStarted(activity: Activity) { startedActivities++ }
+            override fun onActivityStopped(activity: Activity) {
+                if (!activity.isChangingConfigurations) {
+                    startedActivities = (startedActivities - 1).coerceAtLeast(0)
+                }
+            }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
 
         registerLocalReceiver(receiver, IntentFilter().apply {
             addAction(Constants.ACTION_REPORT_SAMPLE_RATE)

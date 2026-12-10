@@ -27,5 +27,19 @@ Completed milestones and planned work for future releases, following TarnDSP's b
 
 ---
 
-## `v0.6.0` & Beyond
-- Any new audio tweaks, UI polish, or bug reports caught by the Watcher / opt-in Crash Reporter while running `v0.5.0`!
+## `v0.6.0` *(In Progress on `main`)*
+
+### 1. Angular Control Deck & Divider Cleanup *(Done)*
+- **Effect Groups Switch Bank:** Connected 5-segment angular hardware switch bank (`ALL | DYN | EQ | SPC | LAB`) with an active readout bar inside its own tile.
+- **Draggable Profiles Pad Matrix:** Separate angular tile with a pinned full-width `P00 · NONE` bar at the top (when a `None` preset exists) above a 2-column wrapping grid (`P01`, `P02`, …) supporting long-press drag reordering saved to preferences.
+- **Zero thin dividers & solid glass dock:** Removed the tablet rail vertical hairline and Settings horizontal dividers, and stopped touch events from falling through the empty space of the floating Liquid Glass dock.
+
+### 2. Seedable & Auto-Randomizable Surface Textures *(Done)*
+- Deterministic numeric seed support (`0` = classic default, `1..999999`) across all procedural textures, saved favorite seed chips in *Settings → Look & feel → Pattern seed*, and a *Randomize on app open* switch that rolls before the window draws.
+
+### 3. Event-Driven Single-Stream Audio Guard & Duplicate-FX Detector *(Done)*
+- Fixed Speaker ↔ Bluetooth routing handoff races and dropped follow-up polls so TarnDSP stays the sole audible stream.
+- Strictly event-driven (`AudioStreamGuard`, 3-second cooldown, zero polling loops or idle wakeups) with a dismissible plain-English banner when another app runs conflicting system effects (e.g., built-in Loudness Enhancer) or remains unmuted.
+
+### 4. Upcoming
+- Any further audio tweaks, UI polish, or bug reports caught by the Watcher / opt-in Crash Reporter before cutting `v0.6.0`.

@@ -53,6 +53,19 @@
             app:useSimpleSummaryProvider="true"
             app:defaultValue="@string/default_appearance_bg_texture_intensity"
             app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="@string/key_appearance_bg_texture_seed_action"
+            android:title="@string/appearance_bg_texture_seed_title"
+            android:summary="@string/appearance_bg_texture_seed_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_bg_texture_randomize_on_open"
+            android:defaultValue="@bool/default_appearance_bg_texture_randomize_on_open"
+            android:title="@string/appearance_bg_texture_randomize_open_title"
+            android:summary="@string/appearance_bg_texture_randomize_open_summary"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory

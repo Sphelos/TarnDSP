@@ -6,12 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -22,6 +24,7 @@ import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.FragmentDspBinding
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.unregisterLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
@@ -101,8 +104,13 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             hudEarSafetyBadge = binding.hudEarSafetyBadge,
             hudMetricsText = binding.hudMetricsText,
             hudBypassBtn = binding.hudBypassBtn,
-            quickPresetStrip = binding.quickPresetStrip,
-            quickPresetChips = binding.quickPresetChips,
+            quickPresetCard = binding.quickPresetCard,
+            quickPresetGrid = binding.quickPresetGrid,
+            audioConflictCard = binding.audioConflictCard,
+            audioConflictTitle = binding.audioConflictTitle,
+            audioConflictBody = binding.audioConflictBody,
+            audioConflictActionBtn = binding.audioConflictActionBtn,
+            audioConflictDismissBtn = binding.audioConflictDismissBtn,
             isAttached = { ::binding.isInitialized && isAdded },
         )
 
@@ -166,26 +174,51 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     }
 
     private fun setupCategoryFilter() {
-        val checkedId = when (selectedCategory) {
-            DspCategory.ALL -> R.id.chip_cat_all
-            DspCategory.DYNAMICS -> R.id.chip_cat_dynamics
-            DspCategory.TONE -> R.id.chip_cat_tone
-            DspCategory.SPACE -> R.id.chip_cat_space
-            DspCategory.STUDIO -> R.id.chip_cat_studio
-        }
-        binding.dspCategoryChips.check(checkedId)
-        binding.dspCategoryChips.setOnCheckedStateChangeListener { group, checkedIds ->
-            val id = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
-            group.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            selectedCategory = when (id) {
-                R.id.chip_cat_dynamics -> DspCategory.DYNAMICS
-                R.id.chip_cat_tone -> DspCategory.TONE
-                R.id.chip_cat_space -> DspCategory.SPACE
-                R.id.chip_cat_studio -> DspCategory.STUDIO
-                else -> DspCategory.ALL
+        val segments: List<Pair<DspCategory, TextView>> = listOf(
+            DspCategory.ALL to binding.segCatAll,
+            DspCategory.DYNAMICS to binding.segCatDynamics,
+            DspCategory.TONE to binding.segCatTone,
+            DspCategory.SPACE to binding.segCatSpace,
+            DspCategory.STUDIO to binding.segCatStudio,
+        )
+        segments.forEach { (cat, view) ->
+            view.setOnClickListener {
+                if (selectedCategory == cat) return@setOnClickListener
+                it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                selectedCategory = cat
+                renderCategorySwitchBank(segments)
+                applyDeckVisibility()
+                binding.dspScrollview.smoothScrollTo(0, 0)
             }
-            applyDeckVisibility()
-            binding.dspScrollview.smoothScrollTo(0, 0)
+        }
+        renderCategorySwitchBank(segments)
+    }
+
+    private fun renderCategorySwitchBank(segments: List<Pair<DspCategory, TextView>>) {
+        val ctx = requireContext()
+        val primary = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+        val onPrimary = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnPrimary)
+        val onSurfaceVar = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnSurfaceVariant)
+
+        segments.forEach { (cat, view) ->
+            val active = cat == selectedCategory
+            if (active) {
+                view.setBackgroundColor(primary)
+                view.setTextColor(onPrimary)
+                view.setTypeface(view.typeface, Typeface.BOLD)
+            } else {
+                view.background = null
+                view.setTextColor(onSurfaceVar)
+                view.setTypeface(view.typeface, Typeface.NORMAL)
+            }
+        }
+
+        binding.catReadoutText.text = when (selectedCategory) {
+            DspCategory.ALL -> getString(R.string.dsp_readout_all)
+            DspCategory.DYNAMICS -> getString(R.string.dsp_readout_dynamics)
+            DspCategory.TONE -> getString(R.string.dsp_readout_tone)
+            DspCategory.SPACE -> getString(R.string.dsp_readout_space)
+            DspCategory.STUDIO -> getString(R.string.dsp_readout_studio)
         }
     }
 

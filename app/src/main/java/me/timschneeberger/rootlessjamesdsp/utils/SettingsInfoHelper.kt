@@ -106,6 +106,8 @@ object SettingsInfoHelper {
             // Look & Feel
             context.getString(R.string.key_appearance_bg_texture) ->
                 InfoEntry(R.string.info_bg_texture_title, R.string.info_bg_texture_body)
+            context.getString(R.string.key_appearance_bg_texture_seed_action) ->
+                InfoEntry(R.string.info_bg_texture_seed_title, R.string.info_bg_texture_seed_body)
             context.getString(R.string.key_appearance_advanced_mode) ->
                 InfoEntry(R.string.info_advanced_mode_title, R.string.info_advanced_mode_body)
             context.getString(R.string.key_appearance_custom_edit) ->

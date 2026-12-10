@@ -60,6 +60,8 @@ abstract class BaseSessionManager(protected val context: Context) : DumpManager.
 
     // Polling job (runs off main thread to avoid UI jank during binder dumps)
     private val pollingMutex = Mutex()
+    @Volatile
+    private var pendingFollowupPoll = false
     private val pollingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var continuousPollingJob: Job? = null
     private var debouncedPollJob: Job? = null
@@ -187,13 +189,17 @@ abstract class BaseSessionManager(protected val context: Context) : DumpManager.
 
     private suspend fun pollSessionDump(blocking: Boolean = true)
     {
-        if(pollingMutex.isLocked && !blocking)
-        {
+        if (pollingMutex.isLocked && !blocking) {
+            // Coalesce into one follow-up pass instead of silently dropping the state switch
+            pendingFollowupPoll = true
             return
         }
 
         pollingMutex.withLock {
-            handleSessionDump(dumpManager.dumpSessions())
+            do {
+                pendingFollowupPoll = false
+                handleSessionDump(dumpManager.dumpSessions())
+            } while (pendingFollowupPoll)
         }
     }
 

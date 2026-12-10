@@ -64,6 +64,10 @@
     <string name="key_custom_theme_saved_presets" translatable="false">custom_theme_saved_presets</string>
     <string name="key_appearance_bg_texture" translatable="false">appearance_bg_texture</string>
     <string name="key_appearance_bg_texture_intensity" translatable="false">appearance_bg_texture_intensity</string>
+    <string name="key_appearance_bg_texture_seed" translatable="false">appearance_bg_texture_seed</string>
+    <string name="key_appearance_bg_texture_saved_seeds" translatable="false">appearance_bg_texture_saved_seeds</string>
+    <string name="key_appearance_bg_texture_seed_action" translatable="false">appearance_bg_texture_seed_action</string>
+    <string name="key_appearance_bg_texture_randomize_on_open" translatable="false">appearance_bg_texture_randomize_on_open</string>
     <string name="key_appearance_nav_hide" translatable="false">appearance_nav_hide</string>
     <string name="key_appearance_show_icons" translatable="false">appearance_show_icons</string>
     <string name="key_appearance_mono_font" translatable="false">appearance_mono_font</string>
@@ -76,6 +80,7 @@
     <string name="key_hud_show_drops" translatable="false">hud_show_drops</string>
     <string name="key_hud_show_bypass_btn" translatable="false">hud_show_bypass_btn</string>
     <string name="key_hud_show_preset_strip" translatable="false">hud_show_preset_strip</string>
+    <string name="key_hud_preset_order" translatable="false">hud_preset_order</string>
 
     <string name="key_notif_live_monitor" translatable="false">notif_live_monitor</string>
     <string name="key_notif_show_meters" translatable="false">notif_show_meters</string>

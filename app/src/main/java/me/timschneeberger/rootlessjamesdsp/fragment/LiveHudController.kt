@@ -1,40 +1,47 @@
 package me.timschneeberger.rootlessjamesdsp.fragment
 
+import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.HorizontalScrollView
+import android.view.ViewGroup
+import android.widget.ImageButton
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.lifecycle.LifecycleCoroutineScope
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.R
+import me.timschneeberger.rootlessjamesdsp.activity.SettingsActivity
 import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
 import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import timber.log.Timber
 import java.io.File
+import java.util.Collections
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Owns the 180 ms Live Telemetry HUD and 1-tap Quick Preset Strip so [DspFragment]
- * stays focused on DSP card grouping, navigation, and responsive layout.
+ * Owns the 180 ms Live Telemetry HUD, the draggable 2-column Hardware Pad Matrix for
+ * quick presets, and the dismissible Audio Conflict Alert card.
  */
 internal class LiveHudController(
     private val prefsApp: Preferences.App,
@@ -46,10 +53,21 @@ internal class LiveHudController(
     private val hudEarSafetyBadge: TextView,
     private val hudMetricsText: TextView,
     private val hudBypassBtn: MaterialButton,
-    private val quickPresetStrip: HorizontalScrollView,
-    private val quickPresetChips: ChipGroup,
+    private val quickPresetCard: MaterialCardView,
+    private val quickPresetGrid: RecyclerView,
+    private val audioConflictCard: MaterialCardView,
+    private val audioConflictTitle: TextView,
+    private val audioConflictBody: TextView,
+    private val audioConflictActionBtn: MaterialButton,
+    private val audioConflictDismissBtn: ImageButton,
     private val isAttached: () -> Boolean,
 ) {
+    private data class PresetPadItem(
+        val fileName: String,
+        val displayName: String,
+        val isPinnedNone: Boolean = displayName.equals("none", ignoreCase = true),
+    )
+
     private val hudHandler = Handler(Looper.getMainLooper())
     private var lastHudStatus: String? = null
     private var lastHudMetrics: String? = null
@@ -60,13 +78,31 @@ internal class LiveHudController(
     private var lastHudEarLevel: Int = -1
     private var lastHudDotState: Int = -1
 
+    private var lastConflictKey: String? = null
+    private var dismissedConflictKey: String? = null
+
     private var activeQuickPresetName: String? = null
-    private var lastPresetNames: List<String> = emptyList()
+    private var lastPresetFileOrder: List<String> = emptyList()
+    private var padScope: LifecycleCoroutineScope? = null
+    private val padItems = mutableListOf<PresetPadItem>()
+    private var padAdapter: ProfilePadAdapter? = null
+    private var gridInitialized = false
 
     private val hudTick = object : Runnable {
         override fun run() {
             updateHud()
             hudHandler.postDelayed(this, 180L)
+        }
+    }
+
+    init {
+        audioConflictDismissBtn.setOnClickListener {
+            dismissedConflictKey = lastConflictKey
+            audioConflictCard.isVisible = false
+        }
+        audioConflictActionBtn.setOnClickListener {
+            val ctx = audioConflictCard.context
+            ctx.startActivity(Intent(ctx, SettingsActivity::class.java))
         }
     }
 
@@ -93,8 +129,12 @@ internal class LiveHudController(
         if (!isAttached()) return
         if (!isRootless() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || BaseAudioProcessorService.activeServices <= 0) {
             liveTelemetryCard.isVisible = false
+            audioConflictCard.isVisible = false
             return
         }
+
+        updateConflictBanner()
+
         val showHud = prefsApp.get<Boolean>(R.string.key_hud_enable)
         if (!showHud) {
             liveTelemetryCard.isVisible = false
@@ -246,68 +286,167 @@ internal class LiveHudController(
         }
     }
 
-    fun refreshQuickPresetStrip(scope: LifecycleCoroutineScope, force: Boolean) {
-        if (!isAttached()) return
-        if (!prefsApp.get<Boolean>(R.string.key_hud_show_preset_strip)) {
-            quickPresetStrip.isVisible = false
+    private fun updateConflictBanner() {
+        val conflict = RootlessAudioProcessorService.liveAudioConflict
+        if (conflict == null) {
+            if (audioConflictCard.isVisible) {
+                audioConflictCard.isVisible = false
+            }
+            lastConflictKey = null
             return
         }
-        val appCtx = quickPresetStrip.context.applicationContext
+        if (conflict.key == dismissedConflictKey) {
+            if (audioConflictCard.isVisible) audioConflictCard.isVisible = false
+            return
+        }
+        if (conflict.key != lastConflictKey || !audioConflictCard.isVisible) {
+            lastConflictKey = conflict.key
+            audioConflictTitle.text = conflict.title
+            audioConflictBody.text = conflict.message
+            audioConflictCard.isVisible = true
+        }
+    }
+
+    private fun ensurePadGridInitialized() {
+        if (gridInitialized) return
+        gridInitialized = true
+        val ctx = quickPresetGrid.context
+        val adapter = ProfilePadAdapter(
+            items = padItems,
+            isActive = { it.displayName == activeQuickPresetName },
+            onPadClick = { item ->
+                padScope?.let { scope ->
+                    loadQuickPreset(scope, item.fileName, item.displayName)
+                }
+            },
+        )
+        padAdapter = adapter
+        val glm = GridLayoutManager(ctx, 2)
+        glm.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int {
+                return if (padItems.getOrNull(position)?.isPinnedNone == true) 2 else 1
+            }
+        }
+        quickPresetGrid.layoutManager = glm
+        quickPresetGrid.adapter = adapter
+
+        val dragCallback = object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
+            0,
+        ) {
+            override fun getMovementFlags(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+            ): Int {
+                val pos = viewHolder.bindingAdapterPosition
+                if (pos == RecyclerView.NO_POSITION || padItems.getOrNull(pos)?.isPinnedNone == true) {
+                    return makeMovementFlags(0, 0)
+                }
+                return super.getMovementFlags(recyclerView, viewHolder)
+            }
+
+            override fun isLongPressDragEnabled(): Boolean = true
+
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+                    viewHolder.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    viewHolder.itemView.animate().scaleX(1.04f).scaleY(1.04f).alpha(0.92f).setDuration(120L).start()
+                }
+            }
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder,
+            ): Boolean {
+                val from = viewHolder.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+                if (padItems.getOrNull(from)?.isPinnedNone == true || padItems.getOrNull(to)?.isPinnedNone == true) {
+                    return false
+                }
+                if (from < to) {
+                    for (i in from until to) Collections.swap(padItems, i, i + 1)
+                } else {
+                    for (i in from downTo to + 1) Collections.swap(padItems, i, i - 1)
+                }
+                adapter.notifyItemMoved(from, to)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                // Swipe-to-dismiss disabled
+            }
+
+            @SuppressLint("NotifyDataSetChanged")
+            override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(recyclerView, viewHolder)
+                viewHolder.itemView.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(120L).start()
+                val newOrder = padItems.filterNot { it.isPinnedNone }.map { it.fileName }
+                lastPresetFileOrder = padItems.map { it.fileName }
+                prefsApp.set(R.string.key_hud_preset_order, newOrder.joinToString("\n"))
+                // Refresh pad indices (P01, P02...) cleanly after reorder
+                adapter.notifyDataSetChanged()
+            }
+        }
+        ItemTouchHelper(dragCallback).attachToRecyclerView(quickPresetGrid)
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun refreshQuickPresetStrip(scope: LifecycleCoroutineScope, force: Boolean) {
+        if (!isAttached()) return
+        padScope = scope
+        if (!prefsApp.get<Boolean>(R.string.key_hud_show_preset_strip)) {
+            quickPresetCard.isVisible = false
+            return
+        }
+        ensurePadGridInitialized()
+        val appCtx = quickPresetCard.context.applicationContext
+        val savedOrderRaw = prefsApp.get<String>(R.string.key_hud_preset_order)
+        val savedOrderMap = savedOrderRaw
+            .split('\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .withIndex()
+            .associate { (idx, name) -> name to idx }
+
         scope.launch {
             val presetFiles = withContext(Dispatchers.IO) {
                 val dir = File(appCtx.getExternalFilesDir(null), "Presets")
-                dir.listFiles { f -> f.isFile && f.extension.equals("tar", ignoreCase = true) }
-                    ?.sortedBy { it.nameWithoutExtension.lowercase(Locale.ROOT) }
+                val raw = dir.listFiles { f -> f.isFile && f.extension.equals("tar", ignoreCase = true) }
+                    ?.toList()
                     ?: emptyList()
+                raw.sortedWith(
+                    compareBy<File>(
+                        { if (it.nameWithoutExtension.equals("none", ignoreCase = true)) 0 else 1 },
+                        { savedOrderMap[it.name] ?: Int.MAX_VALUE },
+                        { it.nameWithoutExtension.lowercase(Locale.ROOT) },
+                    )
+                )
             }
             if (!isAttached()) return@launch
-            val names = presetFiles.map { it.nameWithoutExtension }
-            if (!force && names == lastPresetNames) return@launch
-            lastPresetNames = names
+
+            val orderedNames = presetFiles.map { it.name }
+            if (!force && orderedNames == lastPresetFileOrder) return@launch
+            lastPresetFileOrder = orderedNames
 
             if (presetFiles.isEmpty()) {
-                quickPresetStrip.isVisible = false
+                quickPresetCard.isVisible = false
                 return@launch
             }
 
-            val ctx = quickPresetStrip.context
-            val surfaceColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorSurface)
-            val primaryColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
-            val outlineColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
-            val onSurface = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface)
-            val primaryContainer = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimaryContainer)
-
-            quickPresetChips.removeAllViews()
+            padItems.clear()
             presetFiles.forEach { file ->
-                val label = file.nameWithoutExtension
-                val isActive = label == activeQuickPresetName
-                val chip = Chip(ctx).apply {
-                    text = label
-                    isCheckable = true
-                    isChecked = isActive
-                    chipMinHeight = 32.dpToPx.toFloat()
-                    shapeAppearanceModel = shapeAppearanceModel.toBuilder()
-                        .setAllCornerSizes(10.dpToPx.toFloat())
-                        .build()
-                    chipStrokeWidth = 1.dpToPx.toFloat()
-                    chipStrokeColor = ColorStateList.valueOf(if (isActive) primaryColor else outlineColor)
-                    chipBackgroundColor = ColorStateList.valueOf(if (isActive) primaryContainer else surfaceColor)
-                    setTextColor(if (isActive) primaryColor else onSurface)
-                    textSize = 12f
-                    setEnsureMinTouchTargetSize(false)
-                    setOnClickListener {
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        loadQuickPreset(scope, file.name, label)
-                    }
-                }
-                quickPresetChips.addView(chip)
+                padItems.add(PresetPadItem(file.name, file.nameWithoutExtension))
             }
-            quickPresetStrip.isVisible = true
+            padAdapter?.notifyDataSetChanged()
+            quickPresetCard.isVisible = true
         }
     }
 
     private fun loadQuickPreset(scope: LifecycleCoroutineScope, fileName: String, displayName: String) {
-        val ctx = quickPresetStrip.context
+        val ctx = quickPresetCard.context
         activeQuickPresetName = displayName
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
@@ -327,6 +466,78 @@ internal class LiveHudController(
             } else {
                 ctx.toast(ctx.getString(R.string.filelibrary_preset_load_failed, displayName), false)
             }
+        }
+    }
+
+    private class ProfilePadAdapter(
+        private val items: List<PresetPadItem>,
+        private val isActive: (PresetPadItem) -> Boolean,
+        private val onPadClick: (PresetPadItem) -> Unit,
+    ) : RecyclerView.Adapter<ProfilePadAdapter.PadViewHolder>() {
+
+        override fun getItemViewType(position: Int): Int {
+            return if (items[position].isPinnedNone) VIEW_TYPE_FLAT_NONE else VIEW_TYPE_PAD
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PadViewHolder {
+            val layoutId = if (viewType == VIEW_TYPE_FLAT_NONE) {
+                R.layout.item_profile_pad_flat
+            } else {
+                R.layout.item_profile_pad
+            }
+            val view = LayoutInflater.from(parent.context).inflate(layoutId, parent, false)
+            return PadViewHolder(view)
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onBindViewHolder(holder: PadViewHolder, position: Int) {
+            val hasPinnedNone = items.firstOrNull()?.isPinnedNone == true
+            val slotIndex = when {
+                items[position].isPinnedNone -> 0
+                hasPinnedNone -> position
+                else -> position + 1
+            }
+            holder.bind(items[position], slotIndex)
+        }
+
+        inner class PadViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val card: MaterialCardView = itemView.findViewById(R.id.pad_card)
+            private val indexView: TextView = itemView.findViewById(R.id.pad_index)
+            private val ledView: View = itemView.findViewById(R.id.pad_led)
+            private val nameView: TextView = itemView.findViewById(R.id.pad_name)
+
+            fun bind(item: PresetPadItem, slotIndex: Int) {
+                val ctx = itemView.context
+                val active = isActive(item)
+                val primary = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+                val surface = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorSurface)
+                val outline = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+                val onSurface = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface)
+                val onSurfaceVar = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnSurfaceVariant)
+
+                indexView.text = String.format(Locale.ENGLISH, "P%02d", slotIndex)
+                indexView.setTextColor(if (active) primary else onSurfaceVar)
+                nameView.text = item.displayName
+                nameView.setTextColor(if (active && item.isPinnedNone) primary else onSurface)
+
+                card.strokeColor = if (active) primary else outline
+                card.setCardBackgroundColor(
+                    if (active) ColorUtils.blendARGB(surface, primary, 0.14f)
+                    else ColorUtils.blendARGB(surface, onSurface, 0.025f)
+                )
+                ledView.setBackgroundColor(if (active) primary else ColorUtils.setAlphaComponent(onSurfaceVar, 0x45))
+
+                card.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onPadClick(item)
+                }
+            }
+        }
+
+        companion object {
+            private const val VIEW_TYPE_FLAT_NONE = 0
+            private const val VIEW_TYPE_PAD = 1
         }
     }
 }

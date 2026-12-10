@@ -78,11 +78,42 @@ object SurfaceTextureEngine {
     fun currentIntensity(prefs: Preferences.App): Intensity =
         Intensity.fromPref(prefs.get<String>(R.string.key_appearance_bg_texture_intensity))
 
+    fun currentSeed(prefs: Preferences.App): Int =
+        prefs.get<Int>(R.string.key_appearance_bg_texture_seed)
+
+    fun rollRandomSeed(prefs: Preferences.App): Int {
+        val next = kotlin.random.Random.nextInt(1, 999999)
+        prefs.set(R.string.key_appearance_bg_texture_seed, next)
+        return next
+    }
+
+    fun loadSavedSeeds(prefs: Preferences.App): List<Int> {
+        val raw = prefs.get<String>(R.string.key_appearance_bg_texture_saved_seeds)
+        if (raw.isBlank()) return emptyList()
+        return raw.split(',')
+            .mapNotNull { it.trim().toIntOrNull() }
+            .distinct()
+    }
+
+    fun saveSeed(prefs: Preferences.App, seed: Int): Boolean {
+        val current = loadSavedSeeds(prefs).toMutableList()
+        if (seed in current) return false
+        current.add(0, seed)
+        prefs.set(R.string.key_appearance_bg_texture_saved_seeds, current.take(24).joinToString(","))
+        return true
+    }
+
+    fun removeSavedSeed(prefs: Preferences.App, seed: Int) {
+        val updated = loadSavedSeeds(prefs).filter { it != seed }
+        prefs.set(R.string.key_appearance_bg_texture_saved_seeds, updated.joinToString(","))
+    }
+
     fun createBackgroundDrawable(context: Context, prefs: Preferences.App): Drawable =
         createDrawableForStyle(
             context = context,
             style = currentStyle(prefs),
             intensity = currentIntensity(prefs),
+            seed = currentSeed(prefs),
             isPreview = false,
         )
 
@@ -94,6 +125,7 @@ object SurfaceTextureEngine {
         context = context,
         style = style,
         intensity = currentIntensity(prefs),
+        seed = currentSeed(prefs),
         isPreview = true,
     )
 
@@ -101,6 +133,7 @@ object SurfaceTextureEngine {
         context: Context,
         style: Style,
         intensity: Intensity,
+        seed: Int = 0,
         isPreview: Boolean = false,
     ): Drawable {
         val bgColor = context.resolveColorAttribute(android.R.attr.colorBackground)
@@ -121,10 +154,11 @@ object SurfaceTextureEngine {
             else -> ColorUtils.blendARGB(primaryColor, onBgColor, 0.24f)
         }
 
-        val key = "${style.prefValue}|${intensity.prefValue}|$bgColor|$contrastColor"
+        val key = "${style.prefValue}|${intensity.prefValue}|$seed|$bgColor|$contrastColor"
         val tile = tileCache.get(key) ?: generateTile(
             style = style,
             intensity = intensity,
+            seed = seed,
             bgColor = bgColor,
             contrastColor = contrastColor,
             isDarkBg = isDarkBg,
@@ -180,6 +214,7 @@ object SurfaceTextureEngine {
     private fun generateTile(
         style: Style,
         intensity: Intensity,
+        seed: Int,
         @ColorInt bgColor: Int,
         @ColorInt contrastColor: Int,
         isDarkBg: Boolean,
@@ -193,17 +228,18 @@ object SurfaceTextureEngine {
         val cR = Color.red(contrastColor)
         val cG = Color.green(contrastColor)
         val cB = Color.blue(contrastColor)
+        val mixSeed = if (seed == 0) 0 else nextXorShift(seed * 0x45D9F3B xor 0x27D4EB2D)
 
         when (style) {
-            Style.BRUSHED -> renderBrushedTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
-            Style.GRILLE -> renderGrilleTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
-            Style.SILK -> renderSilkTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
-            Style.FABRIC -> renderFabricTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
-            Style.DOTGRID -> renderDotGridTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
-            Style.VELVET -> renderVelvetTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
-            Style.MARBLE -> renderMarbleTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg)
-            Style.FILM -> renderFilmGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
-            Style.ROCK -> renderRockGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack)
+            Style.BRUSHED -> renderBrushedTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
+            Style.GRILLE -> renderGrilleTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
+            Style.SILK -> renderSilkTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, mixSeed)
+            Style.FABRIC -> renderFabricTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
+            Style.DOTGRID -> renderDotGridTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, mixSeed)
+            Style.VELVET -> renderVelvetTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
+            Style.MARBLE -> renderMarbleTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, mixSeed)
+            Style.FILM -> renderFilmGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
+            Style.ROCK -> renderRockGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
             Style.NONE -> pixels.fill(bgColor)
         }
 
@@ -224,17 +260,18 @@ object SurfaceTextureEngine {
         scale: Float,
         isDarkBg: Boolean,
         isPureBlack: Boolean,
+        seedMix: Int,
     ) {
         val twoPi = (2.0 * PI).toFloat()
         val rowVal = FloatArray(size)
         val rowPhase = FloatArray(size)
-        var seed = 0x1A2B3C4D
+        var seed = (0x1A2B3C4D xor seedMix).let { if (it == 0) 0x1A2B3C4D else it }
+        val sheenOffset = 0.7f + ((seedMix and 0xFF) / 255f) * twoPi
         for (y in 0 until size) {
             seed = nextXorShift(seed)
             val r1 = (seed and 0xFFFF) / 65535f
             seed = nextXorShift(seed)
             val r2 = (seed and 0xFFFF) / 65535f
-            // Sharp hairlines with occasional brighter machined scratches
             rowVal[y] = r1 * r1
             rowPhase[y] = r2 * twoPi
         }
@@ -247,7 +284,7 @@ object SurfaceTextureEngine {
         var idx = 0
         for (y in 0 until size) {
             val v = y.toFloat() / size
-            val sheenBand = (0.5f + 0.5f * cos(v * twoPi - 0.7f)).pow(2.0f)
+            val sheenBand = (0.5f + 0.5f * cos(v * twoPi - sheenOffset)).pow(2.0f)
             val rv = rowVal[y]
             val p = rowPhase[y]
             for (x in 0 until size) {
@@ -257,7 +294,6 @@ object SurfaceTextureEngine {
                 seed = nextXorShift(seed)
                 val fine = ((seed and 0xFFFF) / 65535f) * fineJitter * dir
 
-                // Positive contrast mix so Pure Black AMOLED never crushes hairlines to 0
                 val mix = (sheenBand * sheenStrength + streak * streakStrength).coerceIn(0f, 0.48f)
                 val r = (bgR + (cR - bgR) * mix + fine).toInt().coerceIn(0, 255)
                 val g = (bgG + (cG - bgG) * mix + fine).toInt().coerceIn(0, 255)
@@ -280,13 +316,17 @@ object SurfaceTextureEngine {
         scale: Float,
         isDarkBg: Boolean,
         isPureBlack: Boolean,
+        seedMix: Int,
     ) {
-        val spacing = 16 // 16x16 staggered cells dividing 256 cleanly
+        val spacing = if (seedMix != 0 && ((seedMix ushr 2) and 1) == 1) 16 else 16
         val half = spacing / 2f
-        val holeRadius = 4.2f
-        val rimRadius = 5.4f
+        val holeRadius = if (seedMix == 0) 4.2f else 3.7f + ((seedMix and 0x7) / 7f) * 1.1f
+        val rimRadius = holeRadius + 1.2f
+        val lightAngle = if (seedMix == 0) (PI * 0.5).toFloat() else ((seedMix ushr 4) and 0xFF) / 255f * (2.0 * PI).toFloat()
+        val lx = cos(lightAngle)
+        val ly = sin(lightAngle)
+        val stagger = if (seedMix == 0 || ((seedMix ushr 3) and 1) == 0) spacing / 2 else 0
 
-        // On Pure Black AMOLED, lift the solid grille plate slightly so the black holes pop cleanly
         val plateMix = (if (isPureBlack) 0.14f else if (isDarkBg) 0.10f else 0.08f) * scale
         val rimMix = (if (isDarkBg) 0.34f else 0.26f) * scale
         val holePit = if (isPureBlack) 0f else (if (isDarkBg) -14f else -18f) * scale
@@ -295,7 +335,7 @@ object SurfaceTextureEngine {
         for (y in 0 until size) {
             val row = y / spacing
             val dy = (y % spacing) - half + 0.5f
-            val xShift = if ((row and 1) == 1) spacing / 2 else 0
+            val xShift = if ((row and 1) == 1) stagger else 0
             for (x in 0 until size) {
                 val sx = (x + xShift) % spacing
                 val dx = sx - half + 0.5f
@@ -304,14 +344,13 @@ object SurfaceTextureEngine {
                 var mix = plateMix
                 var lum = 0f
                 if (dist < holeRadius) {
-                    // Crisp dark speaker perforation hole
                     val t = smoothstep(1f - (dist / holeRadius))
                     mix = plateMix * (1f - t)
                     lum = holePit * t
                 } else if (dist < rimRadius) {
-                    // Anodized chamfer highlight strongest along lower rim
                     val edge = 1f - abs(dist - (holeRadius + 0.5f)) / (rimRadius - holeRadius)
-                    val directional = ((dy / rimRadius) * 0.65f + 0.35f).coerceIn(0f, 1f)
+                    val dotLight = (dx * lx + dy * ly) / rimRadius
+                    val directional = (dotLight * 0.65f + 0.35f).coerceIn(0f, 1f)
                     mix = (plateMix + edge.coerceIn(0f, 1f) * directional * rimMix).coerceIn(0f, 0.55f)
                 }
 
@@ -333,10 +372,13 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        seedMix: Int,
     ) {
         val twoPi = (2.0 * PI).toFloat()
-        val g1 = buildNoiseGrid(4, 3571)
-        val g2 = buildNoiseGrid(8, 7919)
+        val g1 = buildNoiseGrid(4, 3571 xor seedMix)
+        val g2 = buildNoiseGrid(8, 7919 xor (seedMix * 31))
+        val flipDir = if ((seedMix and 1) == 1) -1f else 1f
+        val phaseShift = ((seedMix ushr 8) and 0xFF) / 255f * twoPi
 
         val ribbonAlpha = (if (isDarkBg) 0.28f else 0.22f) * scale
         val glowAlpha = (if (isDarkBg) 0.11f else 0.09f) * scale
@@ -350,9 +392,9 @@ object SurfaceTextureEngine {
                 val n2 = samplePeriodic(g2, 8, u + n1 * 0.18f, v - n1 * 0.15f)
                 val smooth = n1 * 0.68f + n2 * 0.32f
 
-                val phase = (u * 1f + v * 1f) * twoPi + smooth * 4.4f
+                val phase = (u * 1f + v * flipDir) * twoPi + phaseShift + smooth * 4.4f
                 val band = (1f - abs(sin(phase))).pow(3.2f)
-                val secondary = (0.5f + 0.5f * cos((u - v) * twoPi + n1 * 3.0f)).pow(2.2f) * glowAlpha
+                val secondary = (0.5f + 0.5f * cos((u - v * flipDir) * twoPi + n1 * 3.0f)).pow(2.2f) * glowAlpha
                 val alpha = (band * ribbonAlpha + secondary).coerceIn(0f, 0.52f)
 
                 val r = (bgR + (cR - bgR) * alpha).toInt().coerceIn(0, 255)
@@ -375,25 +417,28 @@ object SurfaceTextureEngine {
         scale: Float,
         isDarkBg: Boolean,
         isPureBlack: Boolean,
+        seedMix: Int,
     ) {
         val threadMix = (if (isPureBlack) 0.24f else if (isDarkBg) 0.20f else 0.17f) * scale
         val weftMix = (if (isDarkBg) 0.11f else 0.09f) * scale
+        val mode = if (seedMix == 0) 0 else (seedMix and 3) // 0: +45 twill, 1: -45 twill, 2: cross-basket, 3: herringbone
+        val phase = (seedMix ushr 4) and 15
 
         var idx = 0
         for (y in 0 until size) {
             for (x in 0 until size) {
-                // Crisp 16px-period diagonal speaker cloth twill (period 16 divides 256 cleanly)
-                val diagA = (x + y) and 15
-                val diagB = (x - y) and 15
-                // Smooth rounded yarn cross-section across each raised thread
-                val warp = if (diagA < 8) {
-                    val t = (diagA + 0.5f) / 8f
-                    sin(t * PI).toFloat()
-                } else 0f
-                val weft = if (diagB < 6) {
-                    val t = (diagB + 0.5f) / 6f
-                    sin(t * PI).toFloat() * 0.6f
-                } else 0f
+                val tx = when (mode) {
+                    1 -> (x - y + phase) and 15
+                    3 -> (if (((x ushr 4) and 1) == 0) (x + y + phase) else (x - y + phase)) and 15
+                    else -> (x + y + phase) and 15
+                }
+                val ty = when (mode) {
+                    2 -> (x - y + phase) and 15
+                    else -> (x - y) and 15
+                }
+                val warp = if (tx < 8) sin(((tx + 0.5f) / 8f) * PI).toFloat() else 0f
+                val weftWidth = if (mode == 2) 8 else 6
+                val weft = if (ty < weftWidth) sin(((ty + 0.5f) / weftWidth) * PI).toFloat() * (if (mode == 2) 0.85f else 0.6f) else 0f
 
                 val mix = (warp * threadMix + weft * weftMix * (1f - warp * 0.45f)).coerceIn(0f, 0.46f)
                 val r = (bgR + (cR - bgR) * mix).toInt().coerceIn(0, 255)
@@ -415,10 +460,13 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        seedMix: Int,
     ) {
-        val step = 32 // 8x8 clean grid per 256px tile -> crisp ~20dp physical spacing
+        val step = 32 // 8x8 clean grid per 256px tile
         val half = step / 2
         val baseAlpha = (if (isDarkBg) 0.46f else 0.36f) * scale
+        val patternMode = if (seedMix == 0) 0 else (seedMix and 3)
+        val accentMask = (seedMix ushr 4)
 
         var idx = 0
         for (y in 0 until size) {
@@ -429,7 +477,12 @@ object SurfaceTextureEngine {
                 val dx = (x % step) - half + 0.5f
                 val dist = sqrt(dx * dx + dy * dy)
 
-                val isMajor = ((gx and 1) == 0) && ((gy and 1) == 0)
+                val isMajor = when (patternMode) {
+                    1 -> ((gx + gy) and 1) == 0
+                    2 -> (gx and 3) == 0 && (gy and 3) == 0
+                    3 -> (((gx * 7 + gy * 13 + accentMask) xor (gx * 3)) and 3) == 0
+                    else -> ((gx and 1) == 0) && ((gy and 1) == 0)
+                }
                 val innerR = if (isMajor) 2.2f else 1.5f
                 val outerR = innerR + 1.2f
 
@@ -458,12 +511,13 @@ object SurfaceTextureEngine {
         scale: Float,
         isDarkBg: Boolean,
         isPureBlack: Boolean,
+        seedMix: Int,
     ) {
-        val gSoft = buildNoiseGrid(4, 5237)
-        val gMid = buildNoiseGrid(8, 8191)
+        val gSoft = buildNoiseGrid(4, 5237 xor seedMix)
+        val gMid = buildNoiseGrid(8, 8191 xor (seedMix * 17))
         val glowStrength = (if (isPureBlack) 0.24f else if (isDarkBg) 0.20f else 0.16f) * scale
         val frostStrength = (if (isDarkBg) 0.07f else 0.055f) * scale
-        var seed = 0x6B4C91E3
+        var seed = (0x6B4C91E3 xor seedMix).let { if (it == 0) 0x6B4C91E3 else it }
 
         var idx = 0
         for (y in 0 until size) {
@@ -497,14 +551,16 @@ object SurfaceTextureEngine {
         cR: Int, cG: Int, cB: Int,
         scale: Float,
         isDarkBg: Boolean,
+        seedMix: Int,
     ) {
         val baseVeinAlpha = (if (isDarkBg) 0.26f else 0.20f) * scale
         val baseShadowAlpha = (if (isDarkBg) 0.11f else 0.08f) * scale
         val twoPi = (2.0 * PI).toFloat()
 
-        val g1 = buildNoiseGrid(8, 1013)
-        val g2 = buildNoiseGrid(16, 4099)
-        val g3 = buildNoiseGrid(32, 9973)
+        val g1 = buildNoiseGrid(8, 1013 xor seedMix)
+        val g2 = buildNoiseGrid(16, 4099 xor (seedMix * 13))
+        val g3 = buildNoiseGrid(32, 9973 xor (seedMix * 29))
+        val phaseShift = ((seedMix ushr 6) and 0xFF) / 255f * twoPi
 
         var idx = 0
         for (y in 0 until size) {
@@ -517,9 +573,9 @@ object SurfaceTextureEngine {
                 val n3 = samplePeriodic(g3, 32, u - n2 * 0.07f, v + n2 * 0.07f)
                 val fbm = n1 * 0.56f + n2 * 0.30f + n3 * 0.14f
 
-                val phase = (u * 2f + v * 1f) * twoPi + fbm * 8.2f
+                val phase = (u * 2f + v * 1f) * twoPi + phaseShift + fbm * 8.2f
                 val contourA = (1f - abs(sin(phase))).pow(6.5f)
-                val phaseB = (u * 1f - v * 2f) * twoPi + (n2 * 5.4f + n3 * 2.1f)
+                val phaseB = (u * 1f - v * 2f) * twoPi - phaseShift + (n2 * 5.4f + n3 * 2.1f)
                 val contourB = (1f - abs(sin(phaseB))).pow(9.0f) * 0.55f
 
                 val sheen = (fbm * fbm) * baseShadowAlpha
@@ -544,8 +600,9 @@ object SurfaceTextureEngine {
         scale: Float,
         isDarkBg: Boolean,
         isPureBlack: Boolean,
+        seedMix: Int,
     ) {
-        var seed = 0x51A7F31D
+        var seed = (0x51A7F31D xor seedMix).let { if (it == 0) 0x51A7F31D else it }
         val strength = (if (isPureBlack) 0.24f else if (isDarkBg) 0.18f else 0.14f) * scale
         val lumaJitter = (if (isDarkBg) 14f else 12f) * scale
 
@@ -554,9 +611,9 @@ object SurfaceTextureEngine {
             val a = (seed and 0xFFFF) / 65535f
             seed = nextXorShift(seed)
             val b = (seed and 0xFFFF) / 65535f
-            val tri = (a + b) * 0.5f // [0, 1] peaked around 0.5
+            val tri = (a + b) * 0.5f
 
-            val signed = (tri - 0.5f) * 2f // [-1, 1]
+            val signed = (tri - 0.5f) * 2f
             val tintMix = if (isPureBlack) {
                 (tri * tri * strength).coerceIn(0f, 0.45f)
             } else {
@@ -582,10 +639,11 @@ object SurfaceTextureEngine {
         scale: Float,
         isDarkBg: Boolean,
         isPureBlack: Boolean,
+        seedMix: Int,
     ) {
-        val gCoarse = buildNoiseGrid(12, 2311)
-        val gMed = buildNoiseGrid(32, 6133)
-        var seed = 0x2F6E2B1
+        val gCoarse = buildNoiseGrid(12, 2311 xor seedMix)
+        val gMed = buildNoiseGrid(32, 6133 xor (seedMix * 19))
+        var seed = (0x2F6E2B1 xor seedMix).let { if (it == 0) 0x2F6E2B1 else it }
 
         val mottleAmt = (if (isPureBlack) 0.18f else if (isDarkBg) 0.14f else 0.11f) * scale
         val fleckAmt = (if (isDarkBg) 0.34f else 0.26f) * scale

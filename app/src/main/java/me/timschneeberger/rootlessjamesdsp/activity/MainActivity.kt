@@ -386,7 +386,8 @@ class MainActivity : BaseActivity() {
         super.onSharedPreferenceChanged(sharedPreferences, key)
 
         if (key == getString(R.string.key_appearance_bg_texture) ||
-            key == getString(R.string.key_appearance_bg_texture_intensity)
+            key == getString(R.string.key_appearance_bg_texture_intensity) ||
+            key == getString(R.string.key_appearance_bg_texture_seed)
         ) {
             binding.bottomGlassDock.refreshBackdrop()
         }

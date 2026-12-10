@@ -45,6 +45,7 @@ import me.timschneeberger.rootlessjamesdsp.model.room.AppBlocklistDatabase
 import me.timschneeberger.rootlessjamesdsp.model.room.AppBlocklistRepository
 import me.timschneeberger.rootlessjamesdsp.model.room.BlockedApp
 import me.timschneeberger.rootlessjamesdsp.model.rootless.SessionRecordingPolicyEntry
+import me.timschneeberger.rootlessjamesdsp.session.rootless.AudioStreamGuard
 import me.timschneeberger.rootlessjamesdsp.session.rootless.OnRootlessSessionChangeListener
 import me.timschneeberger.rootlessjamesdsp.session.rootless.RootlessSessionDatabase
 import me.timschneeberger.rootlessjamesdsp.session.rootless.RootlessSessionManager
@@ -183,6 +184,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
     // Session management (only active in MediaProjection mode; not needed in Submix mode)
     private var sessionManager: RootlessSessionManager? = null
+    private var audioStreamGuard: AudioStreamGuard? = null
+    private var lastGuardSessionKeys: Set<Int> = emptySet()
     private var sessionLossRetryCount = 0
     @Volatile
     private var notificationSessions: Array<IEffectSession> = emptyArray()
@@ -241,6 +244,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 }
             }
             applyEffectiveBypassState()
+            if (!submixModeActive && isRunning && !isServiceDisposing) {
+                // Re-poll & re-verify mute effects after Speaker <-> Bluetooth/USB routing switch
+                sessionManager?.pollOnce(false)
+                audioStreamGuard?.scheduleAudit("routing_change", delayMs = 650L, resetHealEpoch = true)
+            }
         }
     }
 
@@ -297,7 +305,20 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 sessionDatabase.registerOnSessionChangeListener(onSessionChangeListener)
                 sessionPolicyDatabase.registerOnRestrictedSessionChangeListener(onSessionPolicyChangeListener)
             }
+            audioStreamGuard = AudioStreamGuard(
+                context = applicationContext,
+                scope = applicationScope,
+                isActiveCheck = { isRunning && !isServiceDisposing && !submixModeActive && !isProcessorIdle },
+                isUidCapturedCheck = { uid -> sessionManager?.sessionDatabase?.isUidCurrentlyAllowed(uid) ?: true },
+                reattachMuteEffect = { sid, uid, pkg ->
+                    sessionManager?.sessionDatabase?.reattachMuteEffect(sid, uid, pkg) ?: false
+                },
+                onConflictChanged = { conflict ->
+                    liveAudioConflict = conflict
+                },
+            )
         } else {
+            liveAudioConflict = null
             audioManager.registerAudioDeviceCallback(submixDeviceCallback, mainHandler)
         }
 
@@ -454,6 +475,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         unregisterLocalReceiver(broadcastReceiver)
         mediaProjection?.unregisterCallback(projectionCallback)
         mediaProjection = null
+
+        audioStreamGuard?.clear()
+        audioStreamGuard = null
+        liveAudioConflict = null
 
         sessionManager?.let { sm ->
             sm.sessionPolicyDatabase.unregisterOnRestrictedSessionChangeListener(onSessionPolicyChangeListener)
@@ -661,6 +686,17 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 this@RootlessAudioProcessorService,
                 notificationSessions
             )
+
+            // Conservative event-driven audit only when the active session set actually changes
+            val currentKeys = sessionList.keys.toSet()
+            if (currentKeys != lastGuardSessionKeys) {
+                lastGuardSessionKeys = currentKeys
+                if (currentKeys.isEmpty()) {
+                    audioStreamGuard?.clear()
+                } else {
+                    audioStreamGuard?.scheduleAudit("sessions_changed", delayMs = 550L, resetHealEpoch = false)
+                }
+            }
         }
     }
 
@@ -1126,6 +1162,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             }
             speakerActive = nowSpeaker
             applyEffectiveBypassState()
+            if (!submixModeActive && isRunning && !isServiceDisposing) {
+                // Re-poll & re-verify mute effects after Speaker <-> Bluetooth/USB routing switch
+                sessionManager?.pollOnce(false)
+                audioStreamGuard?.scheduleAudit("routing_change", delayMs = 650L, resetHealEpoch = true)
+            }
         }
     }
 
@@ -1657,6 +1698,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             .setBufferSizeInBytes(recBufferSize)
             .setAudioPlaybackCaptureConfig(configBuilder.build())
             .build()
+            .also {
+                audioStreamGuard?.scheduleAudit("capture_started", delayMs = 750L, resetHealEpoch = true)
+            }
     }
 
     // Determine HAL sampling rate
@@ -1699,6 +1743,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         @Volatile var liveEarSafetyTodayDosePct: Float = 0f
         @Volatile var liveEarSafetyWeeklyDosePct: Float = 0f
         @Volatile var liveOutputDeviceName: String? = null
+        @Volatile var liveAudioConflict: AudioStreamGuard.AudioConflict? = null
 
         const val ACTION_START = BuildConfig.APPLICATION_ID + ".rootless.service.START"
         const val ACTION_START_SUBMIX = BuildConfig.APPLICATION_ID + ".rootless.service.START_SUBMIX"
