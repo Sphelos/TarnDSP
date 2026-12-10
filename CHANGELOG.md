@@ -4,7 +4,7 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
-## Unreleased (Next Update) — Angular Deck Redesign, Seedable Textures & Bluetooth Single-Stream Guard
+## v0.5.5 — Angular Deck Redesign, Seedable Textures & Bluetooth Single-Stream Guard
 
 ### Angular Workspace Polish (Phones & Tablets)
 - **Separate Effect Groups Switch Bank:** Replaced the pill row with a crisp connected 5-button hardware switch bank (`ALL | DYN | EQ | SPC | LAB`) inside its own angular tile, paired with a left-accented active readout strip underneath.

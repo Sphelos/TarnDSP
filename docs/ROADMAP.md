@@ -27,7 +27,7 @@ Completed milestones and planned work for future releases, following TarnDSP's b
 
 ---
 
-## `v0.6.0` *(In Progress on `main`)*
+## `v0.5.5` *(Shipped!)*
 
 ### 1. Angular Control Deck & Divider Cleanup *(Done)*
 - **Effect Groups Switch Bank:** Connected 5-segment angular hardware switch bank (`ALL | DYN | EQ | SPC | LAB`) with an active readout bar inside its own tile.
@@ -42,4 +42,4 @@ Completed milestones and planned work for future releases, following TarnDSP's b
 - Strictly event-driven (`AudioStreamGuard`, 3-second cooldown, zero polling loops or idle wakeups) with a dismissible plain-English banner when another app runs conflicting system effects (e.g., built-in Loudness Enhancer) or remains unmuted.
 
 ### 4. Upcoming
-- Any further audio tweaks, UI polish, or bug reports caught by the Watcher / opt-in Crash Reporter before cutting `v0.6.0`.
+- Any further audio tweaks, UI polish, or bug reports caught by the Watcher / opt-in Crash Reporter for `v0.6.0`.
