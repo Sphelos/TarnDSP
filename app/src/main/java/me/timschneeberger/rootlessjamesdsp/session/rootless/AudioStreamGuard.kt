@@ -41,6 +41,8 @@ class AudioStreamGuard(
     private var lastAuditMs: Long = 0L
     @Volatile
     private var routingEpoch: Int = 0
+    @Volatile
+    private var pendingRoutingAudit: Boolean = false
     private val healedSessionsThisEpoch = HashSet<Int>()
 
     /**
@@ -49,12 +51,22 @@ class AudioStreamGuard(
      * auto-reattach attempt per active session.
      */
     fun scheduleAudit(reason: String, delayMs: Long = 600L, resetHealEpoch: Boolean = false) {
-        if (!isActiveCheck()) return
         if (resetHealEpoch) {
             synchronized(healedSessionsThisEpoch) {
                 routingEpoch++
                 healedSessionsThisEpoch.clear()
             }
+        }
+        if (!isActiveCheck()) {
+            // If a routing switch happened while idle/paused (e.g. BT reconnect before Play),
+            // remember to run one fresh audit as soon as playback resumes.
+            if (resetHealEpoch) {
+                pendingRoutingAudit = true
+            }
+            return
+        }
+        if (resetHealEpoch) {
+            pendingRoutingAudit = false
         }
         scheduledJob?.cancel()
         scheduledJob = scope.launch(Dispatchers.IO) {
@@ -63,9 +75,22 @@ class AudioStreamGuard(
         }
     }
 
+    /**
+     * Called when AudioPlaybackCallback observes active media playback or processor wakes from idle.
+     * Respects the 3s cooldown normally, or bypasses it once if a routing change happened while idle.
+     */
+    fun onMediaPlaybackActive(reason: String = "playback_active") {
+        val bypass = pendingRoutingAudit
+        if (bypass) {
+            pendingRoutingAudit = false
+        }
+        scheduleAudit(reason, delayMs = if (bypass) 500L else 700L, resetHealEpoch = bypass)
+    }
+
     fun clear() {
         scheduledJob?.cancel()
         scheduledJob = null
+        pendingRoutingAudit = false
         synchronized(healedSessionsThisEpoch) {
             healedSessionsThisEpoch.clear()
         }
@@ -90,10 +115,33 @@ class AudioStreamGuard(
 
             val parsed = parseAudioFlingerDump(dump, Process.myUid(), Process.myPid())
             if (parsed.activeOtherTracks.isEmpty()) {
+                // Slow BT/LDAC negotiation can leave tracks briefly inactive at 650ms; do one
+                // single follow-up check on routing transitions before clearing.
+                if (forceBypassCooldown) {
+                    delay(1200L)
+                    if (!isActiveCheck()) return
+                    val retryDump = DumpUtils.dumpAll(context, "media.audio_flinger")
+                    if (!retryDump.isNullOrBlank()) {
+                        val retryParsed = parseAudioFlingerDump(retryDump, Process.myUid(), Process.myPid())
+                        if (retryParsed.activeOtherTracks.isNotEmpty()) {
+                            handleParsedTracks(reason, retryParsed)
+                            return
+                        }
+                    }
+                }
                 onConflictChanged(null)
                 return
             }
 
+            handleParsedTracks(reason, parsed)
+        } catch (ex: Throwable) {
+            Timber.w(ex, "AudioStreamGuard[$reason] failed safely")
+        } finally {
+            auditRunning.set(false)
+        }
+    }
+
+    private suspend fun handleParsedTracks(reason: String, parsed: ParsedDump) {
             // 1. Check for unmuted duplicate streams among captured apps
             var healedAny = false
             var unmutedConflict: TrackInfo? = null
@@ -133,11 +181,6 @@ class AudioStreamGuard(
             }
 
             evaluateAndPublishConflicts(parsed, prefoundUnmuted = unmutedConflict)
-        } catch (ex: Throwable) {
-            Timber.w(ex, "AudioStreamGuard[$reason] failed safely")
-        } finally {
-            auditRunning.set(false)
-        }
     }
 
     private fun evaluateAndPublishConflicts(
@@ -220,12 +263,13 @@ class AudioStreamGuard(
         var inLocalLog = false
         var currentEffectSid = -1
         var currentEffectEnabled = false
+        var currentEffectSuspended = false
         var currentEffectName: String? = null
         val currentClientPids = hashSetOf<Int>()
 
         fun flushCurrentEffect() {
             val name = currentEffectName
-            if (currentEffectSid > 0 && name != null && currentEffectEnabled) {
+            if (currentEffectSid > 0 && name != null && currentEffectEnabled && !currentEffectSuspended) {
                 val lower = name.lowercase()
                 val ownedByUs = myPid in currentClientPids
                 val isMuteType = lower.contains("dynamics processing") ||
@@ -249,6 +293,7 @@ class AudioStreamGuard(
             }
             currentEffectSid = -1
             currentEffectEnabled = false
+            currentEffectSuspended = false
             currentEffectName = null
             currentClientPids.clear()
         }
@@ -303,6 +348,7 @@ class AudioStreamGuard(
             if (sessionStateMatch != null) {
                 currentEffectSid = sessionStateMatch.groupValues[1].toIntOrNull() ?: -1
                 currentEffectEnabled = sessionStateMatch.groupValues[2] == "y"
+                currentEffectSuspended = sessionStateMatch.groupValues[3] == "y"
                 continue
             }
             if (trimmed.startsWith("- name: ")) {
@@ -328,8 +374,8 @@ class AudioStreamGuard(
             """^\s*(?:[A-Z0-9]+\s+)?\d+\s+yes\s+(\d+)\s*/\s*(\d+)\s+(\d+)\s+\d+\s+[A-Z]\s+0x[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+\d+\s+(\d+)\s+\d+\s+\d+\s+(-inf|-?\d+(?:\.\d+)?)\s+.*?\s+(true|false)\s+[0-9a-fA-F]+\s+\d+\s+\d+\s+[a-zA-Z]\s+\d+\*?\s+\d+\s+(?:true|false)\s+(true|false)"""
         )
 
-        // Matches: 07097   003   y          n        y       n
-        private val EFFECT_STATE_REGEX = Regex("""^0*(\d+)\s+\d+\s+[yn]\s+[yn]\s+([yn])\s+[yn]$""")
+        // Matches: 07097   003   y          n        y       n  (Session State Reg Int Enabled Suspended)
+        private val EFFECT_STATE_REGEX = Regex("""^0*(\d+)\s+\d+\s+[yn]\s+[yn]\s+([yn])\s+([yn])$""")
 
         // Matches client PID row inside "1 Clients: ...": "18201  0  yes  yes  0  0"
         private val EFFECT_CLIENT_PID_REGEX = Regex("""^(\d+)\s+-?\d+\s+(?:yes|no)\s+(?:yes|no)\s+\d+\s+\d+$""")

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".debug.DebugControlReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.sphelos.tarndsp.debug.CONTROL" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name=".debug.DebugLabActivity"
+            android:exported="true"
+            android:label="TarnDSP Debug Lab"
+            android:theme="@style/Theme.RootlessJamesDSP">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

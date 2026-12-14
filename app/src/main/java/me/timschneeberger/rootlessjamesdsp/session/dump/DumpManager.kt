@@ -2,7 +2,10 @@ package me.timschneeberger.rootlessjamesdsp.session.dump
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.os.Build
+import androidx.core.content.getSystemService
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.session.dump.data.ISessionInfoDump
@@ -27,6 +30,7 @@ class DumpManager constructor(val context: Context): KoinComponent {
     }
 
     private val preferences: Preferences.App by inject()
+    private val audioManager: AudioManager? = context.getSystemService<AudioManager>()
     private val preferencesListener: SharedPreferences.OnSharedPreferenceChangeListener
 
     private val dumpChangeCallbacks = mutableListOf<OnDumpMethodChangeListener>()
@@ -64,15 +68,21 @@ class DumpManager constructor(val context: Context): KoinComponent {
             Timber.e(ex)
         }
 
-        // A non-null dump with empty sessions is a valid "idle / no playback" result.
-        // Once the preferred dump provider has been observed returning sessions on this device,
-        // avoid firing a redundant second dumpsys binder IPC on every idle poll.
+        // A non-null dump with empty sessions is only a valid "idle / no playback" result if
+        // AudioManager agrees no media is actively playing. On Android 16 / HyperOS, AudioService
+        // can stop reporting a session after a Bluetooth routing switch while AudioPolicyService
+        // still sees it — never let preferredVerified suppress fallback during active playback!
         if (dump != null) {
             if (dump.sessions.isNotEmpty()) {
                 preferredVerified = true
                 return dump
             }
-            if (!allowFallback || preferredVerified) {
+            val mediaActive = hasActiveMediaPlayback()
+            if (mediaActive && preferredVerified) {
+                Timber.w("Preferred dump method ${activeDumpMethod.name} returned 0 sessions while media is active — re-enabling fallback")
+                preferredVerified = false
+            }
+            if (!allowFallback || (preferredVerified && !mediaActive)) {
                 return dump
             }
         }
@@ -108,6 +118,25 @@ class DumpManager constructor(val context: Context): KoinComponent {
 
         Timber.e("Failed to find session info using any method")
         return null
+    }
+
+    private fun hasActiveMediaPlayback(): Boolean {
+        val am = audioManager ?: return false
+        return try {
+            if (am.isMusicActive) return true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                am.activePlaybackConfigurations.any { cfg ->
+                    val usage = cfg.audioAttributes.usage
+                    usage == AudioAttributes.USAGE_MEDIA ||
+                        usage == AudioAttributes.USAGE_GAME ||
+                        usage == AudioAttributes.USAGE_UNKNOWN
+                }
+            } else {
+                false
+            }
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun dumpCaptureAllowlistLog(): ISessionPolicyInfoDump? {

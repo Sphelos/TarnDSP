@@ -122,8 +122,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     submixSuspended = false
                     signalAudioThread()
                 }
-            } else if (hasMedia && isProcessorIdle) {
-                sessionManager?.pollOnce(false)
+            } else if (hasMedia) {
+                if (isProcessorIdle) {
+                    sessionManager?.pollOnce(false)
+                }
+                audioStreamGuard?.onMediaPlaybackActive("playback_config")
             }
         }
     }
@@ -275,6 +278,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) liveServiceInstance = this
 
         // Get reference to system services
         audioManager = getSystemService<AudioManager>()!!
@@ -443,6 +447,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
     override fun onDestroy() {
         isServiceDisposing = true
+        if (BuildConfig.DEBUG && liveServiceInstance === this) liveServiceInstance = null
         EarSafetyManager.flushNow(applicationContext)
         liveBypassed = false
         liveSubmixActive = false
@@ -1720,6 +1725,21 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     companion object {
         const val SESSION_LOSS_MAX_RETRIES = 1
         private const val LIVE_NOTIF_INTERVAL_MS = 2000L
+        @Volatile private var liveServiceInstance: RootlessAudioProcessorService? = null
+
+        val liveSubmixPolicyMode: Boolean
+            get() = if (BuildConfig.DEBUG) liveServiceInstance?.submixPolicyMode ?: false else false
+        val liveSubmixSuspended: Boolean
+            get() = if (BuildConfig.DEBUG) liveServiceInstance?.submixSuspended ?: false else false
+
+        fun debugForceAudioStreamAudit(): Boolean {
+            if (!BuildConfig.DEBUG) return false
+            val service = liveServiceInstance ?: return false
+            if (service.isServiceDisposing || !service.isRunning || service.submixModeActive || service.isProcessorIdle) return false
+            val guard = service.audioStreamGuard ?: return false
+            guard.scheduleAudit("debug_force", delayMs = 0L, resetHealEpoch = true)
+            return true
+        }
 
         // Live telemetry for HUD / Quick Tile / Live Notification (lock-free volatile reads)
         @Volatile var liveHudActive: Boolean = false

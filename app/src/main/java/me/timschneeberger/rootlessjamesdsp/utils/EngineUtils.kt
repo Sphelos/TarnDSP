@@ -7,6 +7,7 @@ import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.EngineLauncherActivity
 import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
+import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -37,6 +38,8 @@ object EngineUtils : KoinComponent {
             // Rootless
             if (!isOn)
                 RootlessAudioProcessorService.stop(this)
+            else if (preferences.get<Boolean>(R.string.key_shizuku_submix_mode) && ShizukuSubmixClient.isShizukuReady())
+                RootlessAudioProcessorService.startSubmix(this)
             else
                 launchService(activityStarter)
         }

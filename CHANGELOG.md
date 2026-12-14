@@ -4,6 +4,18 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
+## v0.5.6 — MediaProjection Double-Audio & Bluetooth Reconnect Fix
+
+### MediaProjection Single-Stream Reliability (Android 15/16)
+- **Fixed double audio & stuck muting after Bluetooth reconnect:** On Android 16 (including HyperOS), Android's primary audio session list can temporarily stop reporting apps like Spotify after Bluetooth disconnects and reconnects, even while music is actively playing. Previously, TarnDSP trusted that empty list and dropped the app's mute effect — causing either doubled echo audio or TarnDSP going silent until restarted. TarnDSP now checks whether media is genuinely playing and automatically falls back to Android's policy session list whenever the primary list comes up empty during active playback.
+- **Caught suspended mute effects & idle-wakeup races:** The event-driven audio stream guard now checks whether Android has *suspended* TarnDSP's mute effect (not just whether it is enabled), remembers Bluetooth/output switches that happened while music was paused so it verifies muting as soon as you press Play again, and runs one short follow-up check when Bluetooth codecs like LDAC take a moment to settle — still strictly event-driven with zero idle battery drain.
+- **Direct background start for Shizuku Submix:** Turning TarnDSP on via Quick Settings, automations, or broadcasts while in Shizuku Submix mode now starts the audio service directly instead of bouncing through a hidden launcher screen that Android 14+ blocks in the background.
+
+### Under the Hood (Developer Debug Lab)
+- **Debug-only Audio Lab (`com.sphelos.tarndsp.debug`):** Added a self-contained debug build toolset (strictly excluded from release builds) with a live on-device audio-track monitor, one-tap toggles, snapshot capture, and a host stress-test runner (`tools/debug_glitch_hunter.py`) so routing and mute-effect edge cases can be reproduced and verified in seconds.
+
+---
+
 ## v0.5.5 — Angular Deck Redesign, Seedable Textures & Bluetooth Single-Stream Guard
 
 ### Angular Workspace Polish (Phones & Tablets)
