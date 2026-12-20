@@ -18,6 +18,7 @@ import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioPlaybackConfiguration
 import android.media.AudioRecord
+import android.media.AudioRouting
 import android.media.AudioTrack
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -182,6 +183,35 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
             updateSubmixPreferredOutput()
+        }
+    }
+    private val mediaProjectionRoutingListener = AudioRouting.OnRoutingChangedListener { router ->
+        if (isServiceDisposing || isProcessorDisposing || submixModeActive) return@OnRoutingChangedListener
+        val track = router as? AudioTrack ?: activeTrack ?: return@OnRoutingChangedListener
+        if (track.state == AudioTrack.STATE_UNINITIALIZED) return@OnRoutingChangedListener
+        val routed = try { track.routedDevice } catch (_: Exception) { null }
+        val underruns = try { track.underrunCount } catch (_: Exception) { -1 }
+        val routedRates = try { routed?.sampleRates?.joinToString(",") ?: "" } catch (_: Exception) { "" }
+        Timber.i(
+            "MediaProjection AudioTrack route changed -> type=${routed?.type ?: -1}, " +
+                "name=${routed?.productName ?: "none"}, devRates=[$routedRates], " +
+                "trackRate=${track.sampleRate}Hz, bufferFrames=${track.bufferSizeInFrames}, " +
+                "underruns=$underruns"
+        )
+        var bypassUpdated = false
+        if (routed != null && routed.type != AudioDeviceInfo.TYPE_REMOTE_SUBMIX) {
+            val nowSpeaker = routed.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            if (nowSpeaker != speakerActive) {
+                speakerBypassOverridden = false
+                speakerActive = nowSpeaker
+                applyEffectiveBypassState()
+                bypassUpdated = true
+            }
+        }
+        if (isRunning && !isServiceDisposing) {
+            if (!bypassUpdated) updateDynamicLoudnessVolume()
+            sessionManager?.pollOnce(false)
+            audioStreamGuard?.scheduleAudit("track_routing_change", delayMs = 650L, resetHealEpoch = true)
         }
     }
 
@@ -807,7 +837,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         mainHandler.removeCallbacks(liveNotifTick)
         if (isServiceDisposing) return
         if (force) {
-            ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = true)
+            postServiceNotification(force = true)
         }
         if (notifLiveMonitor && notifShowMeters && isScreenInteractive && isRunning && !liveIdleGated) {
             if (immediate) {
@@ -817,7 +847,36 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             }
         } else if (notifLiveMonitor && isScreenInteractive && isRunning) {
             // Event-driven 0 Hz update when meters are disabled (zero SystemUI polling overhead)
-            ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions)
+            postServiceNotification(force = false)
+        }
+    }
+
+    private fun postServiceNotification(force: Boolean = false) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            if (!isServiceDisposing) {
+                ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = force)
+            }
+        } else {
+            mainHandler.post {
+                if (!isServiceDisposing) {
+                    ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = force)
+                }
+            }
+        }
+    }
+
+    private fun logAudioTrackDiagnostics(label: String, track: AudioTrack) {
+        try {
+            if (track.state == AudioTrack.STATE_UNINITIALIZED) return
+            val routed = track.routedDevice
+            val underruns = try { track.underrunCount } catch (_: Exception) { -1 }
+            Timber.i(
+                "AudioTrack[$label]: bufferFrames=${track.bufferSizeInFrames}, " +
+                    "sampleRate=${track.sampleRate}Hz, underruns=$underruns, " +
+                    "routedType=${routed?.type ?: -1}, routedName=${routed?.productName ?: "none"}"
+            )
+        } catch (t: Throwable) {
+            Timber.w(t, "Failed to log AudioTrack diagnostics ($label)")
         }
     }
 
@@ -891,19 +950,30 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val frameSizeBytes = if (encoding == AudioEncoding.PcmShort) 4 else 8
         val chunkFrames = (bufferSizeBytes / frameSizeBytes).coerceAtLeast(64)
         liveSampleRate = sampleRate
+        // Note: processing block duration only (not full HAL/Bluetooth end-to-end latency).
         liveLatencyMs = (chunkFrames * 1000f) / sampleRate.toFloat()
         liveUnderruns = 0
         val initialUnderruns = try { track.underrunCount } catch (_: Exception) { 0 }
+        logAudioTrackDiagnostics("mp_init", track)
+        try {
+            track.addOnRoutingChangedListener(mediaProjectionRoutingListener, mainHandler)
+        } catch (t: Throwable) {
+            Timber.w(t, "Failed to attach AudioTrack routing listener")
+        }
 
         recorderThread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
             try {
                 // Rebuilding the processing pipeline must not overwrite the current
                 // session-aware notification with a false "idle" state.
-                ServiceNotificationHelper.pushServiceNotification(
-                    applicationContext,
-                    notificationSessions,
-                )
+                mainHandler.post {
+                    if (!isServiceDisposing) {
+                        ServiceNotificationHelper.pushServiceNotification(
+                            applicationContext,
+                            notificationSessions,
+                        )
+                    }
+                }
 
                 val frameProcessor = AudioFrameProcessor(encoding, sampleRate, bufferSizeBytes, liveBypassed)
                 val inBuf = frameProcessor.inBuf
@@ -1116,6 +1186,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     }
                 } catch (_: Exception) {}
 
+                try { track.removeOnRoutingChangedListener(mediaProjectionRoutingListener) } catch (_: Exception) {}
                 try { recorder?.release() } catch (_: Exception) {}
                 track.release()
             }
@@ -1167,11 +1238,6 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             }
             speakerActive = nowSpeaker
             applyEffectiveBypassState()
-            if (!submixModeActive && isRunning && !isServiceDisposing) {
-                // Re-poll & re-verify mute effects after Speaker <-> Bluetooth/USB routing switch
-                sessionManager?.pollOnce(false)
-                audioStreamGuard?.scheduleAudit("routing_change", delayMs = 650L, resetHealEpoch = true)
-            }
         }
     }
 
@@ -1244,6 +1310,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val frameSizeBytes = if (encoding == AudioEncoding.PcmShort) 4 else 8
         val chunkFrames = (bufferSizeBytes / frameSizeBytes).coerceAtLeast(64)
         liveSampleRate = sampleRate
+        // Note: processing block duration only (not full HAL/Bluetooth end-to-end latency).
         liveLatencyMs = (chunkFrames * 1000f) / sampleRate.toFloat()
         liveUnderruns = 0
 
@@ -1280,6 +1347,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
                 track = buildAudioTrack(encodingFormat, sampleRate, bufferSizeBytes)
                 activeTrack = track
+                logAudioTrackDiagnostics("submix_init", track)
                 val bestOutInit = findBestPhysicalOutputDevice()
                 speakerActive = bestOutInit?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                 applyEffectiveBypassState()
@@ -1443,7 +1511,15 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         silentFramesAccum = 0
                         silenceGated = false
                         frameProcessor.requestFadeIn()
-                        ServiceNotificationHelper.pushServiceNotification(applicationContext, notificationSessions, force = true)
+                        mainHandler.post {
+                            if (!isServiceDisposing) {
+                                ServiceNotificationHelper.pushServiceNotification(
+                                    applicationContext,
+                                    notificationSessions,
+                                    force = true,
+                                )
+                            }
+                        }
                     }
 
                     val channel = inStream!!.channel
@@ -1747,6 +1823,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         @Volatile var livePeakRightDb: Float = -96f
         @Volatile var liveLimiterGrDb: Float = 0f
         @Volatile var liveClipping: Boolean = false
+        // Processing block duration (ms), not full HAL/Bluetooth end-to-end latency.
         @Volatile var liveLatencyMs: Float = 0f
         @Volatile var liveSampleRate: Int = 0
         @Volatile var liveIdleGated: Boolean = true

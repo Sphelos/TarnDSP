@@ -192,6 +192,8 @@
     <string name="reverb_preset_plate_low">Plate low</string>
     <string name="reverb_preset_long_reverb1">Long reverb 1</string>
     <string name="reverb_preset_long_reverb2">Long reverb 2</string>
+    <string name="reverb_preset_modern_hall">Modern Hall (FDN)</string>
+    <string name="reverb_preset_modern_room">Modern Room (FDN)</string>
 
     <string name="convolver_enable">Convolver</string>
     <string name="convolver_impulse">Impulse response</string>
@@ -250,6 +252,7 @@
     <string name="crossfeed_preset_surround1">Surround 1</string>
     <string name="crossfeed_preset_surround2">Surround 2</string>
     <string name="crossfeed_preset_realistic_surround">Joe0Bloggs Realistic surround</string>
+    <string name="crossfeed_preset_natural_externalization">Natural Externalization (Binaural Room)</string>
 
     <!-- Onboarding -->
     <string name="title_activity_onboarding">Onboarding</string>
@@ -1043,7 +1046,7 @@ Please press \'Continue\' below to re-do the setup wizard.</string>
 
     <!-- Plain-English DSP Card Explainers -->
     <string name="info_dsp_output_title">Output control &amp; true-peak limiter</string>
-    <string name="info_dsp_output_body">Sets your final output loudness and protects your headphones from harsh digital clipping.\n\nWith Lookahead True-Peak Limiting on, TarnDSP peeks 3 ms ahead and checks 4× between digital samples (inspired by ITU-R BS.1770) so sudden drums stay punchy and Bluetooth AAC/LDAC codecs do not clip.\n\nTurn True-Peak off only if you want 0 ms limiter delay for rhythm games.</string>
+    <string name="info_dsp_output_body">Sets your final output loudness and protects your headphones from harsh digital clipping.\n\nWith Lookahead True-Peak Limiting on, TarnDSP peeks 3 ms ahead and checks 4× between digital samples (ITU-R BS.1770-5) so sudden drums stay punchy and Bluetooth AAC/LDAC codecs do not clip.\n\nTurn True-Peak off only if you want 0 ms limiter delay for rhythm games.</string>
     <string name="info_dsp_true_peak_title">Lookahead true-peak limiting</string>
     <string name="info_dsp_true_peak_body">Even when digital audio stays under 0 dBFS, the smooth analog wave reconstructed by your DAC or Bluetooth codec can overshoot between samples by 1–3 dB.\n\nThis mode adds a tiny 3 ms lookahead buffer and 4× cubic peak detection so gain ramps down smoothly before a transient hits — cleaner kicks, zero crunch, and zero inter-sample clipping.</string>
     <string name="info_dsp_loudness_title">Dynamic loudness (ISO 226:2023)</string>

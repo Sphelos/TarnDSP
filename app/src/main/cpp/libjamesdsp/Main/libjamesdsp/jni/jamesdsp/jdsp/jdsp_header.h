@@ -44,8 +44,9 @@ typedef struct
 	int delayPos;
 	float delayL[JLIMITER_MAX_LOOKAHEAD];
 	float delayR[JLIMITER_MAX_LOOKAHEAD];
-	float histL[3];
-	float histR[3];
+	float histL[24];
+	float histR[24];
+	int histPos;
 	float peakRing[JLIMITER_MAX_LOOKAHEAD];
 	int dequeIdx[JLIMITER_MAX_LOOKAHEAD];
 	int dequeHead;
@@ -396,8 +397,11 @@ typedef enum
 	SF_REVERB_PRESET_PLATEHIGH,
 	SF_REVERB_PRESET_PLATELOW,
 	SF_REVERB_PRESET_LONGREVERB1,
-	SF_REVERB_PRESET_LONGREVERB2
+	SF_REVERB_PRESET_LONGREVERB2,
+	SF_REVERB_PRESET_MODERN_HALL,
+	SF_REVERB_PRESET_MODERN_ROOM
 } sf_reverb_preset;
+struct ModernReverbState;
 extern void sf_advancereverb(sf_reverb_state_st *rv, int rate, int oversamplefactor, float ertolate, float erefwet, float dry, float ereffactor, float erefwidth, float width, float wet, float wander, float bassb, float spin, float inputlpf, float basslpf, float damplpf, float outputlpf, float rt60, float delay);
 
 typedef struct
@@ -458,14 +462,16 @@ void BS2BInit(t_bs2bdp *bs2bdp, unsigned int samplerate, int flevel);
 /* sample poits to double floats native endians */
 void BS2BProcess(t_bs2bdp *bs2bdp, double *sampleL, double *sampleR);
 typedef struct dspsys dspsys;
+struct BinauralExtState;
 typedef struct
 {
-	int mode; // 0: BS2B Lv 1, 1: BS2B Lv 2, 2: HRTF crossfeed, 2: HRTF surround 1, 2: HRTF surround 2, 2: HRTF surround 3
+	int mode; // 0: BS2B Lv 1, 1: BS2B Lv 2, 2: HRTF crossfeed, 3: HRTF surround 1, 4: HRTF surround 2, 5: HRTF surround 3, 6: Natural Externalization (Binaural Room)
 	int customBs2b;
 	t_bs2bdp bs2b[2];
 	FFTConvolver2x4x2 *conv[3];
 	TwoStageFFTConvolver2x4x2 *convLong_T_S;
 	FFTConvolver2x4x2 *convLong_S_S;
+	struct BinauralExtState *binauralExt;
 	void(*process)(struct dspsys *, size_t);
 } Crossfeed;
 typedef struct
@@ -543,6 +549,13 @@ typedef struct
 	// Zavalishin TPT/ZDF State-Variable Shelving filter states (stereo)
 	double lowIc1L, lowIc2L, lowIc1R, lowIc2R;
 	double highIc1L, highIc2L, highIc1R, highIc2R;
+	// Cached sample-rate constants & SVF shelving coefficients
+	double gLowBase;
+	double gHighBase;
+	double blockAlpha;
+	double a1L, a2L, a3L, m0L, m1L, m2L;
+	double a1H, a2H, a3H, m0H, m1H, m2H;
+	int coeffsValid;
 } DynamicLoudness;
 typedef struct
 {
@@ -595,7 +608,9 @@ typedef struct dspsys
 	MultimodalEQ mEQ;
 	// Reverb
 	int reverbEnabled;
+	int reverbPreset;
 	sf_reverb_state_st *reverb;
+	struct ModernReverbState *modernReverb;
 	// Stereo enhancement
 	int sterEnhEnabled;
 	stereoEnhancement sterEnh;

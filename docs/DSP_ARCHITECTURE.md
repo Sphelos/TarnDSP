@@ -9,17 +9,18 @@ A concise, self-contained guide to TarnDSP's codebase layout, real-time audio si
 ```text
 app/src/main/
 ├── cpp/
-│   ├── CMakeLists.txt                       # -O3 -ftree-vectorize, 16 KB ELF alignment
+│   ├── CMakeLists.txt                       # -O3 -flto=thin -Wl,-Bsymbolic-functions, 16 KB ELF alignment
 │   ├── libjamesdsp/.../jdsp/                # Vendored & patched C11 DSP engine
 │   │   ├── jdspController.c                 # Signal chain dispatch & lifecycle
 │   │   ├── jdsp_header.h                    # Core structs (JLimiter, ParametricEQ, VacuumTube, DynamicLoudness)
 │   │   └── Effects/
-│   │       ├── parametricEQ.c               # Vicanek (2016) matched 64-bit biquad PEQ
-│   │       ├── loudness.c                   # ISO 226:2023 Dynamic Loudness (Zavalishin TPT/ZDF)
+│   │       ├── parametricEQ.c               # Vicanek (2016) matched 64-bit NEON stereo biquad PEQ
+│   │       ├── loudness.c                   # ISO 226:2023 Dynamic Loudness (Zavalishin TPT/ZDF + coeff cache)
 │   │       ├── vacuumTube.c                 # ADAA-1 (DAFx-16) NEON stereo vacuum tube
-│   │       ├── dynamic.c                    # 3 ms Lookahead True-Peak Limiter + FFT Compander
+│   │       ├── dynamic.c                    # 3 ms Lookahead ITU-R BS.1770-5 NEON True-Peak Limiter + NEON Gammatone Compander
 │   │       ├── dbb.c                        # Fast-path Dynamic Bass Boost
 │   │       ├── convolver1D.c                # NEON PFFFT partitioned convolver
+│   │       ├── modernReverb.c               # Hadamard FDN reverb with velvet-noise early diffusion
 │   │       └── eel2/                        # Lazy-loaded EEL2 VM + shared dr_flac/dr_wav/dr_mp3/libsamplerate
 │   ├── libjamesdsp-wrapper/                 # JNI zero-copy direct ByteBuffer bridge & lazy HRTF asset loader
 │   └── libjdspimptoolbox/                   # Impulse response loader/resampler (shares codecs from libjamesdsp)
@@ -46,8 +47,10 @@ app/src/main/
     └── xml/                                 # DSP card & Settings preference schemas
 
 tools/
-├── dsp_regression_test.c                    # 18 host-side mathematical, stability & concurrency regression tests
-├── run_dsp_tests.sh                         # One-command gcc test runner (used in CI)
+├── dsp_regression_test.c                    # 24 host-side mathematical, stability & concurrency regression tests
+├── run_dsp_tests.sh                         # One-command GCC + --sanitizers (Clang ASan/UBSan/TSan) + --rtsan runner
+├── fuzz_dsp.cpp                             # libFuzzer + ASan/UBSan stability harness for DSP parameters & audio blocks
+├── verify_all.sh                            # One-command local gate: tests, sanitizers, RTSan, fuzzer, privacy & APK checks
 └── bench_device.py                          # Real-device latency, CPU, RAM & underrun harness
 ```
 
@@ -66,10 +69,10 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
   ├─ Parametric EQ (64-band 64-bit Vicanek Matched Biquads + Auto-Preamp)
   ├─ Convolver (NEON PFFFT + AutoEQ 4096-tap minimum-phase FIR)
   ├─ ViPER-DDC / Liveprog (lazy 64 MiB EEL2 VM)
-  ├─ Crossfeed (BS2B / HRTF) -> Stereo Widener -> Reverb
+  ├─ Crossfeed (BS2B / HRTF / Out-of-Head Externalization) -> Stereo Widener -> Reverb (Classic / Modern FDN)
   ├─ Dynamic Equal-Loudness (ISO 226:2023 + Zavalishin TPT/ZDF Shelving SVF)
   ├─ Ear Safety & Hearing Guard (IEC 61672-1 A-Weighting + Spike Guard + Smart Auto-Guard)
-  └─ Output Limiter (3 ms Lookahead + 4× Catmull-Rom True-Peak Brickwall)
+  └─ Output Limiter (3 ms Lookahead + 4× ITU-R BS.1770-5 NEON Polyphase True-Peak Brickwall)
   │
   ▼  12 ms Click-Free Dry/Wet Bypass Crossfade -> Low-Latency AudioTrack
 ```
@@ -91,13 +94,13 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
 - **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/dynamic.c` (`JLimiterProcess`, `catmullRomTruePeak4x`)
 - **Problem solved:** Zero-lookahead sample-peak limiters step gain down instantaneously when a transient arrives (causing harmonic distortion/crunch) and miss **inter-sample peaks (ISPs)** — continuous analog wave overshoots between discrete samples that clip DACs and lossy Bluetooth codecs (AAC/LDAC/SBC) by 1–3 dB even below `0 dBFS`.
 - **Technique:**
-  1. **4× Catmull-Rom Cubic Inter-Sample Peak Estimator** evaluates `t = 0.25, 0.50, 0.75` between consecutive samples with 12 multiply-adds per sample.
-  2. **O(1) Amortized Monotonic-Deque Sliding-Window Maximum** tracks the maximum true peak across a **3.0 ms lookahead horizon** (`144` samples @ 48 kHz).
+  1. **4× ITU-R BS.1770-5 Annex 2 Polyphase FIR True-Peak Detector** runs the published 48-tap (4 phases × 12 taps) oversampling filter vectorized in ARM64 NEON (`12× vfmaq_f32` per channel/sample, ~4.6M stereo MAC/s at 48 kHz), combined with the aligned raw center samples so high-frequency tones near `0.45 Fs` never under-read.
+  2. **O(1) Amortized Monotonic-Deque Sliding-Window Maximum** tracks the maximum true peak across a **3.0 ms lookahead horizon** (`144` samples @ 48 kHz), with the 5.875-sample FIR group delay aligned inside the existing lookahead ring buffer (**0 ms extra user latency**).
   3. **Smooth Attack + Configurable Release Envelope** ramps gain reduction ahead of the delayed transient, with a hard ceiling guard (`env >= delayedPeak`) guaranteeing `0.00 dB` overshoot.
   4. Classic 0 ms mode remains user-selectable in Output Control for ultra-low-latency rhythm games.
-- **Verification:** Test #9 (`true_peak_lookahead_isp`) drives a worst-case `Fs/4` 45°-phase sine wave (discrete peaks `-0.45 dBFS`, true continuous peak `+2.56 dBTP`) against a `-1.0 dBTP` (`0.8913`) ceiling and verifies output 4× true peak `<= 0.8913`.
+- **Verification:** Test #9 (`true_peak_lookahead_isp`) and Test #19 (`bs1770_true_peak_align`) verify exact 144-sample latency, `0.00 dB` impulse overshoot, and strict `-1.0 dBTP` (`0.8913`) continuous peak limiting on worst-case `0.25 Fs` and `0.45 Fs` tones.
 - **Sources:**
-  - ITU-R Recommendation [*BS.1770 — Algorithms to measure audio programme loudness and true-peak audio level*](https://www.itu.int/rec/R-REC-BS.1770), International Telecommunication Union.
+  - ITU-R Recommendation [*BS.1770-5 — Algorithms to measure audio programme loudness and true-peak audio level*](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en), Annex 2, International Telecommunication Union, Nov. 2023.
   - S. Mansbridge, S. Finn, and J. D. Reiss, *"Implementation and Evaluation of Autonomous Multi-Track Fader Control"* & AES/DAFx true-peak lookahead limiter design literature.
 
 ### 3.3 Antiderivative Antialiasing (ADAA-1) for Vacuum Tube Saturation
@@ -145,3 +148,24 @@ System Audio (MediaProjection or Shizuku AudioPolicy LOOP_BACK)
 - **Sources:**
   - [*IEC 61672-1:2013 — Electroacoustics — Sound level meters — Part 1: Specifications*](https://webstore.iec.ch/publication/5708) (A-weighting frequency response & Fast/Slow time weightings).
   - WHO-ITU Global Standard [*ITU-T H.870 — Guidelines for safe listening devices/systems*](https://www.itu.int/rec/T-REC-H.870), World Health Organization & International Telecommunication Union, 2018.
+
+### 3.7 Modern FDN Reverb (Hadamard FDN + Velvet-Noise Early Diffusion)
+- **Implementation:** `app/src/main/cpp/libjamesdsp/.../jdsp/Effects/modernReverb.c`
+- **Problem solved:** Lightweight digital reverbs often sound hollow, ringing, or "metallic" because a small set of looping echoes repeat on top of each other at regular intervals.
+- **Technique:**
+  1. **Velvet-Noise Early Diffusion:** A sparse burst of carefully spaced, alternating-polarity taps spreads out sharp transients right away so the start of a clap or snare blends smoothly instead of slapping back as a distinct echo.
+  2. **Hadamard Feedback Delay Network (FDN):** Multiple delay lines feed back through a fast Hadamard mixing matrix that redistributes energy evenly across channels with almost no math overhead, avoiding harsh frequency build-up and giving the tail a natural, colorless decay.
+- **Verification:** Covered by the expanded 24-test native DSP regression suite (`tools/dsp_regression_test.c`, tests #23–24).
+- **Sources:**
+  - Gloria Dal Santo, Karolina Prawda, Sebastian J. Schlecht, and Vesa Välimäki, [*Differentiable Feedback Delay Network for Colorless Reverberation*](https://www.dafx.de/paper-archive/2023/DAFx23_paper_32.pdf), *Proceedings of the 26th International Conference on Digital Audio Effects (DAFx-23)*, Copenhagen, Denmark, Sept. 2023, pp. 244–251.
+  - Karolina Prawda, Sebastian J. Schlecht, and Vesa Välimäki, [*Multichannel Interleaved Velvet Noise*](https://dafx2020.mdw.ac.at/proceedings/papers/DAFx20in22_paper_28.pdf), *Proceedings of the 25th International Conference on Digital Audio Effects (DAFx20in22)*, Vienna, Austria, Sept. 2022, pp. 208–215.
+
+### 3.8 Out-of-Head Binaural Externalization (Frontal HRTF + 2×2 Quasi-Allpass Diffuse Tail)
+- **Problem solved:** Over headphones and earbuds, regular stereo recordings often feel stuck inside the middle of your head because they lack the subtle ear-shaping cues and soft room reflections your brain expects from real speakers in front of you.
+- **Technique:**
+  1. **Frontal Head-Related Filtering (HRTF):** Compact filters shape the direct sound to mimic audio arriving gently from the front rather than straight into each ear canal, pulling vocals and center instruments forward.
+  2. **2×2 Quasi-Allpass Diffuse Tail:** A lightweight stereo reflection network adds subtle, evenly spread room energy around the direct sound (preserving natural tone without hollow comb filtering) so the soundstage feels open and outside the head at very low CPU cost.
+- **Verification:** Covered by the expanded 24-test native DSP regression suite (`tools/dsp_regression_test.c`, tests #23–24).
+- **Sources:**
+  - Jean-Marc Jot, Alexey Lukin, and Christopher Landschoot, [*Binaural Externalization Processing – from Stereo to Object-Based Audio*](https://aes.org/publications/elibrary-page/21939.pdf), *153rd AES Convention*, Oct. 2022.
+  - Patrick Nowak, Etienne Gerat, and Udo Zölzer, [*Externalization of Static Virtual Sound Sources using HRTFs Approximated by Parametric IIR Filters and Room Simulation*](https://www.hsu-hh.de/ant/wp-content/uploads/sites/699/2025/01/daga_2023_paper.pdf), *DAGA 2023 (49th German Annual Conference on Acoustics)*, Hamburg, Germany, 2023.

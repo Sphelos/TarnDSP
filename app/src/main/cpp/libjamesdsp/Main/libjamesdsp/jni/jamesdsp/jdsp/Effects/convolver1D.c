@@ -64,24 +64,36 @@ int Convolver1DLoadImpulseResponse(JamesDSPLib *jdsp, float *tempImpulseFloat, u
 {
 	jdsp_lock(jdsp);
 	Convolver1DDestructor(jdsp);
+	Convolver1DConstructor(jdsp);
 	if (updateOld)
 	{
 		if (jdsp->impulseResponseStorage.impulseResponse)
+		{
 			free(jdsp->impulseResponseStorage.impulseResponse);
-		jdsp->impulseResponseStorage.impulseResponse = (float *)malloc(impChannels * impulseLengthActual * sizeof(float));
-		memcpy(jdsp->impulseResponseStorage.impulseResponse, tempImpulseFloat, impChannels * impulseLengthActual * sizeof(float));
+			jdsp->impulseResponseStorage.impulseResponse = 0;
+		}
+		size_t totalBytes = impChannels * impulseLengthActual * sizeof(float);
+		float *irCopy = (float *)malloc(totalBytes);
+		if (!irCopy)
+		{
+			jdsp->impulseResponseStorage.impChannels = 0;
+			jdsp->impulseResponseStorage.impulseLengthActual = 0;
+			jdsp_unlock(jdsp);
+			return -2;
+		}
+		memcpy(irCopy, tempImpulseFloat, totalBytes);
+		jdsp->impulseResponseStorage.impulseResponse = irCopy;
 		jdsp->impulseResponseStorage.impChannels = impChannels;
 		jdsp->impulseResponseStorage.impulseLengthActual = impulseLengthActual;
 	}
-	Convolver1DConstructor(jdsp);
 	float **finalImpulse = (float**)malloc(impChannels * sizeof(float*));
-	memset(finalImpulse, 0, impChannels * sizeof(float*));
 	int ret = 1;
 	if (!finalImpulse)
 	{
 		ret = 0;
 		goto bufDeleteAndUnlock;
 	}
+	memset(finalImpulse, 0, impChannels * sizeof(float*));
 	for (unsigned int i = 0; i < impChannels; i++)
 	{
 		float* channelbuf = (float*)malloc(impulseLengthActual * sizeof(float));
@@ -213,11 +225,13 @@ int Convolver1DLoadImpulseResponse(JamesDSPLib *jdsp, float *tempImpulseFloat, u
 		}
 	}
 bufDeleteAndUnlock:
-	for (unsigned int i = 0; i < impChannels; i++)
-		if (finalImpulse[i])
-			free(finalImpulse[i]);
 	if (finalImpulse)
+	{
+		for (unsigned int i = 0; i < impChannels; i++)
+			if (finalImpulse[i])
+				free(finalImpulse[i]);
 		free(finalImpulse);
+	}
 	jdsp_unlock(jdsp);
 	if (!ret)
 		return -2;

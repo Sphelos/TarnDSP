@@ -78,6 +78,10 @@ void DynamicLoudnessRefresh(JamesDSPLib *jdsp)
 	const double fs = (jdsp->fs > 1000.0f) ? (double)jdsp->fs : 48000.0;
 	// Smooth 25 ms per-block/per-sample slewing time constant (1-pole exponential)
 	ld->slewAlpha = 1.0 - exp(-1.0 / (0.025 * fs));
+	ld->gLowBase = tan(M_PI * 85.0 / fs);
+	ld->gHighBase = tan(M_PI * 9500.0 / fs);
+	ld->blockAlpha = 1.0 - pow(1.0 - ld->slewAlpha, 32.0);
+	ld->coeffsValid = 0;
 	updateLoudnessTargets(ld);
 }
 
@@ -147,7 +151,6 @@ static inline double svfShelfTick(
 void DynamicLoudnessProcess(JamesDSPLib *jdsp, size_t n)
 {
 	DynamicLoudness *ld = &jdsp->loudness;
-	const double fs = (jdsp->fs > 1000.0f) ? (double)jdsp->fs : 48000.0;
 	const double tgtBass = ld->targetBassDb;
 	const double tgtTreb = ld->targetTrebleDb;
 
@@ -160,15 +163,14 @@ void DynamicLoudnessProcess(JamesDSPLib *jdsp, size_t n)
 
 	float *bufL = jdsp->tmpBuffer[0];
 	float *bufR = jdsp->tmpBuffer[1];
-	const double alpha = ld->slewAlpha;
 
 	// Sub-block coefficient update every 32 samples (~0.67 ms @ 48 kHz):
-	// ultra-smooth zipper-free volume glide with tiny trig overhead.
-	const double gLowBase = tan(M_PI * 85.0 / fs);
-	const double gHighBase = tan(M_PI * 9500.0 / fs);
+	// reuse cached SVF coefficients once curBassDb/curTrebleDb settle within 1e-3 dB.
+	const double gLowBase = ld->gLowBase;
+	const double gHighBase = ld->gHighBase;
+	const double blockAlpha = ld->blockAlpha;
 	const double kLow = 1.0 / 0.65;
 	const double kHigh = 1.0 / 0.70;
-	const double blockAlpha = 1.0 - pow(1.0 - alpha, 32.0);
 
 	size_t i = 0;
 	while (i < n)
@@ -176,26 +178,37 @@ void DynamicLoudnessProcess(JamesDSPLib *jdsp, size_t n)
 		size_t chunk = n - i;
 		if (chunk > 32) chunk = 32;
 
-		ld->curBassDb += blockAlpha * (tgtBass - ld->curBassDb);
-		ld->curTrebleDb += blockAlpha * (tgtTreb - ld->curTrebleDb);
+		if (!ld->coeffsValid ||
+		    fabs(tgtBass - ld->curBassDb) > 1e-3 ||
+		    fabs(tgtTreb - ld->curTrebleDb) > 1e-3)
+		{
+			ld->curBassDb += blockAlpha * (tgtBass - ld->curBassDb);
+			ld->curTrebleDb += blockAlpha * (tgtTreb - ld->curTrebleDb);
 
-		const double AL = pow(10.0, ld->curBassDb / 40.0);
-		const double gL = gLowBase / sqrt(AL);
-		const double a1L = 1.0 / (1.0 + gL * (gL + kLow));
-		const double a2L = gL * a1L;
-		const double a3L = gL * a2L;
-		const double m0L = 1.0;
-		const double m1L = kLow * (AL - 1.0);
-		const double m2L = (AL * AL) - 1.0;
+			const double AL = pow(10.0, ld->curBassDb / 40.0);
+			const double gL = gLowBase / sqrt(AL);
+			ld->a1L = 1.0 / (1.0 + gL * (gL + kLow));
+			ld->a2L = gL * ld->a1L;
+			ld->a3L = gL * ld->a2L;
+			ld->m0L = 1.0;
+			ld->m1L = kLow * (AL - 1.0);
+			ld->m2L = (AL * AL) - 1.0;
 
-		const double AH = pow(10.0, ld->curTrebleDb / 40.0);
-		const double gH = gHighBase * sqrt(AH);
-		const double a1H = 1.0 / (1.0 + gH * (gH + kHigh));
-		const double a2H = gH * a1H;
-		const double a3H = gH * a2H;
-		const double m0H = AH * AH;
-		const double m1H = kHigh * (1.0 - AH) * AH;
-		const double m2H = 1.0 - (AH * AH);
+			const double AH = pow(10.0, ld->curTrebleDb / 40.0);
+			const double gH = gHighBase * sqrt(AH);
+			ld->a1H = 1.0 / (1.0 + gH * (gH + kHigh));
+			ld->a2H = gH * ld->a1H;
+			ld->a3H = gH * ld->a2H;
+			ld->m0H = AH * AH;
+			ld->m1H = kHigh * (1.0 - AH) * AH;
+			ld->m2H = 1.0 - (AH * AH);
+			ld->coeffsValid = 1;
+		}
+
+		const double a1L = ld->a1L, a2L = ld->a2L, a3L = ld->a3L;
+		const double m0L = ld->m0L, m1L = ld->m1L, m2L = ld->m2L;
+		const double a1H = ld->a1H, a2H = ld->a2H, a3H = ld->a3H;
+		const double m0H = ld->m0H, m1H = ld->m1H, m2H = ld->m2H;
 
 		// Keep 1 kHz midrange at exact 0 dB reference per ISO 226:2023;
 		// downstream 3 ms Lookahead True-Peak Limiter guards digital headroom cleanly.

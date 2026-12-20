@@ -16,6 +16,7 @@ import android.os.Looper
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.system.Os
 import android.util.Log
 import androidx.annotation.Keep
 import java.io.FileOutputStream
@@ -361,6 +362,15 @@ class ShizukuSubmixUserService : Binder() {
 
         val readFd = pipe[0]
         val writeFd = pipe[1]
+        val targetPipeBytes = maxOf(16384, safeChunk * 2)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val appliedPipeBytes = Os.fcntlInt(writeFd.fileDescriptor, F_SETPIPE_SZ, targetPipeBytes)
+                Log.i(TAG, "Submix pipe buffer capped: target=$targetPipeBytes applied=$appliedPipeBytes")
+            } catch (t: Throwable) {
+                Log.w(TAG, "Could not cap submix pipe buffer (target=$targetPipeBytes), keeping kernel default: ${t.message}")
+            }
+        }
         val recFinal = recorder
 
         synchronized(lock) {
@@ -594,6 +604,7 @@ class ShizukuSubmixUserService : Binder() {
 
     companion object {
         private const val TAG = "ShizukuSubmixSvc"
+        private const val F_SETPIPE_SZ = 1031
         const val DESCRIPTOR = "me.timschneeberger.rootlessjamesdsp.IShizukuSubmix"
         const val TX_START_CAPTURE = IBinder.FIRST_CALL_TRANSACTION + 1
         const val TX_STOP_CAPTURE = IBinder.FIRST_CALL_TRANSACTION + 2

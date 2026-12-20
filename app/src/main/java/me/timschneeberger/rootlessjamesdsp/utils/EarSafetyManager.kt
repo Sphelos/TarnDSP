@@ -15,6 +15,8 @@ import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.MainActivity
 import me.timschneeberger.rootlessjamesdsp.utils.notifications.Notifications
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import kotlin.math.pow
 
 /**
@@ -63,8 +65,24 @@ object EarSafetyManager {
     )
 
     private val lock = Any()
+    // Strictly ordered outside `lock` (never acquire `spLock` while holding `lock`).
+    private val spLock = Any()
+    private val bgExecutor: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "TarnDSP-EarSafety").apply {
+            isDaemon = true
+            priority = Thread.NORM_PRIORITY - 2
+        }
+    }
+
     private var loaded = false
+    private var loadingScheduled = false
     private var currentDay: Long = -1L
+    private var notif80Day: Long = -1L
+    private var notif100Day: Long = -1L
+    private var pendingNotif80Day: Long = -1L
+    private var pendingNotif100Day: Long = -1L
+    private var flushScheduled = false
+    private var resetGeneration: Long = 0L
     private val dailyDose = LinkedHashMap<Long, Double>()
     private val dailyActiveSec = LinkedHashMap<Long, Double>()
     private var lastFlushUptimeMs = 0L
@@ -73,6 +91,22 @@ object EarSafetyManager {
     private var continuousActiveSec = 0.0
     private var lastActiveUptimeMs = 0L
     private var nextBreakThresholdMin = 0
+
+    private data class LoadedState(
+        val doses: Map<Long, Double>,
+        val activeSecs: Map<Long, Double>,
+        val notif80Day: Long,
+        val notif100Day: Long,
+    )
+
+    private data class FlushSnapshot(
+        val generation: Long,
+        val day: Long,
+        val doses: Map<Long, Double>,
+        val activeSecs: Map<Long, Double>,
+        val notif80Day: Long,
+        val notif100Day: Long,
+    )
 
     fun readConfig(context: Context): Config {
         val sp = context.getSharedPreferences(Constants.PREF_EAR_SAFETY, Context.MODE_PRIVATE)
@@ -90,29 +124,89 @@ object EarSafetyManager {
 
     private fun epochDayNow(): Long = System.currentTimeMillis() / 86_400_000L
 
-    private fun ensureLoadedLocked(context: Context) {
-        val today = epochDayNow()
-        if (loaded && currentDay == today) return
-
+    private fun readPersistedState(context: Context, today: Long): LoadedState = synchronized(spLock) {
         val sp = context.getSharedPreferences(PREF_DOSE_STORE, Context.MODE_PRIVATE)
-        if (!loaded) {
-            dailyDose.clear()
-            dailyActiveSec.clear()
-            for ((k, v) in sp.all) {
-                if (k.startsWith(KEY_DAY_DOSE_PREFIX)) {
-                    val day = k.removePrefix(KEY_DAY_DOSE_PREFIX).toLongOrNull() ?: continue
-                    val d = (v as? Float)?.toDouble() ?: continue
-                    if (day >= today - 6L) dailyDose[day] = d
-                } else if (k.startsWith(KEY_DAY_SEC_PREFIX)) {
-                    val day = k.removePrefix(KEY_DAY_SEC_PREFIX).toLongOrNull() ?: continue
-                    val s = (v as? Float)?.toDouble() ?: continue
-                    if (day >= today - 6L) dailyActiveSec[day] = s
-                }
+        val doses = HashMap<Long, Double>()
+        val secs = HashMap<Long, Double>()
+        val minDay = today - 6L
+        for ((k, v) in sp.all) {
+            if (k.startsWith(KEY_DAY_DOSE_PREFIX)) {
+                val day = k.removePrefix(KEY_DAY_DOSE_PREFIX).toLongOrNull() ?: continue
+                val d = (v as? Float)?.toDouble() ?: continue
+                if (day >= minDay) doses[day] = d
+            } else if (k.startsWith(KEY_DAY_SEC_PREFIX)) {
+                val day = k.removePrefix(KEY_DAY_SEC_PREFIX).toLongOrNull() ?: continue
+                val s = (v as? Float)?.toDouble() ?: continue
+                if (day >= minDay) secs[day] = s
             }
-            loaded = true
         }
+        LoadedState(
+            doses = doses,
+            activeSecs = secs,
+            notif80Day = sp.getLong(KEY_NOTIF_80_DAY, -1L),
+            notif100Day = sp.getLong(KEY_NOTIF_100_DAY, -1L),
+        )
+    }
+
+    private fun mergeLoadedStateLocked(today: Long, state: LoadedState, gen: Long) {
+        if (loaded || gen != resetGeneration) return
+        val minDay = today - 6L
+        for ((day, d) in state.doses) {
+            if (day >= minDay) dailyDose[day] = d + (dailyDose[day] ?: 0.0)
+        }
+        for ((day, s) in state.activeSecs) {
+            if (day >= minDay) dailyActiveSec[day] = s + (dailyActiveSec[day] ?: 0.0)
+        }
+        if (pendingNotif80Day < 0L) notif80Day = state.notif80Day
+        if (pendingNotif100Day < 0L) notif100Day = state.notif100Day
+        loaded = true
+        loadingScheduled = false
         currentDay = today
         pruneOldDaysLocked(today)
+    }
+
+    private fun ensureLoaded(context: Context): DoseSnapshot {
+        val today = epochDayNow()
+        val gen: Long
+        synchronized(lock) {
+            if (loaded) {
+                if (currentDay != today) {
+                    currentDay = today
+                    pruneOldDaysLocked(today)
+                }
+                return buildSnapshotLocked(today)
+            }
+            gen = resetGeneration
+        }
+
+        val state = readPersistedState(context.applicationContext ?: context, today)
+        return synchronized(lock) {
+            val nowToday = epochDayNow()
+            mergeLoadedStateLocked(nowToday, state, gen)
+            if (currentDay != nowToday) {
+                currentDay = nowToday
+                pruneOldDaysLocked(nowToday)
+            }
+            buildSnapshotLocked(currentDay)
+        }
+    }
+
+    private fun scheduleAsyncLoadLocked(appCtx: Context, today: Long) {
+        if (loadingScheduled) return
+        loadingScheduled = true
+        val gen = resetGeneration
+        bgExecutor.execute {
+            try {
+                val state = readPersistedState(appCtx, today)
+                synchronized(lock) {
+                    val nowToday = epochDayNow()
+                    mergeLoadedStateLocked(nowToday, state, gen)
+                    loadingScheduled = false
+                }
+            } catch (_: Exception) {
+                synchronized(lock) { loadingScheduled = false }
+            }
+        }
     }
 
     private fun pruneOldDaysLocked(today: Long) {
@@ -123,18 +217,34 @@ object EarSafetyManager {
 
     /** Records an active headphone audio slice of [dtSec] seconds at post-guard [estDba]. */
     fun recordActiveSlice(context: Context, dtSec: Double, estDba: Float, config: Config): DoseSnapshot {
+        val appCtx = context.applicationContext ?: context
         if (!config.enabled || dtSec <= 0.0 || dtSec > 10.0) {
-            return getSnapshot(context)
+            return synchronized(lock) {
+                val today = epochDayNow()
+                if (!loaded) scheduleAsyncLoadLocked(appCtx, today)
+                if (currentDay != today) {
+                    currentDay = today
+                    pruneOldDaysLocked(today)
+                }
+                buildSnapshotLocked(today)
+            }
         }
         val nowMs = SystemClock.uptimeMillis()
+        val today = epochDayNow()
         var notify80 = false
         var notify100 = false
         var notifyBreakMin = 0
+        var shouldScheduleFlush = false
         val snapshot: DoseSnapshot
 
         synchronized(lock) {
-            ensureLoadedLocked(context)
-            val today = currentDay
+            if (!loaded) {
+                scheduleAsyncLoadLocked(appCtx, today)
+            }
+            if (currentDay != today) {
+                currentDay = today
+                pruneOldDaysLocked(today)
+            }
 
             if (lastActiveUptimeMs > 0L && (nowMs - lastActiveUptimeMs) >= BREAK_SILENCE_RESET_MS) {
                 continuousActiveSec = 0.0
@@ -154,17 +264,19 @@ object EarSafetyManager {
 
             snapshot = buildSnapshotLocked(today)
 
-            if (dirty && (nowMs - lastFlushUptimeMs) >= FLUSH_INTERVAL_MS) {
-                flushLocked(context, nowMs)
-            }
-
-            if (config.mode >= MODE_NUDGE) {
-                val sp = context.getSharedPreferences(PREF_DOSE_STORE, Context.MODE_PRIVATE)
-                if (snapshot.weeklyDosePercent >= 100f && sp.getLong(KEY_NOTIF_100_DAY, -1L) != today) {
-                    sp.edit().putLong(KEY_NOTIF_100_DAY, today).apply()
+            var notifFlagChanged = false
+            if (loaded && config.mode >= MODE_NUDGE) {
+                if (snapshot.weeklyDosePercent >= 100f && notif100Day != today) {
+                    notif100Day = today
+                    pendingNotif100Day = today
+                    dirty = true
+                    notifFlagChanged = true
                     notify100 = true
-                } else if (snapshot.weeklyDosePercent >= 80f && sp.getLong(KEY_NOTIF_80_DAY, -1L) != today) {
-                    sp.edit().putLong(KEY_NOTIF_80_DAY, today).apply()
+                } else if (snapshot.weeklyDosePercent >= 80f && notif80Day != today) {
+                    notif80Day = today
+                    pendingNotif80Day = today
+                    dirty = true
+                    notifFlagChanged = true
                     notify80 = true
                 }
             }
@@ -180,46 +292,93 @@ object EarSafetyManager {
             } else {
                 nextBreakThresholdMin = 0
             }
+
+            if (loaded && dirty && !flushScheduled &&
+                (notifFlagChanged || (nowMs - lastFlushUptimeMs) >= FLUSH_INTERVAL_MS)
+            ) {
+                flushScheduled = true
+                lastFlushUptimeMs = nowMs
+                shouldScheduleFlush = true
+            }
         }
 
-        if (notify100) {
-            pushGentleNotification(
-                context,
-                Notifications.ID_EAR_SAFETY_DOSE,
-                context.getString(R.string.earsafety_notif_100_title),
-                context.getString(R.string.earsafety_notif_100_body, snapshot.weeklyDosePercent.toInt()),
-            )
-        } else if (notify80) {
-            pushGentleNotification(
-                context,
-                Notifications.ID_EAR_SAFETY_DOSE,
-                context.getString(R.string.earsafety_notif_80_title),
-                context.getString(R.string.earsafety_notif_80_body, snapshot.weeklyDosePercent.toInt()),
-            )
+        if (shouldScheduleFlush) {
+            bgExecutor.execute { flushFromBackground(appCtx) }
         }
-        if (notifyBreakMin > 0) {
-            pushGentleNotification(
-                context,
-                Notifications.ID_EAR_SAFETY_BREAK,
-                context.getString(R.string.earsafety_notif_break_title),
-                context.getString(R.string.earsafety_notif_break_body, notifyBreakMin),
-            )
+
+        if (notify100 || notify80 || notifyBreakMin > 0) {
+            val weeklyPctInt = snapshot.weeklyDosePercent.toInt()
+            bgExecutor.execute {
+                if (notify100) {
+                    pushGentleNotification(
+                        appCtx,
+                        Notifications.ID_EAR_SAFETY_DOSE,
+                        appCtx.getString(R.string.earsafety_notif_100_title),
+                        appCtx.getString(R.string.earsafety_notif_100_body, weeklyPctInt),
+                    )
+                } else if (notify80) {
+                    pushGentleNotification(
+                        appCtx,
+                        Notifications.ID_EAR_SAFETY_DOSE,
+                        appCtx.getString(R.string.earsafety_notif_80_title),
+                        appCtx.getString(R.string.earsafety_notif_80_body, weeklyPctInt),
+                    )
+                }
+                if (notifyBreakMin > 0) {
+                    pushGentleNotification(
+                        appCtx,
+                        Notifications.ID_EAR_SAFETY_BREAK,
+                        appCtx.getString(R.string.earsafety_notif_break_title),
+                        appCtx.getString(R.string.earsafety_notif_break_body, notifyBreakMin),
+                    )
+                }
+            }
         }
 
         return snapshot
     }
 
-    fun flushNow(context: Context) {
-        synchronized(lock) {
-            if (!dirty) return
-            flushLocked(context, SystemClock.uptimeMillis())
-        }
+    private fun takeFlushSnapshotLocked(nowMs: Long): FlushSnapshot {
+        val snap = FlushSnapshot(
+            generation = resetGeneration,
+            day = currentDay,
+            doses = HashMap(dailyDose),
+            activeSecs = HashMap(dailyActiveSec),
+            notif80Day = pendingNotif80Day,
+            notif100Day = pendingNotif100Day,
+        )
+        pendingNotif80Day = -1L
+        pendingNotif100Day = -1L
+        lastFlushUptimeMs = nowMs
+        dirty = false
+        return snap
     }
 
-    private fun flushLocked(context: Context, nowMs: Long) {
+    private fun flushFromBackground(appCtx: Context) {
+        val snap = synchronized(lock) {
+            flushScheduled = false
+            if (!loaded || !dirty) return
+            takeFlushSnapshotLocked(SystemClock.uptimeMillis())
+        }
+        writeFlushSnapshot(appCtx, snap)
+    }
+
+    fun flushNow(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        val snap = synchronized(lock) {
+            if (!loaded || !dirty) return
+            takeFlushSnapshotLocked(SystemClock.uptimeMillis())
+        }
+        writeFlushSnapshot(appCtx, snap)
+    }
+
+    private fun writeFlushSnapshot(context: Context, snap: FlushSnapshot) = synchronized(spLock) {
+        synchronized(lock) {
+            if (snap.generation != resetGeneration) return
+        }
         val sp = context.getSharedPreferences(PREF_DOSE_STORE, Context.MODE_PRIVATE)
         val editor = sp.edit()
-        val minDay = currentDay - 6L
+        val minDay = snap.day - 6L
         for (k in sp.all.keys) {
             if (k.startsWith(KEY_DAY_DOSE_PREFIX)) {
                 val d = k.removePrefix(KEY_DAY_DOSE_PREFIX).toLongOrNull()
@@ -229,21 +388,22 @@ object EarSafetyManager {
                 if (d != null && d < minDay) editor.remove(k)
             }
         }
-        for ((day, dose) in dailyDose) {
+        for ((day, dose) in snap.doses) {
             editor.putFloat("$KEY_DAY_DOSE_PREFIX$day", dose.toFloat())
         }
-        for ((day, sec) in dailyActiveSec) {
+        for ((day, sec) in snap.activeSecs) {
             editor.putFloat("$KEY_DAY_SEC_PREFIX$day", sec.toFloat())
         }
+        if (snap.notif80Day >= 0L) {
+            editor.putLong(KEY_NOTIF_80_DAY, snap.notif80Day)
+        }
+        if (snap.notif100Day >= 0L) {
+            editor.putLong(KEY_NOTIF_100_DAY, snap.notif100Day)
+        }
         editor.apply()
-        lastFlushUptimeMs = nowMs
-        dirty = false
     }
 
-    fun getSnapshot(context: Context): DoseSnapshot = synchronized(lock) {
-        ensureLoadedLocked(context)
-        buildSnapshotLocked(currentDay)
-    }
+    fun getSnapshot(context: Context): DoseSnapshot = ensureLoaded(context)
 
     private fun buildSnapshotLocked(today: Long): DoseSnapshot {
         val todayPct = ((dailyDose[today] ?: 0.0) * 100.0).toFloat()
@@ -258,14 +418,26 @@ object EarSafetyManager {
     }
 
     fun resetHistory(context: Context) {
+        val appCtx = context.applicationContext ?: context
         synchronized(lock) {
+            resetGeneration++
             dailyDose.clear()
             dailyActiveSec.clear()
+            notif80Day = -1L
+            notif100Day = -1L
+            pendingNotif80Day = -1L
+            pendingNotif100Day = -1L
             continuousActiveSec = 0.0
             lastActiveUptimeMs = 0L
             nextBreakThresholdMin = 0
             dirty = false
-            val sp = context.getSharedPreferences(PREF_DOSE_STORE, Context.MODE_PRIVATE)
+            flushScheduled = false
+            loaded = true
+            loadingScheduled = false
+            currentDay = epochDayNow()
+        }
+        synchronized(spLock) {
+            val sp = appCtx.getSharedPreferences(PREF_DOSE_STORE, Context.MODE_PRIVATE)
             val editor = sp.edit()
             for (k in sp.all.keys) {
                 if (k.startsWith(KEY_DAY_DOSE_PREFIX) ||

@@ -1,9 +1,9 @@
 /*
  * Automated host-side DSP golden-master & stability regression test for TarnDSP (libjamesdsp).
- * Compiles natively on Linux (gcc) and verifies 18 mathematical & stability guarantees:
+ * Compiles natively on Linux (gcc/clang) and verifies 24 mathematical & stability guarantees:
  *   1-7. Core chain stability (silence, limiter, DBB, Vacuum Tube, PEQ, PFFFT Convolver, combined)
  *   8.   Vicanek (2016) Matched PEQ high-frequency accuracy at 12 kHz & 16 kHz (de-cramped)
- *   9.   Lookahead True-Peak Limiter (ITU-R BS.1770 ISP suppression on Fs/4 45-deg worst-case)
+ *   9.   Lookahead True-Peak Limiter (ITU-R BS.1770-5 ISP suppression on Fs/4 45-deg worst-case)
  *  10.   ADAA-1 Vacuum Tube (DAFx-16) runs at 1x >= 40 kHz with clean 2nd-harmonic warmth
  *  11.   ISO 226:2023 Dynamic Loudness contour (flat at 0 dB att, bass+air boost at -25 dB)
  *  12.   Zavalishin TPT/ZDF shelving zipper-free stability under rapid volume sweeps
@@ -11,6 +11,12 @@
  *  16.   Long 2-stage stereo PFFFT Convolver (65,536 taps, head+tail zero-crash / zero-leak)
  *  17.   All 12 effects stacked + Crossfeed modes 0-5 across odd/even block sizes & 44.1/96/48 kHz SR switches
  *  18.   Multithreaded audio + UI parameter torture test (Crossfeed / Reverb / Compander / EQ / Soundstage)
+ *  19.   BS.1770-5 true-peak limiter alignment (exact 144-sample latency, 0.00 dB overshoot, 0.25/0.45 Fs, 0 ms mode)
+ *  20.   Gammatone compander (tfresolution == 3) across granularity 0-3 on stereo & hard-panned signals
+ *  21.   PEQ preamp-only path (0 bands, -6 dB) & Dynamic Loudness coefficient cache settle/resume
+ *  22.   Extreme inputs, subnormals/denormals (1e-38f), extreme PEQ gains/Qs & rapid SR/parameter sweeps
+ *  23.   Modern 8-line Hadamard FDN Reverb (presets 19 & 20 across 44.1/48/96 kHz + lazy alloc/switch)
+ *  24.   Binaural Externalization (crossfeed mode 6 across 44.1/48/96 kHz + diffuse tail + mode 0..6 switch)
  */
 
 #include <math.h>
@@ -20,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "jdsp_header.h"
+#include "Effects/modernReverb.h"
 
 #define SR 48000
 #define BLOCK 1024
@@ -297,9 +304,10 @@ int main(void) {
         run_dsp(&jdsp, inL, inR, outL, outR);
         Stats stLim = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
         double outTp = measure_true_peak_4x(outL, TOTAL_FRAMES, BLOCK * 2);
-        int ok = (stLim.nonFinite == 0 && stLim.peakL <= 0.905 && outTp <= 0.915);
-        printf("[%s] %-24s samplePeak=%.4f truePeak4x=%.4f (ceiling=0.891)\n",
-               ok ? "PASS" : "FAIL", "true_peak_lookahead_isp", stLim.peakL, outTp);
+        double trueContPeak = stLim.peakL * sqrt(2.0); // exact continuous peak for Fs/4 at 45 deg
+        int ok = (stLim.nonFinite == 0 && stLim.peakL <= 0.905 && outTp <= 0.915 && trueContPeak <= 0.8913);
+        printf("[%s] %-24s samplePeak=%.4f contPeak=%.4f truePeak4x=%.4f (ceiling=0.8913)\n",
+               ok ? "PASS" : "FAIL", "true_peak_lookahead_isp", stLim.peakL, trueContPeak, outTp);
         if (!ok) failures++;
         JLimiterSetCoefficients(&jdsp, -0.1, 28.0);
     }
@@ -577,10 +585,499 @@ int main(void) {
         JamesDSPFree(&tjdsp);
     }
 
+    /* 19. BS.1770-5 True-Peak Limiter alignment (144-sample latency, 0.00 dB overshoot, 0.25/0.45 Fs, 0 ms mode) */
+    {
+        const double ceiling = pow(10.0, -1.0 / 20.0); // 0.891250938 (-1.0 dBTP)
+        JamesDSPLib ljdsp;
+        JamesDSPInit(&ljdsp, BLOCK, (float)SR);
+        JLimiterSetTruePeak(&ljdsp, 1);
+        JLimiterSetCoefficients(&ljdsp, -1.0, 40.0);
+
+        // 19a. Exact 144-sample (3.0 ms @ 48 kHz) latency on a sub-threshold impulse
+        // Settle initial envOverThreshold (1.0f from JLimiterInit) down to -1.0 dBTP threshold first
+        memset(inL, 0, TOTAL_FRAMES * sizeof(float));
+        memset(inR, 0, TOTAL_FRAMES * sizeof(float));
+        run_dsp(&ljdsp, inL, inR, outL, outR);
+        run_dsp(&ljdsp, inL, inR, outL, outR);
+        memset(outL, 0, BLOCK * sizeof(float));
+        memset(outR, 0, BLOCK * sizeof(float));
+        inL[10] = 0.5f;
+        inR[10] = 0.5f;
+        ljdsp.processFloatDeinterleaved(&ljdsp, inL, inR, outL, outR, BLOCK);
+        int impIdx = -1;
+        float impPeak = 0.0f;
+        float impLeak = 0.0f;
+        for (int i = 0; i < BLOCK; i++) {
+            float a = fabsf(outL[i]);
+            if (a > impPeak) {
+                impPeak = a;
+                impIdx = i;
+            }
+        }
+        for (int i = 0; i < BLOCK; i++) {
+            if (i != impIdx && fabsf(outL[i]) > impLeak) impLeak = fabsf(outL[i]);
+        }
+        int lat = impIdx - 10;
+
+        // 19b. Hot transient impulse held at or below -1.0 dBTP (0.00 dB overshoot)
+        memset(inL, 0, BLOCK * sizeof(float));
+        memset(inR, 0, BLOCK * sizeof(float));
+        inL[20] = 2.0f;
+        inR[20] = 2.0f;
+        ljdsp.processFloatDeinterleaved(&ljdsp, inL, inR, outL, outR, BLOCK);
+        Stats stImp = measure(outL, outR, BLOCK, 0);
+
+        // 19c. 0.25 Fs (12 kHz) 45-deg worst-case tone: continuous peak = samplePeak * sqrt(2)
+        for (int i = 0; i < TOTAL_FRAMES; i++) {
+            float s = (float)(1.3435 * sin(2.0 * M_PI * (SR * 0.25) * (double)i / (double)SR + M_PI / 4.0));
+            inL[i] = s;
+            inR[i] = s;
+        }
+        run_dsp(&ljdsp, inL, inR, outL, outR);
+        Stats st25 = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+        double contPeak25 = st25.peakL * sqrt(2.0);
+
+        // 19d. 0.45 Fs (21.6 kHz) near-Nyquist tone (crest-aligned phi = 0.0 -> 0.000 dB FIR/raw error)
+        for (int i = 0; i < TOTAL_FRAMES; i++) {
+            float s = (float)(1.25 * sin(2.0 * M_PI * (SR * 0.45) * (double)i / (double)SR));
+            inL[i] = s;
+            inR[i] = s;
+        }
+        run_dsp(&ljdsp, inL, inR, outL, outR);
+        // Run a second pass so 40 ms release from 19c (1.3435) has fully settled to 19d (1.25)
+        run_dsp(&ljdsp, inL, inR, outL, outR);
+        // 4000 samples = 1800 exact cycles at 0.45 Fs
+        Stats st45 = measure(outL, outR, BLOCK * 4 + 4000, BLOCK * 4);
+        double contPeak45 = st45.rmsL * sqrt(2.0);
+        double tp45 = measure_true_peak_4x(outL, TOTAL_FRAMES, BLOCK * 4);
+
+        // Also record off-crest 0.45 Fs (phi = pi/20, worst-case half-step phase for 4x BS.1770-5 Annex 2)
+        for (int i = 0; i < TOTAL_FRAMES; i++) {
+            float s = (float)(1.25 * sin(2.0 * M_PI * (SR * 0.45) * (double)i / (double)SR + M_PI / 20.0));
+            inL[i] = s;
+            inR[i] = s;
+        }
+        run_dsp(&ljdsp, inL, inR, outL, outR);
+        Stats st45Off = measure(outL, outR, BLOCK * 4 + 4000, BLOCK * 4);
+        double contPeak45Off = st45Off.rmsL * sqrt(2.0);
+
+        // 19e. Classic 0 ms mode: exact 0-sample impulse latency & ceiling clamp
+        JLimiterSetTruePeak(&ljdsp, 0);
+        JLimiterSetCoefficients(&ljdsp, -1.0, 40.0);
+        memset(inL, 0, BLOCK * sizeof(float));
+        memset(inR, 0, BLOCK * sizeof(float));
+        inL[10] = 0.5f;
+        inR[10] = 0.5f;
+        ljdsp.processFloatDeinterleaved(&ljdsp, inL, inR, outL, outR, BLOCK);
+        int classicIdx = -1;
+        float classicImp = 0.0f;
+        for (int i = 0; i < BLOCK; i++) {
+            if (fabsf(outL[i]) > classicImp) {
+                classicImp = fabsf(outL[i]);
+                classicIdx = i;
+            }
+        }
+        gen_sine(inL, inR, TOTAL_FRAMES, 1000.0, 1.5);
+        run_dsp(&ljdsp, inL, inR, outL, outR);
+        Stats stClassic = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+
+        double tol = ceiling + 1e-4;
+        int ok = (lat == 144 && fabs(impPeak - 0.5) < 1e-4 && impLeak < 1e-6 &&
+                  stImp.nonFinite == 0 && stImp.peakL <= tol &&
+                  st25.nonFinite == 0 && contPeak25 <= tol &&
+                  st45.nonFinite == 0 && st45.peakL <= tol && contPeak45 <= tol && tp45 <= tol &&
+                  st45Off.nonFinite == 0 && st45Off.peakL <= tol &&
+                  classicIdx == 10 && stClassic.nonFinite == 0 && stClassic.peakL <= tol);
+        printf("[%s] %-24s lat=%d sub=%.5f leak=%.1e impPk=%.5f c25=%.5f c45=%.5f s45=%.5f c45off=%.5f c0msLat=%d c0msPk=%.5f\n",
+               ok ? "PASS" : "FAIL", "bs1770_true_peak_align",
+               lat, impPeak, impLeak, stImp.peakL, contPeak25, contPeak45, st45.peakL, contPeak45Off, classicIdx - 10, stClassic.peakL);
+        if (!ok) failures++;
+        JamesDSPFree(&ljdsp);
+    }
+
+    /* 20. Gammatone compander (tfresolution == 3) across granularity 0-3 on stereo & hard-panned signals */
+    {
+        JamesDSPLib gjdsp;
+        JamesDSPInit(&gjdsp, BLOCK, (float)SR);
+        JLimiterSetCoefficients(&gjdsp, -0.1, 40.0);
+        double gFreq[7] = {95.0, 200.0, 400.0, 800.0, 1600.0, 3400.0, 7500.0};
+        double gGain[7] = {0.8, 0.5, 0.2, -0.3, 0.4, 0.7, 0.9};
+        int bad = 0;
+        double maxPk = 0.0;
+        int alphaOk = 1;
+
+        for (int gran = 0; gran <= 3; gran++) {
+            CompressorSetParam(&gjdsp, 0.22f, gran, 3, 1);
+            CompressorSetGain(&gjdsp, gFreq, gGain, 1);
+            CompressorEnable(&gjdsp, 1);
+            if (!gjdsp.comp || !isfinite(gjdsp.comp->alpha) || gjdsp.comp->alpha <= 0.0f) {
+                alphaOk = 0;
+            }
+
+            // 20a. Stereo multi-tone signal
+            gen_test_signal(inL, inR, TOTAL_FRAMES);
+            run_dsp(&gjdsp, inL, inR, outL, outR);
+            Stats stStereo = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+            bad += stStereo.nonFinite;
+            if (stStereo.rmsL < 0.05 || stStereo.rmsR < 0.05) bad++;
+            if (stStereo.peakL > maxPk) maxPk = stStereo.peakL;
+            if (stStereo.peakR > maxPk) maxPk = stStereo.peakR;
+
+            // 20b. Hard-panned Left-only
+            gen_test_signal(inL, inR, TOTAL_FRAMES);
+            memset(inR, 0, TOTAL_FRAMES * sizeof(float));
+            run_dsp(&gjdsp, inL, inR, outL, outR);
+            Stats stLeft = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+            bad += stLeft.nonFinite;
+            if (stLeft.rmsL < 0.05) bad++;
+            if (stLeft.peakL > maxPk) maxPk = stLeft.peakL;
+            if (stLeft.peakR > maxPk) maxPk = stLeft.peakR;
+
+            // 20c. Hard-panned Right-only
+            gen_test_signal(inL, inR, TOTAL_FRAMES);
+            memset(inL, 0, TOTAL_FRAMES * sizeof(float));
+            run_dsp(&gjdsp, inL, inR, outL, outR);
+            Stats stRight = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+            bad += stRight.nonFinite;
+            if (stRight.rmsR < 0.05) bad++;
+            if (stRight.peakL > maxPk) maxPk = stRight.peakL;
+            if (stRight.peakR > maxPk) maxPk = stRight.peakR;
+        }
+        CompressorDisable(&gjdsp);
+        int ok = (alphaOk && bad == 0 && maxPk <= 1.05);
+        printf("[%s] %-24s alphaOk=%d bad=%d maxPk=%.4f (gran 0-3, stereo + L/R pan)\n",
+               ok ? "PASS" : "FAIL", "gammatone_tf3_stability", alphaOk, bad, maxPk);
+        if (!ok) failures++;
+        JamesDSPFree(&gjdsp);
+    }
+
+    /* 21. PEQ preamp-only path (0 bands, -6 dB) & Dynamic Loudness coefficient cache settle/resume */
+    {
+        JamesDSPLib pjdsp;
+        JamesDSPInit(&pjdsp, BLOCK, (float)SR);
+        JLimiterSetCoefficients(&pjdsp, 0.0, 40.0);
+
+        // 21a. PEQ preamp-only (-6 dB, 0 bands -> ~0.50119 gain)
+        ParametricEqSetBands(&pjdsp, -6.0, 0, NULL, NULL, NULL, NULL);
+        ParametricEqEnable(&pjdsp);
+        gen_sine(inL, inR, TOTAL_FRAMES, 1000.0, 0.5);
+        run_dsp(&pjdsp, inL, inR, outL, outR);
+        Stats stPeq = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+        double expectedGain = pow(10.0, -6.0 / 20.0);
+        double measGain = stPeq.rmsL / (0.5 / sqrt(2.0));
+        int peqOk = (pjdsp.peq.numActive == 0 && stPeq.nonFinite == 0 &&
+                     fabs(measGain - expectedGain) < 5e-4 &&
+                     fabs(stPeq.peakL / 0.5 - expectedGain) < 5e-4);
+        ParametricEqDisable(&pjdsp);
+
+        // 21b. Dynamic Loudness coefficient cache settle + immediate target-change resume
+        DynamicLoudnessSetParams(&pjdsp, 80.0, 1.0);
+        DynamicLoudnessSetVolumeAttenuation(&pjdsp, 25.0);
+        DynamicLoudnessEnable(&pjdsp);
+        gen_test_signal(inL, inR, TOTAL_FRAMES);
+        run_dsp(&pjdsp, inL, inR, outL, outR);
+        Stats stSettle = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+        int validSettled = pjdsp.loudness.coeffsValid;
+        double settledBass = pjdsp.loudness.curBassDb;
+        double settledTgt = pjdsp.loudness.targetBassDb;
+        double settledM2L = pjdsp.loudness.m2L;
+
+        // Re-run with unchanged target: cached coefficient must stay bit-identical
+        pjdsp.processFloatDeinterleaved(&pjdsp, inL, inR, outL, outR, BLOCK);
+        int cacheHeld = (pjdsp.loudness.coeffsValid == 1 && pjdsp.loudness.m2L == settledM2L);
+
+        // Immediately jump target to 5 dB attenuation: must resume updating within 256 samples
+        DynamicLoudnessSetVolumeAttenuation(&pjdsp, 5.0);
+        pjdsp.processFloatDeinterleaved(&pjdsp, inL, inR, outL, outR, 256);
+        double resumedBass = pjdsp.loudness.curBassDb;
+        double resumedM2L = pjdsp.loudness.m2L;
+        int resumedOk = (resumedBass < settledBass - 0.5 && resumedM2L != settledM2L);
+
+        // Return to 0 dB attenuation and verify clean settle back near 0 dB
+        DynamicLoudnessSetVolumeAttenuation(&pjdsp, 0.0);
+        run_dsp(&pjdsp, inL, inR, outL, outR);
+        run_dsp(&pjdsp, inL, inR, outL, outR);
+        double zeroSettled = pjdsp.loudness.curBassDb;
+        DynamicLoudnessDisable(&pjdsp);
+
+        int ok = (peqOk && stSettle.nonFinite == 0 && validSettled == 1 &&
+                  fabs(settledBass - settledTgt) < 2e-3 && cacheHeld &&
+                  resumedOk && fabs(zeroSettled) < 0.01);
+        printf("[%s] %-24s peqGain=%.5f settled=%.3fdB cacheHeld=%d resumed=%.3fdB zero=%.4fdB\n",
+               ok ? "PASS" : "FAIL", "peq_preamp_loud_cache",
+               measGain, settledBass, cacheHeld, resumedBass, zeroSettled);
+        if (!ok) failures++;
+        JamesDSPFree(&pjdsp);
+    }
+
+    /* 22. Extreme inputs, subnormals/denormals (1e-38f), extreme PEQ gains/Qs & rapid SR/parameter sweeps */
+    {
+        JamesDSPLib ejdsp;
+        JamesDSPInit(&ejdsp, BLOCK, 48000.0f);
+        JLimiterSetTruePeak(&ejdsp, 1);
+        JLimiterSetCoefficients(&ejdsp, -1.0, 1.5);
+        VacuumTubeSetGain(&ejdsp, 6.0);
+        VacuumTubeEnable(&ejdsp);
+        BassBoostSetParam(&ejdsp, 12.0f);
+        BassBoostEnable(&ejdsp);
+        double exF[8] = {20.0, 18000.0, 200.0, 1000.0, 1.0, 23900.0, 1000.0, 500.0};
+        double exG[8] = {18.0, 18.0, -18.0, 18.0, 12.0, 12.0, 12.0, 0.0};
+        double exQ[8] = {12.0, 10.0, 0.1, 20.0, 0.71, 0.71, 1e-5, 1.0};
+        int exT[8] = {1, 2, 0, 0, 1, 2, 0, 0};
+        ParametricEqSetBands(&ejdsp, -12.0, 8, exF, exG, exQ, exT);
+        ParametricEqEnable(&ejdsp);
+        DynamicLoudnessSetParams(&ejdsp, 95.0, 1.0);
+        DynamicLoudnessSetVolumeAttenuation(&ejdsp, 45.0);
+        DynamicLoudnessEnable(&ejdsp);
+        EarSafetySetParams(&ejdsp, 1, 1, 100.0, 82.0);
+        EarSafetyEnable(&ejdsp);
+        double gFreq[7] = {95.0, 200.0, 400.0, 800.0, 1600.0, 3400.0, 7500.0};
+        double gGain[7] = {1.2, -1.2, 1.2, -1.2, 1.2, -1.2, 1.2};
+        CompressorSetParam(&ejdsp, 0.05f, 3, 3, 1);
+        CompressorSetGain(&ejdsp, gFreq, gGain, 1);
+        CompressorEnable(&ejdsp, 1);
+
+        int bad = 0;
+        double maxPk = 0.0;
+
+        // 22a. Subnormal / denormal inputs
+        const float denorms[5] = {1e-38f, -1e-38f, 1e-42f, -1e-42f, 0.0f};
+        for (int i = 0; i < TOTAL_FRAMES; i++) {
+            inL[i] = denorms[i % 5];
+            inR[i] = denorms[(i + 2) % 5];
+        }
+        run_dsp(&ejdsp, inL, inR, outL, outR);
+        Stats stDen = measure(outL, outR, TOTAL_FRAMES, 0);
+        bad += stDen.nonFinite;
+        if (stDen.peakL > maxPk) maxPk = stDen.peakL;
+        if (stDen.peakR > maxPk) maxPk = stDen.peakR;
+
+        // 22b. Alternating subnormals + hot +/-4.0f bursts across rapid SR/block/parameter sweeps
+        const float rates[6] = {44100.0f, 48000.0f, 96000.0f, 48000.0f, 88200.0f, 44100.0f};
+        const size_t chunks[5] = {1, 17, 64, 257, 1024};
+        const double atts[4] = {0.0, 45.0, 12.0, 38.0};
+        for (int i = 0; i < BLOCK; i++) {
+            if ((i % 32) < 4) {
+                inL[i] = (i & 1) ? 4.0f : -4.0f;
+                inR[i] = (i & 1) ? -4.0f : 4.0f;
+            } else {
+                inL[i] = denorms[i % 5];
+                inR[i] = denorms[(i + 3) % 5];
+            }
+        }
+        for (int step = 0; step < 18; step++) {
+            JamesDSPSetSampleRate(&ejdsp, rates[step % 6], 1);
+            JLimiterSetTruePeak(&ejdsp, step & 1);
+            JLimiterSetCoefficients(&ejdsp, (step & 1) ? -1.0 : -0.1, (step & 1) ? 1.5 : 80.0);
+            DynamicLoudnessSetVolumeAttenuation(&ejdsp, atts[step % 4]);
+            double sF[4] = {30.0 + step * 50.0, 1000.0, 8000.0, 19000.0};
+            double sG[4] = {(step & 1) ? 18.0 : -18.0, (step & 1) ? -12.0 : 12.0, 18.0, -18.0};
+            double sQ[4] = {(step & 1) ? 0.15 : 15.0, 8.0, 0.25, 12.0};
+            int sT[4] = {1, 0, 0, 2};
+            ParametricEqSetBands(&ejdsp, (step & 1) ? -18.0 : 6.0, 4, sF, sG, sQ, sT);
+            size_t n = chunks[step % 5];
+            ejdsp.processFloatDeinterleaved(&ejdsp, inL, inR, outL, outR, n);
+            Stats st = measure(outL, outR, (int)n, 0);
+            bad += st.nonFinite;
+            if (st.peakL > maxPk) maxPk = st.peakL;
+            if (st.peakR > maxPk) maxPk = st.peakR;
+        }
+        int ok = (bad == 0 && maxPk <= 1.5);
+        printf("[%s] %-24s bad=%d maxPk=%.4f (denormals + extreme PEQ + 18 sweeps)\n",
+               ok ? "PASS" : "FAIL", "extreme_inputs_denormals", bad, maxPk);
+        if (!ok) failures++;
+        JamesDSPFree(&ejdsp);
+    }
+
+    /* 23. Modern 8-line Hadamard FDN Reverb (presets 19 & 20 across 44.1/48/96 kHz) */
+    {
+        const int testRates[3] = {44100, 48000, 96000};
+        const int presets[2] = {SF_REVERB_PRESET_MODERN_HALL, SF_REVERB_PRESET_MODERN_ROOM};
+        int ok = 1;
+        double worstPeak = 0.0;
+        double minEarlyRms = 1e9, minLateRms = 1e9;
+        int totalNonFinite = 0;
+
+        /* 23a. Direct ModernReverbState check at true 44.1 / 48 / 96 kHz (distinct primes & smooth decay) */
+        ModernReverbState *mr = (ModernReverbState *)calloc(1, sizeof(ModernReverbState));
+        if (!mr) ok = 0;
+        for (int ri = 0; ri < 3 && ok; ri++) {
+            int fs = testRates[ri];
+            int nFrames = fs * 2; /* 2 seconds */
+            float *impOutL = (float *)calloc((size_t)nFrames, sizeof(float));
+            float *impOutR = (float *)calloc((size_t)nFrames, sizeof(float));
+            for (int pi = 0; pi < 2; pi++) {
+                modernReverbConfigure(mr, fs, presets[pi]);
+                /* Confirm all 8 line lengths are strictly distinct and inside pool */
+                int used = 0;
+                for (int l = 0; l < MODERN_REVERB_LINES; l++) {
+                    if (mr->lineLen[l] < 7 || mr->lineOffset[l] + mr->lineLen[l] > MODERN_REVERB_POOL_SIZE) ok = 0;
+                    if (mr->dampGain[l] <= 0.0f || mr->dampGain[l] >= 0.99f) ok = 0;
+                    for (int k = l + 1; k < MODERN_REVERB_LINES; k++) {
+                        if (mr->lineLen[l] == mr->lineLen[k]) ok = 0;
+                    }
+                    used += mr->lineLen[l];
+                }
+                if (used > MODERN_REVERB_POOL_SIZE) ok = 0;
+
+                for (int i = 0; i < nFrames; i++) {
+                    float inS = (i == 0) ? 0.8f : 0.0f;
+                    modernReverbProcess(mr, inS, inS, &impOutL[i], &impOutR[i]);
+                    if (!isfinite(impOutL[i]) || !isfinite(impOutR[i])) totalNonFinite++;
+                    double pL = fabs((double)impOutL[i]), pR = fabs((double)impOutR[i]);
+                    if (pL > worstPeak) worstPeak = pL;
+                    if (pR > worstPeak) worstPeak = pR;
+                }
+                /* Early window (20-120 ms), mid window (150-350 ms), late window (500-900 ms) */
+                int e0 = (int)(0.020 * fs), e1 = (int)(0.120 * fs);
+                int m0 = (int)(0.150 * fs), m1 = (int)(0.350 * fs);
+                int l0 = (int)(0.500 * fs), l1 = (int)(0.900 * fs);
+                Stats sEarly = measure(impOutL, impOutR, e1, e0);
+                Stats sMid = measure(impOutL, impOutR, m1, m0);
+                Stats sLate = measure(impOutL, impOutR, l1, l0);
+                if (sEarly.rmsL < minEarlyRms) minEarlyRms = sEarly.rmsL;
+                if (sLate.rmsL < minLateRms) minLateRms = sLate.rmsL;
+                /* Smooth decaying tail: early > mid > late, and all non-zero
+                 * (note: 1-sample impulse RMS scales ~1/sqrt(fs) at 96 kHz). */
+                if (!(sEarly.rmsL > 4e-4 && sMid.rmsL > 5e-5 && sLate.rmsL > 1e-6 &&
+                      sEarly.rmsL > sMid.rmsL && sMid.rmsL > sLate.rmsL)) {
+                    ok = 0;
+                }
+            }
+            free(impOutL);
+            free(impOutR);
+        }
+        free(mr);
+
+        /* 23b. JamesDSPLib integration: presets 19/20, invalid IDs, lazy swap back to classic 0, 44.1/48/96 kHz */
+        JamesDSPLib rjdsp;
+        JamesDSPInit(&rjdsp, BLOCK, 48000.0f);
+        JLimiterSetCoefficients(&rjdsp, -0.1, 40.0);
+        gen_test_signal(inL, inR, TOTAL_FRAMES);
+        int ptrSwapOk = 1;
+        for (int ri = 0; ri < 3; ri++) {
+            JamesDSPSetSampleRate(&rjdsp, (float)testRates[ri], 1);
+            Reverb_SetParam(&rjdsp, SF_REVERB_PRESET_MODERN_HALL);
+            ReverbEnable(&rjdsp);
+            if (!rjdsp.modernReverb || rjdsp.reverb != NULL) ptrSwapOk = 0;
+            run_dsp(&rjdsp, inL, inR, outL, outR);
+            Stats sH = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+            totalNonFinite += sH.nonFinite;
+            if (sH.rmsL < 0.05 || sH.peakL > 1.05) ok = 0;
+
+            Reverb_SetParam(&rjdsp, SF_REVERB_PRESET_MODERN_ROOM);
+            if (!rjdsp.modernReverb || rjdsp.reverb != NULL) ptrSwapOk = 0;
+            run_dsp(&rjdsp, inL, inR, outL, outR);
+            Stats sR = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+            totalNonFinite += sR.nonFinite;
+            if (sR.rmsL < 0.05 || sR.peakL > 1.05) ok = 0;
+        }
+        /* Bounds check on invalid preset IDs + clean swap back to classic */
+        Reverb_SetParam(&rjdsp, -5);
+        if (rjdsp.reverbPreset != SF_REVERB_PRESET_DEFAULT || !rjdsp.reverb || rjdsp.modernReverb != NULL) ptrSwapOk = 0;
+        Reverb_SetParam(&rjdsp, 999);
+        if (rjdsp.reverbPreset != SF_REVERB_PRESET_DEFAULT || !rjdsp.reverb || rjdsp.modernReverb != NULL) ptrSwapOk = 0;
+        Reverb_SetParam(&rjdsp, SF_REVERB_PRESET_MODERN_HALL);
+        if (!rjdsp.modernReverb || rjdsp.reverb != NULL) ptrSwapOk = 0;
+        Reverb_SetParam(&rjdsp, SF_REVERB_PRESET_DEFAULT);
+        if (!rjdsp.reverb || rjdsp.modernReverb != NULL) ptrSwapOk = 0;
+        run_dsp(&rjdsp, inL, inR, outL, outR);
+        Stats sClassic = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+        totalNonFinite += sClassic.nonFinite;
+        ReverbDisable(&rjdsp);
+        JamesDSPFree(&rjdsp);
+
+        ok = ok && ptrSwapOk && (totalNonFinite == 0) && (worstPeak <= 1.2);
+        printf("[%s] %-24s early=%.5f late=%.2e peak=%.4f ptrSwap=%d bad=%d (44.1/48/96k + 19/20)\n",
+               ok ? "PASS" : "FAIL", "modern_fdn_reverb", minEarlyRms, minLateRms, worstPeak, ptrSwapOk, totalNonFinite);
+        if (!ok) failures++;
+    }
+
+    /* 24. Binaural Externalization (crossfeed mode 6 across 44.1/48/96 kHz + diffuse tail + mode 0..6 switch) */
+    {
+        const float testRates[3] = {44100.0f, 48000.0f, 96000.0f};
+        int ok = 1;
+        int totalNonFinite = 0;
+        double worstPeak = 0.0;
+        double minTailRms = 1e9;
+        double maxAbsCorr = 0.0;
+
+        JamesDSPLib bjdsp;
+        JamesDSPInit(&bjdsp, BLOCK, 48000.0f);
+        JLimiterSetCoefficients(&bjdsp, -0.1, 40.0);
+
+        for (int ri = 0; ri < 3; ri++) {
+            JamesDSPSetSampleRate(&bjdsp, testRates[ri], 1);
+            CrossfeedChangeMode(&bjdsp, 6);
+            CrossfeedEnable(&bjdsp, 1);
+            if (bjdsp.advXF.mode != 6 || !bjdsp.advXF.binauralExt) ok = 0;
+
+            /* Feed a short mono impulse to measure diffuse stereo tail & L/R decorrelation */
+            memset(inL, 0, TOTAL_FRAMES * sizeof(float));
+            memset(inR, 0, TOTAL_FRAMES * sizeof(float));
+            inL[64] = 0.7f;
+            inR[64] = 0.7f;
+            run_dsp(&bjdsp, inL, inR, outL, outR);
+
+            /* Measure diffuse tail well after the frontal HRTF (approx 10 ms to 45 ms post-impulse) */
+            int tStart = 64 + (int)(0.010 * bjdsp.fs);
+            int tEnd = 64 + (int)(0.045 * bjdsp.fs);
+            if (tEnd > TOTAL_FRAMES) tEnd = TOTAL_FRAMES;
+            Stats stTail = measure(outL, outR, tEnd, tStart);
+            totalNonFinite += stTail.nonFinite;
+            if (stTail.rmsL < minTailRms) minTailRms = stTail.rmsL;
+            if (stTail.rmsR < minTailRms) minTailRms = stTail.rmsR;
+
+            /* Normalized L/R correlation over the diffuse tail (must be well below 1.0) */
+            double sumLL = 0.0, sumRR = 0.0, sumLR = 0.0;
+            for (int i = tStart; i < tEnd; i++) {
+                sumLL += (double)outL[i] * (double)outL[i];
+                sumRR += (double)outR[i] * (double)outR[i];
+                sumLR += (double)outL[i] * (double)outR[i];
+            }
+            double denom = sqrt(sumLL * sumRR);
+            double corr = (denom > 1e-12) ? fabs(sumLR / denom) : 1.0;
+            if (corr > maxAbsCorr) maxAbsCorr = corr;
+            if (stTail.rmsL < 1e-4 || stTail.rmsR < 1e-4 || corr > 0.90) ok = 0;
+
+            /* Continuous music-like stereo signal stability check */
+            gen_test_signal(inL, inR, TOTAL_FRAMES);
+            run_dsp(&bjdsp, inL, inR, outL, outR);
+            Stats stSig = measure(outL, outR, TOTAL_FRAMES, BLOCK);
+            totalNonFinite += stSig.nonFinite;
+            if (stSig.peakL > worstPeak) worstPeak = stSig.peakL;
+            if (stSig.peakR > worstPeak) worstPeak = stSig.peakR;
+            if (stSig.rmsL < 0.08 || stSig.rmsR < 0.08 || stSig.peakL > 1.05 || stSig.peakR > 1.05) ok = 0;
+        }
+
+        /* Clean mode switching 0..6 and back + clamp check (>6 -> 6, <0 -> 0) */
+        gen_test_signal(inL, inR, TOTAL_FRAMES);
+        for (int m = 0; m <= 6; m++) {
+            CrossfeedChangeMode(&bjdsp, m);
+            CrossfeedEnable(&bjdsp, 1);
+            bjdsp.processFloatDeinterleaved(&bjdsp, inL, inR, outL, outR, BLOCK);
+            Stats stM = measure(outL, outR, BLOCK, 0);
+            totalNonFinite += stM.nonFinite;
+            if (m < 6 && bjdsp.advXF.binauralExt != NULL) ok = 0;
+            if (m == 6 && bjdsp.advXF.binauralExt == NULL) ok = 0;
+        }
+        CrossfeedChangeMode(&bjdsp, 99);
+        if (bjdsp.advXF.mode != 6) ok = 0;
+        CrossfeedChangeMode(&bjdsp, -3);
+        if (bjdsp.advXF.mode != 0) ok = 0;
+        CrossfeedDisable(&bjdsp);
+        JamesDSPFree(&bjdsp);
+
+        ok = ok && (totalNonFinite == 0);
+        printf("[%s] %-24s tailRms=%.5f max|corr|=%.3f peak=%.4f bad=%d (44.1/48/96k + modes 0..6)\n",
+               ok ? "PASS" : "FAIL", "binaural_externalization", minTailRms, maxAbsCorr, worstPeak, totalNonFinite);
+        if (!ok) failures++;
+    }
+
     free(ir);
     JamesDSPFree(&jdsp);
     JamesDSPGlobalMemoryDeallocation();
     free(inL); free(inR); free(outL); free(outR);
-    printf("DSP regression summary: %d failures (18 tests)\n", failures);
+    printf("DSP regression summary: %d failures (24 tests)\n", failures);
     return failures ? 1 : 0;
 }

@@ -16,8 +16,58 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run 15/15 host DSP math tests
+      - name: Run 24/24 host DSP math tests
         run: bash tools/run_dsp_tests.sh
+      - name: Run Clang ASan, UBSan, LSan & TSan DSP tests
+        run: bash tools/run_dsp_tests.sh --sanitizers
+      - name: Run Clang RTSan steady-state zero-alloc check
+        run: bash tools/run_dsp_tests.sh --rtsan
+      - name: Run 10s libFuzzer DSP smoke test
+        run: |
+          JDSP="app/src/main/cpp/libjamesdsp/Main/libjamesdsp/jni/jamesdsp/jdsp"
+          mapfile -t SRCS < <(find "$JDSP" -name '*.c' | sort)
+          mkdir -p /tmp/fuzz-objs /tmp/fuzz-test
+          clang++ -O2 -std=c++17 \
+            -fsanitize=fuzzer,address,undefined \
+            -I"$JDSP" -c tools/fuzz_dsp.cpp -o /tmp/fuzz-objs/fuzz_dsp.o
+          i=0
+          OBJS=()
+          for src in "${SRCS[@]}"; do
+            obj="/tmp/fuzz-objs/jdsp_${i}.o"
+            clang -O2 -std=gnu11 \
+              -Wno-incompatible-pointer-types -Wno-implicit-int -Wno-implicit-function-declaration \
+              -fsanitize=fuzzer-no-link,address,undefined \
+              -I"$JDSP" -c "$src" -o "$obj"
+            OBJS+=("$obj")
+            i=$((i + 1))
+          done
+          clang++ -O2 -fsanitize=fuzzer,address,undefined /tmp/fuzz-objs/fuzz_dsp.o "${OBJS[@]}" -lm -lpthread -o /tmp/fuzz_dsp
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/fuzz_dsp -max_total_time=10 -artifact_prefix=/tmp/fuzz-test/ /tmp/fuzz-test
+          rm -rf /tmp/fuzz-test /tmp/fuzz-objs /tmp/fuzz_dsp
+      - name: Privacy guard (tracked source & config files)
+        run: |
+          FAIL=0
+          USER_PAT='hypr''test'
+          USER_HITS="$(git grep -nI -F "$USER_PAT" -- \
+            ':!AGENTS.md' \
+            ':!tools/verify_all.sh' \
+            ':!.github/workflows/ci.yml' || true)"
+          if [ -n "$USER_HITS" ]; then
+            echo "FAIL: Local username found in tracked files:" >&2
+            echo "$USER_HITS" >&2
+            FAIL=1
+          fi
+          IP_HITS="$(git grep -nI -E '(^|[^0-9])(100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}|192\.168\.[0-9]{1,3}\.[0-9]{1,3})([^0-9]|$)' -- \
+            ':!tools/verify_all.sh' \
+            ':!.github/workflows/ci.yml' || true)"
+          if [ -n "$IP_HITS" ]; then
+            echo "FAIL: Private LAN or Tailscale IP found in tracked files:" >&2
+            echo "$IP_HITS" >&2
+            FAIL=1
+          fi
+          exit "$FAIL"
 
   kotlin-compile:
     name: Kotlin Compile Check (arm64-v8a)

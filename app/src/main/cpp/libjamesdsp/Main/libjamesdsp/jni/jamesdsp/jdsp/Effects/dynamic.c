@@ -3,29 +3,74 @@
 #include <string.h>
 #include <math.h>
 #include <float.h>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #include "eel2/numericSys/codelet.h"
 #include "eel2/ns-eel.h"
 #include "../jdsp_header.h"
 /*
- * Lookahead True-Peak Brickwall Limiter (ITU-R BS.1770 inspired)
- * - 4x Catmull-Rom cubic inter-sample peak (ISP) detector catches peaks
- *   between discrete samples that otherwise clip DACs and Bluetooth codecs.
- * - O(1) amortized monotonic-deque sliding window maximum over 3 ms lookahead
- *   ramps gain down smoothly ahead of transients, eliminating hard-step crunch.
+ * Lookahead True-Peak Brickwall Limiter (ITU-R BS.1770-5 Annex 2)
+ * - 4x 48-tap 4-phase polyphase FIR interpolator (4 phases x 12 taps) catches
+ *   inter-sample peaks (ISPs) that otherwise clip DACs and Bluetooth codecs.
+ * - Uses the exact published BS.1770-5 Annex 2 coefficients un-normalized per
+ *   phase (independent per-phase DC normalization raises 0.25 Fs over-read from
+ *   +0.22 dB to +0.46 dB). Max also includes the aligned raw center samples
+ *   (|h[5]|, |h[6]|) so 0.45 Fs never under-reads due to FIR Nyquist roll-off.
+ * - O(1) amortized monotonic-deque sliding window maximum over the 3 ms
+ *   lookahead ramps gain down smoothly ahead of transients with 0 ms extra
+ *   user latency; peakRing reads are shifted +5/+6 samples to align with the
+ *   FIR's 5.875-sample group delay.
  * - Optional classic 0 ms mode preserved via JLimiterSetTruePeak(jdsp, 0).
  */
-static inline float catmullRomTruePeak4x(float y0, float y1, float y2, float y3)
+#if defined(__aarch64__)
+_Alignas(16)
+#endif
+static const float bs1770FirTaps[12][4] = {
+	{  0.001708984375f, -0.0291748046875f, -0.0189208984375f, -0.00830078125f   },
+	{  0.010986328125f,  0.029296875f,      0.0330810546875f,  0.014892578125f  },
+	{ -0.0196533203125f,-0.0517578125f,    -0.0582275390625f, -0.026611328125f  },
+	{  0.033203125f,     0.089111328125f,   0.1015625f,        0.047607421875f  },
+	{ -0.0594482421875f,-0.16650390625f,   -0.2003173828125f, -0.102294921875f  },
+	{  0.1373291015625f, 0.465087890625f,   0.77978515625f,    0.97216796875f   },
+	{  0.97216796875f,   0.77978515625f,    0.465087890625f,   0.1373291015625f },
+	{ -0.102294921875f, -0.2003173828125f, -0.16650390625f,   -0.0594482421875f },
+	{  0.047607421875f,  0.1015625f,        0.089111328125f,   0.033203125f     },
+	{ -0.026611328125f, -0.0582275390625f, -0.0517578125f,    -0.0196533203125f },
+	{  0.014892578125f,  0.0330810546875f,  0.029296875f,      0.010986328125f  },
+	{ -0.00830078125f,  -0.0189208984375f, -0.0291748046875f,  0.001708984375f  }
+};
+
+static inline float bs1770TruePeak4x(const float *h)
 {
-	float pk = fabsf(y1);
-	const float a2 = fabsf(y2);
+#if defined(__aarch64__)
+	float32x4_t acc = vdupq_n_f32(0.0f);
+	for (int k = 0; k < 12; k++)
+		acc = vfmaq_f32(acc, vld1q_f32(bs1770FirTaps[k]), vdupq_n_f32(h[k]));
+	float pk = vmaxvq_f32(vabsq_f32(acc));
+#else
+	float p0 = 0.0f, p1 = 0.0f, p2 = 0.0f, p3 = 0.0f;
+	for (int k = 0; k < 12; k++)
+	{
+		const float x = h[k];
+		p0 += bs1770FirTaps[k][0] * x;
+		p1 += bs1770FirTaps[k][1] * x;
+		p2 += bs1770FirTaps[k][2] * x;
+		p3 += bs1770FirTaps[k][3] * x;
+	}
+	float pk = fabsf(p0);
+	const float a1 = fabsf(p1);
+	const float a2 = fabsf(p2);
+	const float a3 = fabsf(p3);
+	if (a1 > pk) pk = a1;
 	if (a2 > pk) pk = a2;
-	// Exact Catmull-Rom cubic interpolation at t = 0.25, 0.50, 0.75 between y1 and y2
-	const float p25 = fabsf(-0.0703125f * y0 + 0.8671875f * y1 + 0.2265625f * y2 - 0.0234375f * y3);
-	const float p50 = fabsf(-0.0625f    * y0 + 0.5625f    * y1 + 0.5625f    * y2 - 0.0625f    * y3);
-	const float p75 = fabsf(-0.0234375f * y0 + 0.2265625f * y1 + 0.8671875f * y2 - 0.0703125f * y3);
-	if (p25 > pk) pk = p25;
-	if (p50 > pk) pk = p50;
-	if (p75 > pk) pk = p75;
+	if (a3 > pk) pk = a3;
+#endif
+	// Include aligned raw center samples (x[n-5], x[n-6]) to prevent Nyquist roll-off under-read
+	const float r5 = fabsf(h[5]);
+	const float r6 = fabsf(h[6]);
+	if (r5 > pk) pk = r5;
+	if (r6 > pk) pk = r6;
 	return pk;
 }
 
@@ -35,8 +80,9 @@ static void jlimiterResetBuffers(JLimiter *lim, double fs)
 	if (la < 16) la = 16;
 	if (la >= JLIMITER_MAX_LOOKAHEAD) la = JLIMITER_MAX_LOOKAHEAD - 1;
 	lim->lookaheadSamples = la;
-	lim->attCoef = (float)exp(-4.0 / (double)la);
+	lim->attCoef = (float)exp(-4.0 / (double)(la - 6));
 	lim->delayPos = 0;
+	lim->histPos = 0;
 	lim->dequeHead = 0;
 	lim->dequeTail = 0;
 	lim->sampleCounter = 0;
@@ -121,11 +167,13 @@ void JLimiterProcess(JamesDSPLib *jdsp, size_t n)
 	}
 
 	const int la = lim->lookaheadSamples;
+	const int winLen = la - 4; // keeps [sc - la + 5, sc] so both aligned peak slots stay in-window
 	const int mask = JLIMITER_MAX_LOOKAHEAD - 1;
 	const float attCoef = lim->attCoef;
 	float env = lim->envOverThreshold;
 	if (env < thresh) env = thresh;
 	int pos = lim->delayPos;
+	int histPos = lim->histPos;
 	int head = lim->dequeHead;
 	int tail = lim->dequeTail;
 	uint64_t sc = lim->sampleCounter;
@@ -135,29 +183,39 @@ void JLimiterProcess(JamesDSPLib *jdsp, size_t n)
 		const float xL = bufL[i] * postGain;
 		const float xR = bufR[i] * postGain;
 
-		// 4x Catmull-Rom cubic inter-sample true peak estimate
-		const float tpL = catmullRomTruePeak4x(lim->histL[0], lim->histL[1], lim->histL[2], xL);
-		const float tpR = catmullRomTruePeak4x(lim->histR[0], lim->histR[1], lim->histR[2], xR);
-		lim->histL[0] = lim->histL[1]; lim->histL[1] = lim->histL[2]; lim->histL[2] = xL;
-		lim->histR[0] = lim->histR[1]; lim->histR[1] = lim->histR[2]; lim->histR[2] = xR;
+		// Double-buffered contiguous 12-tap history: &hist[histPos] = [x[n], ..., x[n-11]]
+		histPos = (histPos == 0) ? 11 : histPos - 1;
+		lim->histL[histPos] = xL;
+		lim->histL[histPos + 12] = xL;
+		lim->histR[histPos] = xR;
+		lim->histR[histPos + 12] = xR;
+
+		// 4x ITU-R BS.1770-5 Annex 2 48-tap 4-phase FIR true-peak estimate
+		const float tpL = bs1770TruePeak4x(lim->histL + histPos);
+		const float tpR = bs1770TruePeak4x(lim->histR + histPos);
 		float tp = (tpL > tpR) ? tpL : tpR;
 		if (tp < thresh) tp = thresh;
 
-		// Read delayed stereo sample (3 ms behind true-peak detector)
+		// Read delayed stereo sample (exact 3.0 ms = la samples, 0 ms extra latency)
+		// Align peakRing read with the 5.875-sample FIR group delay (centered between x[n-6] and x[n-5])
 		const int readPos = (pos - la) & mask;
+		const int readPeakA = (pos - la + 5) & mask;
+		const int readPeakB = (pos - la + 6) & mask;
 		const float dL = lim->delayL[readPos];
 		const float dR = lim->delayR[readPos];
-		const float dPeak = lim->peakRing[readPos];
+		const float dPeakA = lim->peakRing[readPeakA];
+		const float dPeakB = lim->peakRing[readPeakB];
+		const float dPeak = (dPeakA > dPeakB) ? dPeakA : dPeakB;
 
 		// Write current sample + true peak into ring buffers
 		lim->delayL[pos] = xL;
 		lim->delayR[pos] = xR;
 		lim->peakRing[pos] = tp;
 
-		// Maintain O(1) amortized monotonic decreasing deque over [sc - la + 1, sc]
+		// Maintain O(1) amortized monotonic decreasing deque over [sc - winLen + 1, sc]
 		// Note: pos == (int)(sc & mask) because both start at 0 and increment together.
 		const uint32_t sc32 = (uint32_t)sc;
-		while (head != tail && (uint32_t)(sc32 - (uint32_t)lim->dequeIdx[head]) >= (uint32_t)la)
+		while (head != tail && (uint32_t)(sc32 - (uint32_t)lim->dequeIdx[head]) >= (uint32_t)winLen)
 			head = (head + 1) & mask;
 		while (head != tail)
 		{
@@ -191,6 +249,7 @@ void JLimiterProcess(JamesDSPLib *jdsp, size_t n)
 
 	lim->envOverThreshold = env;
 	lim->delayPos = pos;
+	lim->histPos = histPos;
 	lim->dequeHead = head;
 	lim->dequeTail = tail;
 	lim->sampleCounter = sc;
@@ -1930,7 +1989,7 @@ void CompressorSetGain(JamesDSPLib *jdsp, double *freq, double *gains, char cpy)
 			rate *= 0.9f;
 		else if (cm->granularity == 1)
 			rate *= 0.95f;
-		else if (cm->granularity == 3)
+		else if (cm->granularity == 2)
 			rate *= 0.99f;
 		else if (cm->granularity == 3)
 			rate *= 1.0f;
@@ -1960,23 +2019,79 @@ void CompressorProcess(JamesDSPLib *jdsp, size_t n)
 	else
 	{
 		unsigned int smp, i, sb;
-		float yre, yim;
 		float *ZreL = cm->Zre;
 		float *ZimL = cm->Zim;
 		float *ZreR = ZreL + DYN_BANDS_GAMMATONE;
 		float *ZimR = ZimL + DYN_BANDS_GAMMATONE;
+		// 10 * log10(magSq) = (10 / log2(10)) * log2(magSq), floor 1e-10f matches mag2db's -100 dB floor
+		const float log2To10Log10 = 3.010299956639812f;
+		const float magSqFloor = 1e-10f;
+#if defined(__aarch64__)
+		const float32x4_t vfgt = vdupq_n_f32(cm->fgt_fac);
+		const float32x4_t vhr = vdupq_n_f32(cm->headRoomdB);
+		const float32x4_t vzero = vdupq_n_f32(0.0f);
+		const float32x4_t vhalf = vdupq_n_f32(0.5f);
+		const float32x4_t vscale = vdupq_n_f32(log2To10Log10);
+#endif
 		for (smp = 0; smp < n; smp++)
 		{
+#if defined(__aarch64__)
+			const float32x4_t vxL = vdupq_n_f32(jdsp->tmpBuffer[0][smp]);
+			const float32x4_t vxR = vdupq_n_f32(jdsp->tmpBuffer[1][smp]);
+			for (sb = 0; sb < DYN_BANDS_GAMMATONE; sb += 4)
+			{
+				const float32x4_t vbRe = vld1q_f32(cm->bRe + sb);
+				const float32x4_t vnaRe = vnegq_f32(vld1q_f32(cm->aRe + sb));
+				const float32x4_t vaIm = vld1q_f32(cm->aIm + sb);
+
+				const float32x4_t zReL = vld1q_f32(ZreL + sb);
+				const float32x4_t zImL = vld1q_f32(ZimL + sb);
+				const float32x4_t yReL = vfmaq_f32(zReL, vbRe, vxL);
+				vst1q_f32(ZreL + sb, vfmaq_f32(vmulq_f32(vnaRe, yReL), vaIm, zImL));
+				vst1q_f32(ZimL + sb, vfmsq_f32(vmulq_f32(vnaRe, zImL), vaIm, yReL));
+
+				const float32x4_t zReR = vld1q_f32(ZreR + sb);
+				const float32x4_t zImR = vld1q_f32(ZimR + sb);
+				const float32x4_t yReR = vfmaq_f32(zReR, vbRe, vxR);
+				vst1q_f32(ZreR + sb, vfmaq_f32(vmulq_f32(vnaRe, yReR), vaIm, zImR));
+				vst1q_f32(ZimR + sb, vfmsq_f32(vmulq_f32(vnaRe, zImR), vaIm, yReR));
+
+				float32x4_t magSq = vfmaq_f32(vmulq_f32(yReL, yReL), zImL, zImL);
+				magSq = vfmaq_f32(magSq, yReR, yReR);
+				magSq = vfmaq_f32(magSq, zImR, zImR);
+				magSq = vmulq_f32(magSq, vhalf);
+
+				float ms[4];
+				vst1q_f32(ms, magSq);
+				const float lg[4] = {
+					log2f(fmaxf(ms[0], magSqFloor)),
+					log2f(fmaxf(ms[1], magSqFloor)),
+					log2f(fmaxf(ms[2], magSqFloor)),
+					log2f(fmaxf(ms[3], magSqFloor))
+				};
+				const float32x4_t magDb = vmulq_f32(vscale, vld1q_f32(lg));
+				const float32x4_t oldB = vld1q_f32(cm->oldBuf + sb);
+				const float32x4_t newOld = vfmaq_f32(oldB, vfgt, vsubq_f32(magDb, oldB));
+				vst1q_f32(cm->oldBuf + sb, newOld);
+
+				float32x4_t mult = vmaxq_f32(vsubq_f32(magDb, newOld), vzero);
+				mult = vminq_f32(vmulq_f32(mult, vld1q_f32(cm->DREmult + sb)), vhr);
+				vst1q_f32(cm->interpolatedGain + 1 + sb, mult);
+			}
+#else
+			const float xL = jdsp->tmpBuffer[0][smp];
+			const float xR = jdsp->tmpBuffer[1][smp];
 			for (sb = 0; sb < DYN_BANDS_GAMMATONE; sb++)
 			{
-				filter2(&ZreL[sb], &ZimL[sb], &cm->bRe[sb], &cm->aRe[sb], &cm->aIm[sb], jdsp->tmpBuffer[0][smp], &yre, &yim);
-				float leftMag = hypotf(yre, yim);
-				filter2(&ZreR[sb], &ZimR[sb], &cm->bRe[sb], &cm->aRe[sb], &cm->aIm[sb], jdsp->tmpBuffer[1][smp], &yre, &yim);
-				float rightMag = hypotf(yre, yim);
-				float magNormalized = mag2db((leftMag + rightMag) * 0.5f);
+				float yreL, yimL, yreR, yimR;
+				filter2(&ZreL[sb], &ZimL[sb], &cm->bRe[sb], &cm->aRe[sb], &cm->aIm[sb], xL, &yreL, &yimL);
+				filter2(&ZreR[sb], &ZimR[sb], &cm->bRe[sb], &cm->aRe[sb], &cm->aIm[sb], xR, &yreR, &yimR);
+				const float magSq = 0.5f * (yreL * yreL + yimL * yimL + yreR * yreR + yimR * yimR);
+				const float magNormalized = log2To10Log10 * log2f(fmaxf(magSq, magSqFloor));
 				cm->oldBuf[sb] = cm->oldBuf[sb] + cm->fgt_fac * (magNormalized - cm->oldBuf[sb]);
 				cm->interpolatedGain[sb + 1] = processfftCompdB(cm, sb, magNormalized);
 			}
+#endif
 			cm->interpolatedGain[0] = cm->interpolatedGain[1];
 			cm->interpolatedGain[DYN_BANDS_GAMMATONE + 1] = cm->interpolatedGain[DYN_BANDS_GAMMATONE];
 			float *gn = cm->interpolatedGain + 1;

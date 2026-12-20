@@ -181,8 +181,19 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_runBenchmark(JN
 {
     LOGD("JamesDspWrapper::runBenchmark: started");
 
+    if (jc0 == nullptr || jc1 == nullptr ||
+        env->GetArrayLength(jc0) < MAX_BENCHMARK ||
+        env->GetArrayLength(jc1) < MAX_BENCHMARK)
+        return;
+
     auto c0 = env->GetDoubleArrayElements(jc0, nullptr);
     auto c1 = env->GetDoubleArrayElements(jc1, nullptr);
+    if (c0 == nullptr || c1 == nullptr)
+    {
+        if (c0 != nullptr) env->ReleaseDoubleArrayElements(jc0, c0, JNI_ABORT);
+        if (c1 != nullptr) env->ReleaseDoubleArrayElements(jc1, c1, JNI_ABORT);
+        return;
+    }
 
     JamesDSP_Start_benchmark();
     JamesDSP_Save_benchmark(c0, c1);
@@ -196,8 +207,19 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_loadBenchmark(J
 {
     LOGD("JamesDspWrapper::loadBenchmark: loading data");
 
+    if (jc0 == nullptr || jc1 == nullptr ||
+        env->GetArrayLength(jc0) < MAX_BENCHMARK ||
+        env->GetArrayLength(jc1) < MAX_BENCHMARK)
+        return;
+
     auto c0 = env->GetDoubleArrayElements(jc0, nullptr);
     auto c1 = env->GetDoubleArrayElements(jc1, nullptr);
+    if (c0 == nullptr || c1 == nullptr)
+    {
+        if (c0 != nullptr) env->ReleaseDoubleArrayElements(jc0, c0, JNI_ABORT);
+        if (c1 != nullptr) env->ReleaseDoubleArrayElements(jc1, c1, JNI_ABORT);
+        return;
+    }
 
     JamesDSP_Load_benchmark(c0, c1);
 
@@ -231,17 +253,28 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt16(JN
 {
     DECLARE_DSP_V
 
-    jsize inputLength;
-    if(size < 0)
-        inputLength = env->GetArrayLength(inputObj);
-    else
-        inputLength = size;
-    if(offset < 0)
-        offset = 0;
+    if (inputObj == nullptr || outputObj == nullptr || offset < 0)
+        return;
+
+    const jsize inputArrayLen = env->GetArrayLength(inputObj);
+    const jsize outputArrayLen = env->GetArrayLength(outputObj);
+    if (offset > inputArrayLen)
+        return;
+
+    const jsize inputLength = (size < 0) ? (inputArrayLen - offset) : size;
+    if (inputLength <= 0 || inputLength > inputArrayLen - offset || inputLength > outputArrayLen)
+        return;
 
     auto input = env->GetShortArrayElements(inputObj, nullptr);
     auto output = env->GetShortArrayElements(outputObj, nullptr);
-    dsp->processInt16Multiplexd(dsp, input + offset, output, inputLength / 2);
+    if (input == nullptr || output == nullptr)
+    {
+        if (input != nullptr) env->ReleaseShortArrayElements(inputObj, input, JNI_ABORT);
+        if (output != nullptr) env->ReleaseShortArrayElements(outputObj, output, JNI_ABORT);
+        return;
+    }
+
+    dsp->processInt16Multiplexd(dsp, input + offset, output, static_cast<size_t>(inputLength / 2));
     env->ReleaseShortArrayElements(inputObj, input, JNI_ABORT);
     env->ReleaseShortArrayElements(outputObj, output, 0);
 }
@@ -252,17 +285,28 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt32(JN
 {
     DECLARE_DSP_V
 
-    jsize inputLength;
-    if(size < 0)
-        inputLength = env->GetArrayLength(inputObj);
-    else
-        inputLength = size;
-    if(offset < 0)
-        offset = 0;
+    if (inputObj == nullptr || outputObj == nullptr || offset < 0)
+        return;
+
+    const jsize inputArrayLen = env->GetArrayLength(inputObj);
+    const jsize outputArrayLen = env->GetArrayLength(outputObj);
+    if (offset > inputArrayLen)
+        return;
+
+    const jsize inputLength = (size < 0) ? (inputArrayLen - offset) : size;
+    if (inputLength <= 0 || inputLength > inputArrayLen - offset || inputLength > outputArrayLen)
+        return;
 
     auto input = env->GetIntArrayElements(inputObj, nullptr);
     auto output = env->GetIntArrayElements(outputObj, nullptr);
-    dsp->processInt32Multiplexd(dsp, input + offset, output, inputLength / 2);
+    if (input == nullptr || output == nullptr)
+    {
+        if (input != nullptr) env->ReleaseIntArrayElements(inputObj, input, JNI_ABORT);
+        if (output != nullptr) env->ReleaseIntArrayElements(outputObj, output, JNI_ABORT);
+        return;
+    }
+
+    dsp->processInt32Multiplexd(dsp, input + offset, output, static_cast<size_t>(inputLength / 2));
     env->ReleaseIntArrayElements(inputObj, input, JNI_ABORT);
     env->ReleaseIntArrayElements(outputObj, output, 0);
 }
@@ -275,13 +319,25 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt24Pac
 
     // Return inputObj if DECLARE failed
     DECLARE_DSP(inputObj)
+    if (inputObj == nullptr)
+        return nullptr;
 
     auto inputLength = env->GetArrayLength(inputObj);
     auto outputObj = env->NewBooleanArray(inputLength);
+    if (outputObj == nullptr)
+        return inputObj;
 
     auto input = env->GetBooleanArrayElements(inputObj, nullptr);
     auto output = env->GetBooleanArrayElements(outputObj, nullptr);
-    dsp->processInt24PackedMultiplexd(dsp, input, output, inputLength / 6);
+    if (input == nullptr || output == nullptr)
+    {
+        if (input != nullptr) env->ReleaseBooleanArrayElements(inputObj, input, JNI_ABORT);
+        if (output != nullptr) env->ReleaseBooleanArrayElements(outputObj, output, JNI_ABORT);
+        env->DeleteLocalRef(outputObj);
+        return inputObj;
+    }
+
+    dsp->processInt24PackedMultiplexd(dsp, input, output, static_cast<size_t>(inputLength / 6));
     env->ReleaseBooleanArrayElements(inputObj, input, JNI_ABORT);
     env->ReleaseBooleanArrayElements(outputObj, output, 0);
     return outputObj;
@@ -293,13 +349,25 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processInt8U24(
 {
     // Return inputObj if DECLARE failed
     DECLARE_DSP(inputObj)
+    if (inputObj == nullptr)
+        return nullptr;
 
     auto inputLength = env->GetArrayLength(inputObj);
     auto outputObj = env->NewIntArray(inputLength);
+    if (outputObj == nullptr)
+        return inputObj;
 
     auto input = env->GetIntArrayElements(inputObj, nullptr);
     auto output = env->GetIntArrayElements(outputObj, nullptr);
-    dsp->processInt8_24Multiplexd(dsp, input, output, inputLength / 2);
+    if (input == nullptr || output == nullptr)
+    {
+        if (input != nullptr) env->ReleaseIntArrayElements(inputObj, input, JNI_ABORT);
+        if (output != nullptr) env->ReleaseIntArrayElements(outputObj, output, JNI_ABORT);
+        env->DeleteLocalRef(outputObj);
+        return inputObj;
+    }
+
+    dsp->processInt8_24Multiplexd(dsp, input, output, static_cast<size_t>(inputLength / 2));
     env->ReleaseIntArrayElements(inputObj, input, JNI_ABORT);
     env->ReleaseIntArrayElements(outputObj, output, 0);
     return outputObj;
@@ -311,18 +379,28 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_processFloat(JN
 {
     DECLARE_DSP_V
 
-    jsize inputLength;
-    if(size < 0)
-        inputLength = env->GetArrayLength(inputObj);
-    else
-        inputLength = size;
-    if(offset < 0)
-        offset = 0;
+    if (inputObj == nullptr || outputObj == nullptr || offset < 0)
+        return;
+
+    const jsize inputArrayLen = env->GetArrayLength(inputObj);
+    const jsize outputArrayLen = env->GetArrayLength(outputObj);
+    if (offset > inputArrayLen)
+        return;
+
+    const jsize inputLength = (size < 0) ? (inputArrayLen - offset) : size;
+    if (inputLength <= 0 || inputLength > inputArrayLen - offset || inputLength > outputArrayLen)
+        return;
 
     auto input = env->GetFloatArrayElements(inputObj, nullptr);
     auto output = env->GetFloatArrayElements(outputObj, nullptr);
+    if (input == nullptr || output == nullptr)
+    {
+        if (input != nullptr) env->ReleaseFloatArrayElements(inputObj, input, JNI_ABORT);
+        if (output != nullptr) env->ReleaseFloatArrayElements(outputObj, output, JNI_ABORT);
+        return;
+    }
 
-    dsp->processFloatMultiplexd(dsp, input + offset, output, inputLength / 2);
+    dsp->processFloatMultiplexd(dsp, input + offset, output, static_cast<size_t>(inputLength / 2));
 
     env->ReleaseFloatArrayElements(inputObj, input, JNI_ABORT);
     env->ReleaseFloatArrayElements(outputObj, output, 0);
@@ -495,16 +573,19 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setMultiEqualiz
         return true;
     }
 
-    if(env->GetArrayLength(bands) != 30)
+    const jsize bandsLen = env->GetArrayLength(bands);
+    if(bandsLen < 15 || bandsLen != 30)
     {
         LOGE("JamesDspWrapper::setMultiEqualizer: Invalid EQ data. 30 semicolon-separated fields expected, "
-                      "found %d fields instead.", env->GetArrayLength(bands));
+                      "found %d fields instead.", bandsLen);
         return false;
     }
 
     if(enable)
     {
-        auto* nativeBands = (env->GetDoubleArrayElements(bands, nullptr));
+        auto* nativeBands = env->GetDoubleArrayElements(bands, nullptr);
+        if(nativeBands == nullptr)
+            return false;
         MultimodalEqualizerAxisInterpolation(dsp, interpolationMode, filterType, nativeBands, nativeBands + 15);
         env->ReleaseDoubleArrayElements(bands, nativeBands, JNI_ABORT);
         MultimodalEqualizerEnable(dsp, 1);
@@ -567,8 +648,10 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setCompander(JN
 
     if(enable)
     {
+        auto* nativeBands = env->GetDoubleArrayElements(bands, nullptr);
+        if(nativeBands == nullptr)
+            return false;
         CompressorSetParam(dsp, timeConstant, granularity, tfresolution, 0);
-        auto* nativeBands = (env->GetDoubleArrayElements(bands, nullptr));
         CompressorSetGain(dsp, nativeBands, nativeBands + 7, 1);
         env->ReleaseDoubleArrayElements(bands, nativeBands, JNI_ABORT);
         CompressorEnable(dsp, 1);
@@ -605,7 +688,8 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setConvolver(JN
     DECLARE_DSP_B
 
     int success = 1;
-    if(env->GetArrayLength(impulseResponse) <= 0)
+    const jsize irArrayLen = (impulseResponse != nullptr) ? env->GetArrayLength(impulseResponse) : 0;
+    if(irArrayLen <= 0)
     {
         LOGW("JamesDspWrapper::setConvolver: Impulse response array is empty. Disabling convolver");
         enable = false;
@@ -613,16 +697,22 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setConvolver(JN
 
     if(enable)
     {
-        if(irFrames <= 0)
+        if(irFrames <= 0 || irChannels <= 0 ||
+           static_cast<jlong>(irFrames) * static_cast<jlong>(irChannels) > irArrayLen)
         {
-            LOGW("JamesDspWrapper::setConvolver: Impulse response has zero frames");
+            LOGW("JamesDspWrapper::setConvolver: Invalid impulse response dimensions (channels=%d, frames=%d, len=%d)",
+                 irChannels, irFrames, irArrayLen);
+            Convolver1DDisable(dsp);
+            return false;
         }
 
         LOGD("JamesDspWrapper::setConvolver: Impulse response loaded: channels=%d, frames=%d", irChannels, irFrames);
 
         Convolver1DDisable(dsp);
 
-        auto* nativeImpulse = (env->GetFloatArrayElements(impulseResponse, nullptr));
+        auto* nativeImpulse = env->GetFloatArrayElements(impulseResponse, nullptr);
+        if(nativeImpulse == nullptr)
+            return false;
         success = Convolver1DLoadImpulseResponse(dsp, nativeImpulse, irChannels, irFrames, 1);
         env->ReleaseFloatArrayElements(impulseResponse, nativeImpulse, JNI_ABORT);
     }

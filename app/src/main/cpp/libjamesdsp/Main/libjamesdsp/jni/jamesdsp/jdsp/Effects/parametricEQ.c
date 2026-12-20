@@ -1,5 +1,8 @@
 #include <math.h>
 #include <string.h>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #include "../jdsp_header.h"
 
 #ifndef M_PI
@@ -295,28 +298,56 @@ void ParametricEqProcess(JamesDSPLib *jdsp, size_t n)
 	float *bufL = jdsp->tmpBuffer[0];
 	float *bufR = jdsp->tmpBuffer[1];
 
-	if (numActive == 0 && fabs(preamp - 1.0) < 1e-7)
-		return;
-
-	if (fabs(preamp - 1.0) >= 1e-7)
+	if (numActive == 0)
 	{
-		const float pf = (float)preamp;
-		for (size_t i = 0; i < n; ++i)
+		if (fabs(preamp - 1.0) >= 1e-7)
 		{
-			bufL[i] *= pf;
-			bufR[i] *= pf;
+			const float pf = (float)preamp;
+			for (size_t i = 0; i < n; ++i)
+			{
+				bufL[i] *= pf;
+				bufR[i] *= pf;
+			}
 		}
+		return;
 	}
 
-	// Process section-outer / sample-inner for register-resident DF2-Transposed states
+	// Process section-outer / sample-inner for register-resident DF2-Transposed states.
+	// Fold linear preamp gain into band 0's feedforward taps to avoid a separate buffer pass.
 	for (int s = 0; s < numActive; ++s)
 	{
 		PeqBiquad *sec = &peq->sections[s];
-		const double b0 = sec->b0;
-		const double b1 = sec->b1;
-		const double b2 = sec->b2;
+		const double gain = (s == 0) ? preamp : 1.0;
+		const double b0 = sec->b0 * gain;
+		const double b1 = sec->b1 * gain;
+		const double b2 = sec->b2 * gain;
 		const double a1 = sec->a1;
 		const double a2 = sec->a2;
+
+#if defined(__aarch64__)
+		const float64x2_t vb0 = vdupq_n_f64(b0);
+		const float64x2_t vb1 = vdupq_n_f64(b1);
+		const float64x2_t vb2 = vdupq_n_f64(b2);
+		const float64x2_t va1 = vdupq_n_f64(a1);
+		const float64x2_t va2 = vdupq_n_f64(a2);
+		float64x2_t z1 = { sec->z1L, sec->z1R };
+		float64x2_t z2 = { sec->z2L, sec->z2R };
+
+		for (size_t i = 0; i < n; ++i)
+		{
+			const float64x2_t x = { (double)bufL[i], (double)bufR[i] };
+			const float64x2_t y = vfmaq_f64(z1, vb0, x);
+			z1 = vfmsq_f64(vfmaq_f64(z2, vb1, x), va1, y);
+			z2 = vfmsq_f64(vmulq_f64(vb2, x), va2, y);
+			bufL[i] = (float)vgetq_lane_f64(y, 0);
+			bufR[i] = (float)vgetq_lane_f64(y, 1);
+		}
+
+		sec->z1L = vgetq_lane_f64(z1, 0);
+		sec->z2L = vgetq_lane_f64(z2, 0);
+		sec->z1R = vgetq_lane_f64(z1, 1);
+		sec->z2R = vgetq_lane_f64(z2, 1);
+#else
 		double z1L = sec->z1L, z2L = sec->z2L;
 		double z1R = sec->z1R, z2R = sec->z2R;
 
@@ -339,5 +370,6 @@ void ParametricEqProcess(JamesDSPLib *jdsp, size_t n)
 		sec->z2L = z2L;
 		sec->z1R = z1R;
 		sec->z2R = z2R;
+#endif
 	}
 }

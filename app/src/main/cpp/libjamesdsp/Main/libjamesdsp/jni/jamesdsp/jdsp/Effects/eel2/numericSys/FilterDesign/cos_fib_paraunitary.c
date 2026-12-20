@@ -736,11 +736,34 @@ void subsamplingCal(unsigned int M, double alpha, double *f_def, unsigned int *S
 			fL = f_def[k - 1];
 		}
 		double B = fU - fL;
-		unsigned int nk_max = (unsigned int)(fU / B);
+		if (B <= 0.0 || fU <= 0.0)
+			continue;
+		double nk_max_d = fU / B;
+		if (!isfinite(nk_max_d) || nk_max_d <= 0.0)
+			continue;
+		unsigned int nk_max = (unsigned int)nk_max_d;
 		for (unsigned int nk = 0; nk < nk_max; nk++)
 		{
-			unsigned int ub = (unsigned int)((nk + 1) / (2 * fU));
-			unsigned int lb = (unsigned int)max(ceil(nk / (2 * fL)), 1.0) - 1;
+			double ub_d = (nk + 1) / (2.0 * fU);
+			if (!isfinite(ub_d) || ub_d < 0.0)
+				continue;
+			unsigned int ub = (unsigned int)ub_d;
+			unsigned int lb;
+			if (nk == 0)
+			{
+				lb = 0;
+			}
+			else if (fL <= 0.0)
+			{
+				continue;
+			}
+			else
+			{
+				double rawLb = ceil((double)nk / (2.0 * fL));
+				if (!isfinite(rawLb) || rawLb > (double)ub + 1.0)
+					continue;
+				lb = (rawLb > 1.0) ? ((unsigned int)rawLb - 1) : 0;
+			}
 			if (ub >= lb)
 			{
 				for (unsigned int s = lb; s < ub; s++)

@@ -8,7 +8,9 @@
 // Using in: JamesDSPManager
 
 #include "../jdsp_header.h"
+#include "modernReverb.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 // utility functions
@@ -790,6 +792,11 @@ void sf_presetreverb(sf_reverb_state_st *rv, int rate, sf_reverb_preset preset)
         CASE(SF_REVERB_PRESET_PLATELOW, 16)
         CASE(SF_REVERB_PRESET_LONGREVERB1, 17)
         CASE(SF_REVERB_PRESET_LONGREVERB2, 18)
+        default:
+            sf_advancereverb(rv, rate, ps[0].osf, ps[0].p1, ps[0].p2, ps[0].p3, ps[0].p4,
+                ps[0].p5, ps[0].p6, ps[0].p7, ps[0].p8, ps[0].p9, ps[0].p10, ps[0].p11,
+                ps[0].p12, ps[0].p13, ps[0].p14, ps[0].p15, ps[0].p16);
+            return;
     }
 #undef CASE
 }
@@ -927,8 +934,25 @@ void sf_reverb_process(sf_reverb_state_st *rv, float inputL, float inputR, float
     *outputR = outR;
 }
 // Reverb
+static void ReverbFreeClassic(JamesDSPLib *jdsp)
+{
+	if (jdsp->reverb)
+	{
+		free(jdsp->reverb);
+		jdsp->reverb = 0;
+	}
+}
+static void ReverbFreeModern(JamesDSPLib *jdsp)
+{
+	if (jdsp->modernReverb)
+	{
+		free(jdsp->modernReverb);
+		jdsp->modernReverb = 0;
+	}
+}
 static sf_reverb_state_st *ReverbEnsureAllocated(JamesDSPLib *jdsp)
 {
+	ReverbFreeModern(jdsp);
 	if (!jdsp->reverb)
 	{
 		jdsp->reverb = (sf_reverb_state_st *)calloc(1, sizeof(sf_reverb_state_st));
@@ -937,27 +961,54 @@ static sf_reverb_state_st *ReverbEnsureAllocated(JamesDSPLib *jdsp)
 	}
 	return jdsp->reverb;
 }
+static ModernReverbState *ReverbEnsureModernAllocated(JamesDSPLib *jdsp, int preset)
+{
+	ReverbFreeClassic(jdsp);
+	if (!jdsp->modernReverb)
+	{
+		jdsp->modernReverb = (ModernReverbState *)calloc(1, sizeof(ModernReverbState));
+		if (jdsp->modernReverb)
+			modernReverbConfigure(jdsp->modernReverb, (int)jdsp->fs, preset);
+	}
+	return jdsp->modernReverb;
+}
 void ReverbDestructor(JamesDSPLib *jdsp)
 {
-	if (jdsp->reverb)
-	{
-		free(jdsp->reverb);
-		jdsp->reverb = 0;
-	}
+	ReverbFreeClassic(jdsp);
+	ReverbFreeModern(jdsp);
 }
 void Reverb_SetParam(JamesDSPLib *jdsp, int presets)
 {
 	jdsp_lock(jdsp);
-	sf_reverb_state_st *rv = ReverbEnsureAllocated(jdsp);
-	if (rv)
-		sf_presetreverb(rv, (int)jdsp->fs, (sf_reverb_preset)presets);
+	if (presets < SF_REVERB_PRESET_DEFAULT || presets > SF_REVERB_PRESET_MODERN_ROOM)
+		presets = SF_REVERB_PRESET_DEFAULT;
+	jdsp->reverbPreset = presets;
+	if (presets >= SF_REVERB_PRESET_MODERN_HALL)
+	{
+		ModernReverbState *mr = ReverbEnsureModernAllocated(jdsp, presets);
+		if (mr)
+			modernReverbConfigure(mr, (int)jdsp->fs, presets);
+	}
+	else
+	{
+		sf_reverb_state_st *rv = ReverbEnsureAllocated(jdsp);
+		if (rv)
+			sf_presetreverb(rv, (int)jdsp->fs, (sf_reverb_preset)presets);
+	}
 	jdsp_unlock(jdsp);
 }
 void ReverbEnable(JamesDSPLib *jdsp)
 {
 	jdsp_lock(jdsp);
-	if (ReverbEnsureAllocated(jdsp))
+	if (jdsp->reverbPreset >= SF_REVERB_PRESET_MODERN_HALL)
+	{
+		if (ReverbEnsureModernAllocated(jdsp, jdsp->reverbPreset))
+			jdsp->reverbEnabled = 1;
+	}
+	else if (ReverbEnsureAllocated(jdsp))
+	{
 		jdsp->reverbEnabled = 1;
+	}
 	jdsp_unlock(jdsp);
 }
 void ReverbDisable(JamesDSPLib *jdsp)
@@ -968,6 +1019,15 @@ void ReverbDisable(JamesDSPLib *jdsp)
 }
 void ReverbProcess(JamesDSPLib *jdsp, size_t n)
 {
+	if (jdsp->modernReverb)
+	{
+		int fs = (int)jdsp->fs;
+		if (jdsp->modernReverb->sampleRate != fs)
+			modernReverbConfigure(jdsp->modernReverb, fs, jdsp->modernReverb->preset);
+		for (size_t i = 0; i < n; i++)
+			modernReverbProcess(jdsp->modernReverb, jdsp->tmpBuffer[0][i], jdsp->tmpBuffer[1][i], &jdsp->tmpBuffer[0][i], &jdsp->tmpBuffer[1][i]);
+		return;
+	}
 	if (!jdsp->reverb)
 		return;
 	for (size_t i = 0; i < n; i++)

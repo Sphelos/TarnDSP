@@ -104,6 +104,8 @@
     </string-array>
 
     <string-array name="reverb_presets" translatable="false">
+        <item>@string/reverb_preset_modern_room</item>
+        <item>@string/reverb_preset_modern_hall</item>
         <item>@string/reverb_preset_default</item>
         <item>@string/reverb_preset_small_hall1</item>
         <item>@string/reverb_preset_small_hall2</item>
@@ -126,6 +128,8 @@
     </string-array>
 
     <string-array name="reverb_presets_values" translatable="false">
+        <item>20</item>
+        <item>19</item>
         <item>0</item>
         <item>1</item>
         <item>2</item>
@@ -182,6 +186,7 @@
         <item>@string/crossfeed_preset_surround1</item>
         <item>@string/crossfeed_preset_surround2</item>
         <item>@string/crossfeed_preset_realistic_surround</item>
+        <item>@string/crossfeed_preset_natural_externalization</item>
     </string-array>
 
     <string-array name="crossfeed_modes_values" translatable="false">
@@ -191,6 +196,7 @@
         <item>3</item>
         <item>4</item>
         <item>5</item>
+        <item>6</item>
     </string-array>
 
     <string-array name="compander_tf_transforms" translatable="false">

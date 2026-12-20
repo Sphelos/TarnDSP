@@ -445,6 +445,11 @@ JNIEXPORT jfloatArray JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_J
 		free(pFrameBuffer);
 		return 0;
 	}
+	if (!jadvParam || !jImpInfo || (*env)->GetArrayLength(env, jImpInfo) < 4)
+	{
+		free(pFrameBuffer);
+		return 0;
+	}
 	jint *javaAdvSetPtr = (jint*) (*env)->GetIntArrayElements(env, jadvParam, 0);
     jsize javaAdvSetSize = (*env)->GetArrayLength(env, jadvParam);
 
@@ -649,14 +654,28 @@ double gain[NUMPTS + 2];
 JNIEXPORT jint JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_JdspImpResToolbox_ComputeEqResponse
 (JNIEnv *env, jobject obj, jint n, jdoubleArray jfreq, jdoubleArray jgain, jint interpolationMode, jint queryPts, jdoubleArray dispFreq, jfloatArray response)
 {
+	if (!jfreq || !jgain || !dispFreq || !response || queryPts < 0 ||
+		(*env)->GetArrayLength(env, jfreq) < NUMPTS ||
+		(*env)->GetArrayLength(env, jgain) < NUMPTS ||
+		(*env)->GetArrayLength(env, dispFreq) < queryPts ||
+		(*env)->GetArrayLength(env, response) < queryPts)
+		return -1;
 	jdouble *javaFreqPtr = (jdouble*) (*env)->GetDoubleArrayElements(env, jfreq, 0);
 	jdouble *javaGainPtr = (jdouble*) (*env)->GetDoubleArrayElements(env, jgain, 0);
 	jdouble *javadispFreqPtr = (jdouble*) (*env)->GetDoubleArrayElements(env, dispFreq, 0);
 	jfloat *javaResponsePtr = (jfloat*) (*env)->GetFloatArrayElements(env, response, 0);
+	if (!javaFreqPtr || !javaGainPtr || !javadispFreqPtr || !javaResponsePtr)
+	{
+		if (javaFreqPtr) (*env)->ReleaseDoubleArrayElements(env, jfreq, javaFreqPtr, JNI_ABORT);
+		if (javaGainPtr) (*env)->ReleaseDoubleArrayElements(env, jgain, javaGainPtr, JNI_ABORT);
+		if (javadispFreqPtr) (*env)->ReleaseDoubleArrayElements(env, dispFreq, javadispFreqPtr, JNI_ABORT);
+		if (javaResponsePtr) (*env)->ReleaseFloatArrayElements(env, response, javaResponsePtr, JNI_ABORT);
+		return -1;
+	}
 	memcpy(freq + 1, javaFreqPtr, NUMPTS * sizeof(double));
 	memcpy(gain + 1, javaGainPtr, NUMPTS * sizeof(double));
-	(*env)->ReleaseDoubleArrayElements(env, jfreq, javaFreqPtr, 0);
-	(*env)->ReleaseDoubleArrayElements(env, jgain, javaGainPtr, 0);
+	(*env)->ReleaseDoubleArrayElements(env, jfreq, javaFreqPtr, JNI_ABORT);
+	(*env)->ReleaseDoubleArrayElements(env, jgain, javaGainPtr, JNI_ABORT);
 	freq[0] = 0.0;
 	gain[0] = gain[1];
 	freq[NUMPTS + 1] = 24000.0;
@@ -683,6 +702,13 @@ JNIEXPORT jint JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_JdspImpR
 
 JNIEXPORT void JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_JdspImpResToolbox_ComputeCompResponse(JNIEnv *env, jobject obj, jdoubleArray jfreq, jdoubleArray jgain, jint queryPts, jdoubleArray dispFreq, jfloatArray response)
 {
+    if (!jfreq || !jgain || !dispFreq || !response || queryPts < 0 ||
+        (*env)->GetArrayLength(env, jfreq) < NUMPTS_DRS ||
+        (*env)->GetArrayLength(env, jgain) < NUMPTS_DRS ||
+        (*env)->GetArrayLength(env, dispFreq) < queryPts ||
+        (*env)->GetArrayLength(env, response) < queryPts)
+        return;
+
     double freqComp[NUMPTS_DRS + 2];
     double gainComp[NUMPTS_DRS + 2];
 
@@ -690,6 +716,14 @@ JNIEXPORT void JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_JdspImpR
     jdouble *javaGainPtr = (jdouble*) (*env)->GetDoubleArrayElements(env, jgain, 0);
     jdouble *javadispFreqPtr = (jdouble*) (*env)->GetDoubleArrayElements(env, dispFreq, 0);
     jfloat *javaResponsePtr = (jfloat*) (*env)->GetFloatArrayElements(env, response, 0);
+    if (!javaFreqPtr || !javaGainPtr || !javadispFreqPtr || !javaResponsePtr)
+    {
+        if (javaFreqPtr) (*env)->ReleaseDoubleArrayElements(env, jfreq, javaFreqPtr, JNI_ABORT);
+        if (javaGainPtr) (*env)->ReleaseDoubleArrayElements(env, jgain, javaGainPtr, JNI_ABORT);
+        if (javadispFreqPtr) (*env)->ReleaseDoubleArrayElements(env, dispFreq, javadispFreqPtr, JNI_ABORT);
+        if (javaResponsePtr) (*env)->ReleaseFloatArrayElements(env, response, javaResponsePtr, JNI_ABORT);
+        return;
+    }
 
     memcpy(freqComp + 1, javaFreqPtr, NUMPTS_DRS * sizeof(double));
     memcpy(gainComp + 1, javaGainPtr, NUMPTS_DRS * sizeof(double));
@@ -711,11 +745,28 @@ JNIEXPORT void JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_JdspImpR
 
 JNIEXPORT void JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_JdspImpResToolbox_ComputeIIREqualizerCplx(JNIEnv *env, jobject obj, jint srate, jint order, jdoubleArray jfreq, jdoubleArray jgain, jint nPts, jdoubleArray jdispFreq, jdoubleArray jcplxRe, jdoubleArray jcplxIm)
 {
+    if (!jfreq || !jgain || !jdispFreq || !jcplxRe || !jcplxIm || nPts < 0 ||
+        (*env)->GetArrayLength(env, jfreq) < NUMPTS ||
+        (*env)->GetArrayLength(env, jgain) < NUMPTS ||
+        (*env)->GetArrayLength(env, jdispFreq) < nPts ||
+        (*env)->GetArrayLength(env, jcplxRe) < nPts ||
+        (*env)->GetArrayLength(env, jcplxIm) < nPts)
+        return;
+
     jdouble *freqs = (jdouble*) (*env)->GetDoubleArrayElements(env, jfreq, 0);
     jdouble *gains = (jdouble*) (*env)->GetDoubleArrayElements(env, jgain, 0);
     jdouble *dispFreq = (jdouble*) (*env)->GetDoubleArrayElements(env, jdispFreq, 0);
     jdouble *cplxRe = (jdouble*) (*env)->GetDoubleArrayElements(env, jcplxRe, 0);
     jdouble *cplxIm = (jdouble*) (*env)->GetDoubleArrayElements(env, jcplxIm, 0);
+    if (!freqs || !gains || !dispFreq || !cplxRe || !cplxIm)
+    {
+        if (freqs) (*env)->ReleaseDoubleArrayElements(env, jfreq, freqs, JNI_ABORT);
+        if (gains) (*env)->ReleaseDoubleArrayElements(env, jgain, gains, JNI_ABORT);
+        if (dispFreq) (*env)->ReleaseDoubleArrayElements(env, jdispFreq, dispFreq, JNI_ABORT);
+        if (cplxRe) (*env)->ReleaseDoubleArrayElements(env, jcplxRe, cplxRe, JNI_ABORT);
+        if (cplxIm) (*env)->ReleaseDoubleArrayElements(env, jcplxIm, cplxIm, JNI_ABORT);
+        return;
+    }
     double fs = srate > 0 ? (double)srate : 48000.0;
 
     for (int i = 0; i < nPts; i++)
@@ -745,9 +796,22 @@ JNIEXPORT void JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_JdspImpR
 
 JNIEXPORT void JNICALL Java_me_timschneeberger_rootlessjamesdsp_interop_JdspImpResToolbox_ComputeIIREqualizerResponse(JNIEnv *env, jobject obj, jint nPts, jdoubleArray jcplxRe, jdoubleArray jcplxIm, jfloatArray jresponse)
 {
+    if (!jcplxRe || !jcplxIm || !jresponse || nPts < 0 ||
+        (*env)->GetArrayLength(env, jcplxRe) < nPts ||
+        (*env)->GetArrayLength(env, jcplxIm) < nPts ||
+        (*env)->GetArrayLength(env, jresponse) < nPts)
+        return;
+
     jdouble *cplxRe = (jdouble*) (*env)->GetDoubleArrayElements(env, jcplxRe, 0);
     jdouble *cplxIm = (jdouble*) (*env)->GetDoubleArrayElements(env, jcplxIm, 0);
     jfloat *response = (jfloat*) (*env)->GetFloatArrayElements(env, jresponse, 0);
+    if (!cplxRe || !cplxIm || !response)
+    {
+        if (cplxRe) (*env)->ReleaseDoubleArrayElements(env, jcplxRe, cplxRe, JNI_ABORT);
+        if (cplxIm) (*env)->ReleaseDoubleArrayElements(env, jcplxIm, cplxIm, JNI_ABORT);
+        if (response) (*env)->ReleaseFloatArrayElements(env, jresponse, response, JNI_ABORT);
+        return;
+    }
     for(int i = 0; i < nPts; i++) {
         response[i] = 20.0f * log10f(hypot(cplxRe[i], cplxIm[i]));
     }

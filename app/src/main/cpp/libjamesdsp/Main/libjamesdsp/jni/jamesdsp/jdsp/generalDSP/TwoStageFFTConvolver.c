@@ -22,6 +22,7 @@ void TwoStageFFTConvolver1x1Init(TwoStageFFTConvolver1x1 *conv)
 	conv->_backgroundProcessingInput = 0;
 #ifdef THREAD
 	conv->shared_info.state = NOTHING;
+	conv->shared_info.thread_running = 0;
 #endif
 }
 void TwoStageFFTConvolver2x4x2Init(TwoStageFFTConvolver2x4x2 *conv)
@@ -41,6 +42,7 @@ void TwoStageFFTConvolver2x4x2Init(TwoStageFFTConvolver2x4x2 *conv)
 	conv->_backgroundProcessingInput[0] = 0;
 #ifdef THREAD
 	conv->shared_info.state = NOTHING;
+	conv->shared_info.thread_running = 0;
 #endif
 }
 void TwoStageFFTConvolver2x2Init(TwoStageFFTConvolver2x2 *conv)
@@ -60,6 +62,7 @@ void TwoStageFFTConvolver2x2Init(TwoStageFFTConvolver2x2 *conv)
 	conv->_backgroundProcessingInput[0] = 0;
 #ifdef THREAD
 	conv->shared_info.state = NOTHING;
+	conv->shared_info.thread_running = 0;
 #endif
 }
 void TwoStageFFTConvolver1x2Init(TwoStageFFTConvolver1x2 *conv)
@@ -79,117 +82,126 @@ void TwoStageFFTConvolver1x2Init(TwoStageFFTConvolver1x2 *conv)
 	conv->_backgroundProcessingInput = 0;
 #ifdef THREAD
 	conv->shared_info.state = NOTHING;
+	conv->shared_info.thread_running = 0;
 #endif
 }
 
 #ifdef THREAD
-inline void task_wait1x1(TwoStageFFTConvolver1x1 *conv)
+static inline void task_wait1x1(TwoStageFFTConvolver1x1 *conv)
 {
 	pt_info *info = &conv->shared_info;
-	while (IDLE != info->state)
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
 	{
-		pthread_cond_wait(&(info->boss_cond), &(info->boss_mtx));
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	}
+	pthread_mutex_unlock(&(info->mtx));
 }
-inline void task_wait2x4x2(TwoStageFFTConvolver2x4x2 *conv)
+static inline void task_wait2x4x2(TwoStageFFTConvolver2x4x2 *conv)
 {
 	pt_info2x4x2 *info = &conv->shared_info;
-	while (IDLE != info->state)
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
 	{
-		pthread_cond_wait(&(info->boss_cond), &(info->boss_mtx));
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	}
+	pthread_mutex_unlock(&(info->mtx));
 }
-inline void task_wait2x2(TwoStageFFTConvolver2x2 *conv)
+static inline void task_wait2x2(TwoStageFFTConvolver2x2 *conv)
 {
 	pt_info2x2 *info = &conv->shared_info;
-	while (IDLE != info->state)
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
 	{
-		pthread_cond_wait(&(info->boss_cond), &(info->boss_mtx));
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	}
+	pthread_mutex_unlock(&(info->mtx));
 }
-inline void task_wait1x2(TwoStageFFTConvolver1x2 *conv)
+static inline void task_wait1x2(TwoStageFFTConvolver1x2 *conv)
 {
 	pt_info1x2 *info = &conv->shared_info;
-	while (IDLE != info->state)
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
 	{
-		pthread_cond_wait(&(info->boss_cond), &(info->boss_mtx));
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	}
+	pthread_mutex_unlock(&(info->mtx));
 }
-void thread_exit1x1(TwoStageFFTConvolver1x1 *conv)
+static void thread_exit1x1(TwoStageFFTConvolver1x1 *conv)
 {
-	pt_info *info = NULL;
-	//		GFT->sa_log_d(TAG, "Thread %d get off from work", i + 1);
-	info = &conv->shared_info;
-	// ensure the worker is waiting
-	pthread_mutex_lock(&(info->work_mtx));
+	pt_info *info = &conv->shared_info;
+	if (!info->thread_running)
+		return;
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	info->state = GET_OFF_FROM_WORK;
-	// wake-up signal
 	pthread_cond_signal(&(info->work_cond));
-	pthread_mutex_unlock(&(info->work_mtx));
+	pthread_mutex_unlock(&(info->mtx));
 	// wait for thread to exit
 	pthread_join(conv->threads, NULL);
-	pthread_mutex_destroy(&(info->work_mtx));
+	pthread_mutex_destroy(&(info->mtx));
 	pthread_cond_destroy(&(info->work_cond));
-	pthread_mutex_unlock(&(info->boss_mtx));
-	pthread_mutex_destroy(&(info->boss_mtx));
 	pthread_cond_destroy(&(info->boss_cond));
+	info->state = NOTHING;
+	info->thread_running = 0;
 }
-void thread_exit2x4x2(TwoStageFFTConvolver2x4x2 *conv)
+static void thread_exit2x4x2(TwoStageFFTConvolver2x4x2 *conv)
 {
-	pt_info2x4x2 *info = NULL;
-	//		GFT->sa_log_d(TAG, "Thread %d get off from work", i + 1);
-	info = &conv->shared_info;
-	// ensure the worker is waiting
-	pthread_mutex_lock(&(info->work_mtx));
+	pt_info2x4x2 *info = &conv->shared_info;
+	if (!info->thread_running)
+		return;
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	info->state = GET_OFF_FROM_WORK;
-	// wake-up signal
 	pthread_cond_signal(&(info->work_cond));
-	pthread_mutex_unlock(&(info->work_mtx));
+	pthread_mutex_unlock(&(info->mtx));
 	// wait for thread to exit
 	pthread_join(conv->threads, NULL);
-	pthread_mutex_destroy(&(info->work_mtx));
+	pthread_mutex_destroy(&(info->mtx));
 	pthread_cond_destroy(&(info->work_cond));
-	pthread_mutex_unlock(&(info->boss_mtx));
-	pthread_mutex_destroy(&(info->boss_mtx));
 	pthread_cond_destroy(&(info->boss_cond));
+	info->state = NOTHING;
+	info->thread_running = 0;
 }
-void thread_exit2x2(TwoStageFFTConvolver2x2 *conv)
+static void thread_exit2x2(TwoStageFFTConvolver2x2 *conv)
 {
-	pt_info2x2 *info = NULL;
-	//		GFT->sa_log_d(TAG, "Thread %d get off from work", i + 1);
-	info = &conv->shared_info;
-	// ensure the worker is waiting
-	pthread_mutex_lock(&(info->work_mtx));
+	pt_info2x2 *info = &conv->shared_info;
+	if (!info->thread_running)
+		return;
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	info->state = GET_OFF_FROM_WORK;
-	// wake-up signal
 	pthread_cond_signal(&(info->work_cond));
-	pthread_mutex_unlock(&(info->work_mtx));
+	pthread_mutex_unlock(&(info->mtx));
 	// wait for thread to exit
 	pthread_join(conv->threads, NULL);
-	pthread_mutex_destroy(&(info->work_mtx));
+	pthread_mutex_destroy(&(info->mtx));
 	pthread_cond_destroy(&(info->work_cond));
-	pthread_mutex_unlock(&(info->boss_mtx));
-	pthread_mutex_destroy(&(info->boss_mtx));
 	pthread_cond_destroy(&(info->boss_cond));
+	info->state = NOTHING;
+	info->thread_running = 0;
 }
-void thread_exit1x2(TwoStageFFTConvolver1x2 *conv)
+static void thread_exit1x2(TwoStageFFTConvolver1x2 *conv)
 {
-	pt_info1x2 *info = NULL;
-	//		GFT->sa_log_d(TAG, "Thread %d get off from work", i + 1);
-	info = &conv->shared_info;
-	// ensure the worker is waiting
-	pthread_mutex_lock(&(info->work_mtx));
+	pt_info1x2 *info = &conv->shared_info;
+	if (!info->thread_running)
+		return;
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	info->state = GET_OFF_FROM_WORK;
-	// wake-up signal
 	pthread_cond_signal(&(info->work_cond));
-	pthread_mutex_unlock(&(info->work_mtx));
+	pthread_mutex_unlock(&(info->mtx));
 	// wait for thread to exit
 	pthread_join(conv->threads, NULL);
-	pthread_mutex_destroy(&(info->work_mtx));
+	pthread_mutex_destroy(&(info->mtx));
 	pthread_cond_destroy(&(info->work_cond));
-	pthread_mutex_unlock(&(info->boss_mtx));
-	pthread_mutex_destroy(&(info->boss_mtx));
 	pthread_cond_destroy(&(info->boss_cond));
+	info->state = NOTHING;
+	info->thread_running = 0;
 }
 /**
 * @brief Method called by the convolver if work for background processing is available
@@ -202,270 +214,347 @@ void thread_exit1x2(TwoStageFFTConvolver1x2 *conv)
 void *task_type2(void *arg)
 {
 	pt_info *conv = (pt_info *)arg;
-	// cond_wait mutex must be locked before we can wait
-	pthread_mutex_lock(&(conv->work_mtx));
-	//	printf("<worker %i> start\n", task);
-		// ensure boss is waiting
-	pthread_mutex_lock(&(conv->boss_mtx));
-	// signal to boss that setup is complete
+	pthread_mutex_lock(&(conv->mtx));
 	conv->state = IDLE;
-	// wake-up signal
 	pthread_cond_signal(&(conv->boss_cond));
-	pthread_mutex_unlock(&(conv->boss_mtx));
 	while (1)
 	{
-		pthread_cond_wait(&(conv->work_cond), &(conv->work_mtx));
+		while (IDLE == conv->state)
+			pthread_cond_wait(&(conv->work_cond), &(conv->mtx));
 		if (GET_OFF_FROM_WORK == conv->state)
-			break; // kill thread
-		if (IDLE == conv->state)
-			continue; // accidental wake-up
-		// do blocking task
-		FFTConvolver1x1Process(conv->_tailConvolver, conv->_backgroundProcessingInput, conv->_tailOutput, conv->_tailBlockSize);
-		// ensure boss is waiting
-		pthread_mutex_lock(&(conv->boss_mtx));
-		// indicate that job is done
+			break;
+		if (WORKING != conv->state)
+			continue;
+		FFTConvolver1x1 *tailConv = conv->_tailConvolver;
+		float *inBuf = conv->_backgroundProcessingInput;
+		float *outBuf = conv->_tailOutput;
+		unsigned int blkSize = conv->_tailBlockSize;
+		pthread_mutex_unlock(&(conv->mtx));
+		// do blocking task outside mutex so boss isn't stalled while acquiring mtx
+		FFTConvolver1x1Process(tailConv, inBuf, outBuf, blkSize);
+		pthread_mutex_lock(&(conv->mtx));
+		if (GET_OFF_FROM_WORK == conv->state)
+		{
+			pthread_cond_signal(&(conv->boss_cond));
+			break;
+		}
 		conv->state = IDLE;
-		// wake-up signal
 		pthread_cond_signal(&(conv->boss_cond));
-		pthread_mutex_unlock(&(conv->boss_mtx));
 	}
-	pthread_mutex_unlock(&(conv->work_mtx));
+	pthread_mutex_unlock(&(conv->mtx));
 	pthread_exit(NULL);
 	return 0;
 }
 void *task_type22x4x2(void *arg)
 {
 	pt_info2x4x2 *conv = (pt_info2x4x2*)arg;
-	// cond_wait mutex must be locked before we can wait
-	pthread_mutex_lock(&(conv->work_mtx));
-	//	printf("<worker %i> start\n", task);
-		// ensure boss is waiting
-	pthread_mutex_lock(&(conv->boss_mtx));
-	// signal to boss that setup is complete
+	pthread_mutex_lock(&(conv->mtx));
 	conv->state = IDLE;
-	// wake-up signal
 	pthread_cond_signal(&(conv->boss_cond));
-	pthread_mutex_unlock(&(conv->boss_mtx));
 	while (1)
 	{
-		pthread_cond_wait(&(conv->work_cond), &(conv->work_mtx));
+		while (IDLE == conv->state)
+			pthread_cond_wait(&(conv->work_cond), &(conv->mtx));
 		if (GET_OFF_FROM_WORK == conv->state)
-			break; // kill thread
-		if (IDLE == conv->state)
-			continue; // accidental wake-up
-		// do blocking task
-		FFTConvolver2x4x2Process(conv->_tailConvolver, conv->_backgroundProcessingInput[0], conv->_backgroundProcessingInput[1], conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
-		// ensure boss is waiting
-		pthread_mutex_lock(&(conv->boss_mtx));
-		// indicate that job is done
+			break;
+		if (WORKING != conv->state)
+			continue;
+		FFTConvolver2x4x2 *tailConv = conv->_tailConvolver;
+		float *inBuf0 = conv->_backgroundProcessingInput[0];
+		float *inBuf1 = conv->_backgroundProcessingInput[1];
+		float *outBuf0 = conv->_tailOutput[0];
+		float *outBuf1 = conv->_tailOutput[1];
+		unsigned int blkSize = conv->_tailBlockSize;
+		pthread_mutex_unlock(&(conv->mtx));
+		// do blocking task outside mutex so boss isn't stalled while acquiring mtx
+		FFTConvolver2x4x2Process(tailConv, inBuf0, inBuf1, outBuf0, outBuf1, blkSize);
+		pthread_mutex_lock(&(conv->mtx));
+		if (GET_OFF_FROM_WORK == conv->state)
+		{
+			pthread_cond_signal(&(conv->boss_cond));
+			break;
+		}
 		conv->state = IDLE;
-		// wake-up signal
 		pthread_cond_signal(&(conv->boss_cond));
-		pthread_mutex_unlock(&(conv->boss_mtx));
 	}
-	pthread_mutex_unlock(&(conv->work_mtx));
+	pthread_mutex_unlock(&(conv->mtx));
 	pthread_exit(NULL);
 	return 0;
 }
 void *task_type22x2(void *arg)
 {
 	pt_info2x2 *conv = (pt_info2x2*)arg;
-	// cond_wait mutex must be locked before we can wait
-	pthread_mutex_lock(&(conv->work_mtx));
-	//	printf("<worker %i> start\n", task);
-		// ensure boss is waiting
-	pthread_mutex_lock(&(conv->boss_mtx));
-	// signal to boss that setup is complete
+	pthread_mutex_lock(&(conv->mtx));
 	conv->state = IDLE;
-	// wake-up signal
 	pthread_cond_signal(&(conv->boss_cond));
-	pthread_mutex_unlock(&(conv->boss_mtx));
 	while (1)
 	{
-		pthread_cond_wait(&(conv->work_cond), &(conv->work_mtx));
+		while (IDLE == conv->state)
+			pthread_cond_wait(&(conv->work_cond), &(conv->mtx));
 		if (GET_OFF_FROM_WORK == conv->state)
-			break; // kill thread
-		if (IDLE == conv->state)
-			continue; // accidental wake-up
-		// do blocking task
-		FFTConvolver2x2Process(conv->_tailConvolver, conv->_backgroundProcessingInput[0], conv->_backgroundProcessingInput[1], conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
-		// ensure boss is waiting
-		pthread_mutex_lock(&(conv->boss_mtx));
-		// indicate that job is done
+			break;
+		if (WORKING != conv->state)
+			continue;
+		FFTConvolver2x2 *tailConv = conv->_tailConvolver;
+		float *inBuf0 = conv->_backgroundProcessingInput[0];
+		float *inBuf1 = conv->_backgroundProcessingInput[1];
+		float *outBuf0 = conv->_tailOutput[0];
+		float *outBuf1 = conv->_tailOutput[1];
+		unsigned int blkSize = conv->_tailBlockSize;
+		pthread_mutex_unlock(&(conv->mtx));
+		// do blocking task outside mutex so boss isn't stalled while acquiring mtx
+		FFTConvolver2x2Process(tailConv, inBuf0, inBuf1, outBuf0, outBuf1, blkSize);
+		pthread_mutex_lock(&(conv->mtx));
+		if (GET_OFF_FROM_WORK == conv->state)
+		{
+			pthread_cond_signal(&(conv->boss_cond));
+			break;
+		}
 		conv->state = IDLE;
-		// wake-up signal
 		pthread_cond_signal(&(conv->boss_cond));
-		pthread_mutex_unlock(&(conv->boss_mtx));
 	}
-	pthread_mutex_unlock(&(conv->work_mtx));
+	pthread_mutex_unlock(&(conv->mtx));
 	pthread_exit(NULL);
 	return 0;
 }
 void *task_type21x2(void *arg)
 {
 	pt_info1x2 *conv = (pt_info1x2*)arg;
-	// cond_wait mutex must be locked before we can wait
-	pthread_mutex_lock(&(conv->work_mtx));
-	//	printf("<worker %i> start\n", task);
-		// ensure boss is waiting
-	pthread_mutex_lock(&(conv->boss_mtx));
-	// signal to boss that setup is complete
+	pthread_mutex_lock(&(conv->mtx));
 	conv->state = IDLE;
-	// wake-up signal
 	pthread_cond_signal(&(conv->boss_cond));
-	pthread_mutex_unlock(&(conv->boss_mtx));
 	while (1)
 	{
-		pthread_cond_wait(&(conv->work_cond), &(conv->work_mtx));
+		while (IDLE == conv->state)
+			pthread_cond_wait(&(conv->work_cond), &(conv->mtx));
 		if (GET_OFF_FROM_WORK == conv->state)
-			break; // kill thread
-		if (IDLE == conv->state)
-			continue; // accidental wake-up
-		// do blocking task
-		FFTConvolver1x2Process(conv->_tailConvolver, conv->_backgroundProcessingInput, conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
-		// ensure boss is waiting
-		pthread_mutex_lock(&(conv->boss_mtx));
-		// indicate that job is done
+			break;
+		if (WORKING != conv->state)
+			continue;
+		FFTConvolver1x2 *tailConv = conv->_tailConvolver;
+		float *inBuf = conv->_backgroundProcessingInput;
+		float *outBuf0 = conv->_tailOutput[0];
+		float *outBuf1 = conv->_tailOutput[1];
+		unsigned int blkSize = conv->_tailBlockSize;
+		pthread_mutex_unlock(&(conv->mtx));
+		// do blocking task outside mutex so boss isn't stalled while acquiring mtx
+		FFTConvolver1x2Process(tailConv, inBuf, outBuf0, outBuf1, blkSize);
+		pthread_mutex_lock(&(conv->mtx));
+		if (GET_OFF_FROM_WORK == conv->state)
+		{
+			pthread_cond_signal(&(conv->boss_cond));
+			break;
+		}
 		conv->state = IDLE;
-		// wake-up signal
 		pthread_cond_signal(&(conv->boss_cond));
-		pthread_mutex_unlock(&(conv->boss_mtx));
 	}
-	pthread_mutex_unlock(&(conv->work_mtx));
+	pthread_mutex_unlock(&(conv->mtx));
 	pthread_exit(NULL);
 	return 0;
 }
-void thread_init1x1(TwoStageFFTConvolver1x1 *conv)
+static void thread_init1x1(TwoStageFFTConvolver1x1 *conv)
 {
-	pt_info *info = NULL;
-	info = &conv->shared_info;
+	pt_info *info = &conv->shared_info;
 	info->state = SETUP;
-	pthread_cond_init(&(info->work_cond), NULL);
-	pthread_mutex_init(&(info->work_mtx), NULL);
-	pthread_cond_init(&(info->boss_cond), NULL);
-	pthread_mutex_init(&(info->boss_mtx), NULL);
-	pthread_mutex_lock(&(info->boss_mtx));
+	info->thread_running = 0;
+	if (pthread_mutex_init(&(info->mtx), NULL) != 0)
+	{
+		info->state = NOTHING;
+		return;
+	}
+	if (pthread_cond_init(&(info->work_cond), NULL) != 0)
+	{
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
+	if (pthread_cond_init(&(info->boss_cond), NULL) != 0)
+	{
+		pthread_cond_destroy(&(info->work_cond));
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
 	info->_tailConvolver = &conv->_tailConvolver;
 	info->_backgroundProcessingInput = conv->_backgroundProcessingInput;
 	info->_tailOutput = conv->_tailOutput;
 	info->_tailBlockSize = conv->_tailBlockSize;
-	pthread_create(&conv->threads, NULL, task_type2, (void *)info);
+	if (pthread_create(&conv->threads, NULL, task_type2, (void *)info) != 0)
+	{
+		pthread_cond_destroy(&(info->boss_cond));
+		pthread_cond_destroy(&(info->work_cond));
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
+	info->thread_running = 1;
 	task_wait1x1(conv);
 }
-void thread_init2x4x2(TwoStageFFTConvolver2x4x2 *conv)
+static void thread_init2x4x2(TwoStageFFTConvolver2x4x2 *conv)
 {
-	pt_info2x4x2 *info = NULL;
-	info = &conv->shared_info;
+	pt_info2x4x2 *info = &conv->shared_info;
 	info->state = SETUP;
-	pthread_cond_init(&(info->work_cond), NULL);
-	pthread_mutex_init(&(info->work_mtx), NULL);
-	pthread_cond_init(&(info->boss_cond), NULL);
-	pthread_mutex_init(&(info->boss_mtx), NULL);
-	pthread_mutex_lock(&(info->boss_mtx));
+	info->thread_running = 0;
+	if (pthread_mutex_init(&(info->mtx), NULL) != 0)
+	{
+		info->state = NOTHING;
+		return;
+	}
+	if (pthread_cond_init(&(info->work_cond), NULL) != 0)
+	{
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
+	if (pthread_cond_init(&(info->boss_cond), NULL) != 0)
+	{
+		pthread_cond_destroy(&(info->work_cond));
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
 	info->_tailConvolver = &conv->_tailConvolver;
 	info->_backgroundProcessingInput[0] = conv->_backgroundProcessingInput[0];
 	info->_backgroundProcessingInput[1] = conv->_backgroundProcessingInput[1];
 	info->_tailOutput[0] = conv->_tailOutput[0];
 	info->_tailOutput[1] = conv->_tailOutput[1];
 	info->_tailBlockSize = conv->_tailBlockSize;
-	pthread_create(&conv->threads, NULL, task_type22x4x2, (void *)info);
+	if (pthread_create(&conv->threads, NULL, task_type22x4x2, (void *)info) != 0)
+	{
+		pthread_cond_destroy(&(info->boss_cond));
+		pthread_cond_destroy(&(info->work_cond));
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
+	info->thread_running = 1;
 	task_wait2x4x2(conv);
 }
-void thread_init2x2(TwoStageFFTConvolver2x2 *conv)
+static void thread_init2x2(TwoStageFFTConvolver2x2 *conv)
 {
-	pt_info2x2 *info = NULL;
-	info = &conv->shared_info;
+	pt_info2x2 *info = &conv->shared_info;
 	info->state = SETUP;
-	pthread_cond_init(&(info->work_cond), NULL);
-	pthread_mutex_init(&(info->work_mtx), NULL);
-	pthread_cond_init(&(info->boss_cond), NULL);
-	pthread_mutex_init(&(info->boss_mtx), NULL);
-	pthread_mutex_lock(&(info->boss_mtx));
+	info->thread_running = 0;
+	if (pthread_mutex_init(&(info->mtx), NULL) != 0)
+	{
+		info->state = NOTHING;
+		return;
+	}
+	if (pthread_cond_init(&(info->work_cond), NULL) != 0)
+	{
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
+	if (pthread_cond_init(&(info->boss_cond), NULL) != 0)
+	{
+		pthread_cond_destroy(&(info->work_cond));
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
 	info->_tailConvolver = &conv->_tailConvolver;
 	info->_backgroundProcessingInput[0] = conv->_backgroundProcessingInput[0];
 	info->_backgroundProcessingInput[1] = conv->_backgroundProcessingInput[1];
 	info->_tailOutput[0] = conv->_tailOutput[0];
 	info->_tailOutput[1] = conv->_tailOutput[1];
 	info->_tailBlockSize = conv->_tailBlockSize;
-	pthread_create(&conv->threads, NULL, task_type22x2, (void *)info);
+	if (pthread_create(&conv->threads, NULL, task_type22x2, (void *)info) != 0)
+	{
+		pthread_cond_destroy(&(info->boss_cond));
+		pthread_cond_destroy(&(info->work_cond));
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
+	info->thread_running = 1;
 	task_wait2x2(conv);
 }
-void thread_init1x2(TwoStageFFTConvolver1x2 *conv)
+static void thread_init1x2(TwoStageFFTConvolver1x2 *conv)
 {
-	pt_info1x2 *info = NULL;
-	info = &conv->shared_info;
+	pt_info1x2 *info = &conv->shared_info;
 	info->state = SETUP;
-	pthread_cond_init(&(info->work_cond), NULL);
-	pthread_mutex_init(&(info->work_mtx), NULL);
-	pthread_cond_init(&(info->boss_cond), NULL);
-	pthread_mutex_init(&(info->boss_mtx), NULL);
-	pthread_mutex_lock(&(info->boss_mtx));
+	info->thread_running = 0;
+	if (pthread_mutex_init(&(info->mtx), NULL) != 0)
+	{
+		info->state = NOTHING;
+		return;
+	}
+	if (pthread_cond_init(&(info->work_cond), NULL) != 0)
+	{
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
+	if (pthread_cond_init(&(info->boss_cond), NULL) != 0)
+	{
+		pthread_cond_destroy(&(info->work_cond));
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
 	info->_tailConvolver = &conv->_tailConvolver;
 	info->_backgroundProcessingInput = conv->_backgroundProcessingInput;
 	info->_tailOutput[0] = conv->_tailOutput[0];
 	info->_tailOutput[1] = conv->_tailOutput[1];
 	info->_tailBlockSize = conv->_tailBlockSize;
-	pthread_create(&conv->threads, NULL, task_type21x2, (void *)info);
+	if (pthread_create(&conv->threads, NULL, task_type21x2, (void *)info) != 0)
+	{
+		pthread_cond_destroy(&(info->boss_cond));
+		pthread_cond_destroy(&(info->work_cond));
+		pthread_mutex_destroy(&(info->mtx));
+		info->state = NOTHING;
+		return;
+	}
+	info->thread_running = 1;
 	task_wait1x2(conv);
 }
-inline void task_start1x1(TwoStageFFTConvolver1x1 *conv)
+static inline void task_start1x1(TwoStageFFTConvolver1x1 *conv)
 {
 	pt_info *info = &(conv->shared_info);
-	// ensure worker is waiting
-	pthread_mutex_lock(&(info->work_mtx));
-	// set job information & state
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	info->state = WORKING;
-	// wake-up signal
 	pthread_cond_signal(&(info->work_cond));
-	pthread_mutex_unlock(&(info->work_mtx));
+	pthread_mutex_unlock(&(info->mtx));
 }
-inline void task_start2x4x2(TwoStageFFTConvolver2x4x2 *conv)
+static inline void task_start2x4x2(TwoStageFFTConvolver2x4x2 *conv)
 {
 	pt_info2x4x2 *info = &(conv->shared_info);
-	// ensure worker is waiting
-	pthread_mutex_lock(&(info->work_mtx));
-	// set job information & state
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	info->state = WORKING;
-	// wake-up signal
 	pthread_cond_signal(&(info->work_cond));
-	pthread_mutex_unlock(&(info->work_mtx));
+	pthread_mutex_unlock(&(info->mtx));
 }
-inline void task_start2x2(TwoStageFFTConvolver2x2 *conv)
+static inline void task_start2x2(TwoStageFFTConvolver2x2 *conv)
 {
 	pt_info2x2 *info = &(conv->shared_info);
-	// ensure worker is waiting
-	pthread_mutex_lock(&(info->work_mtx));
-	// set job information & state
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	info->state = WORKING;
-	// wake-up signal
 	pthread_cond_signal(&(info->work_cond));
-	pthread_mutex_unlock(&(info->work_mtx));
+	pthread_mutex_unlock(&(info->mtx));
 }
-inline void task_start1x2(TwoStageFFTConvolver1x2 *conv)
+static inline void task_start1x2(TwoStageFFTConvolver1x2 *conv)
 {
 	pt_info1x2 *info = &(conv->shared_info);
-	// ensure worker is waiting
-	pthread_mutex_lock(&(info->work_mtx));
-	// set job information & state
+	pthread_mutex_lock(&(info->mtx));
+	while (WORKING == info->state || SETUP == info->state)
+		pthread_cond_wait(&(info->boss_cond), &(info->mtx));
 	info->state = WORKING;
-	// wake-up signal
 	pthread_cond_signal(&(info->work_cond));
-	pthread_mutex_unlock(&(info->work_mtx));
+	pthread_mutex_unlock(&(info->mtx));
 }
 #endif
 void TwoStageFFTConvolver1x1Free(TwoStageFFTConvolver1x1 *conv)
 {
 #ifdef THREAD
-	if (conv->shared_info.state != NOTHING)
-	{
-		if (conv->shared_info.state == WORKING)
-		{
-			task_wait1x1(conv);
-			thread_exit1x1(conv);
-		}
-		else
-			thread_exit1x1(conv);
-	}
+	if (conv->shared_info.thread_running)
+		thread_exit1x1(conv);
 #endif
 	conv->_headBlockSize = 0;
 	conv->_tailBlockSize = 0;
@@ -512,16 +601,8 @@ void TwoStageFFTConvolver1x1Free(TwoStageFFTConvolver1x1 *conv)
 void TwoStageFFTConvolver2x4x2Free(TwoStageFFTConvolver2x4x2 *conv)
 {
 #ifdef THREAD
-	if (conv->shared_info.state != NOTHING)
-	{
-		if (conv->shared_info.state == WORKING)
-		{
-			task_wait2x4x2(conv);
-			thread_exit2x4x2(conv);
-		}
-		else
-			thread_exit2x4x2(conv);
-	}
+	if (conv->shared_info.thread_running)
+		thread_exit2x4x2(conv);
 #endif
 	conv->_headBlockSize = 0;
 	conv->_tailBlockSize = 0;
@@ -574,16 +655,8 @@ void TwoStageFFTConvolver2x4x2Free(TwoStageFFTConvolver2x4x2 *conv)
 void TwoStageFFTConvolver2x2Free(TwoStageFFTConvolver2x2 *conv)
 {
 #ifdef THREAD
-	if (conv->shared_info.state != NOTHING)
-	{
-		if (conv->shared_info.state == WORKING)
-		{
-			task_wait2x2(conv);
-			thread_exit2x2(conv);
-		}
-		else
-			thread_exit2x2(conv);
-	}
+	if (conv->shared_info.thread_running)
+		thread_exit2x2(conv);
 #endif
 	conv->_headBlockSize = 0;
 	conv->_tailBlockSize = 0;
@@ -636,16 +709,8 @@ void TwoStageFFTConvolver2x2Free(TwoStageFFTConvolver2x2 *conv)
 void TwoStageFFTConvolver1x2Free(TwoStageFFTConvolver1x2 *conv)
 {
 #ifdef THREAD
-	if (conv->shared_info.state != NOTHING)
-	{
-		if (conv->shared_info.state == WORKING)
-		{
-			task_wait1x2(conv);
-			thread_exit1x2(conv);
-		}
-		else
-			thread_exit1x2(conv);
-	}
+	if (conv->shared_info.thread_running)
+		thread_exit1x2(conv);
 #endif
 	conv->_headBlockSize = 0;
 	conv->_tailBlockSize = 0;
@@ -1124,21 +1189,29 @@ void TwoStageFFTConvolver1x1Process(TwoStageFFTConvolver1x1 *conv, const float* 
 			if (conv->_tailPrecalculated && conv->_tailInputFill == conv->_tailBlockSize && conv->_backgroundProcessingInput && conv->_tailOutput)
 			{
 #ifdef THREAD
-				if (conv->shared_info.state == WORKING)
+				if (conv->shared_info.thread_running)
+				{
 					task_wait1x1(conv);
-				//        SampleBuffer::Swap(_tailPrecalculated, _tailOutput);
-				float *tmp = conv->_tailOutput;
-				conv->shared_info._tailOutput = conv->_tailOutput = conv->_tailPrecalculated;
-				conv->_tailPrecalculated = tmp;
+					//        SampleBuffer::Swap(_tailPrecalculated, _tailOutput);
+					float *tmp = conv->_tailOutput;
+					conv->shared_info._tailOutput = conv->_tailOutput = conv->_tailPrecalculated;
+					conv->_tailPrecalculated = tmp;
+					memcpy(conv->_backgroundProcessingInput, conv->_tailInput, conv->_tailBlockSize * sizeof(float));
+					task_start1x1(conv);
+				}
+				else
+				{
+					float *tmp = conv->_tailOutput;
+					conv->_tailOutput = conv->_tailPrecalculated;
+					conv->_tailPrecalculated = tmp;
+					memcpy(conv->_backgroundProcessingInput, conv->_tailInput, conv->_tailBlockSize * sizeof(float));
+					FFTConvolver1x1Process(&conv->_tailConvolver, conv->_backgroundProcessingInput, conv->_tailOutput, conv->_tailBlockSize);
+				}
 #else
 				float *tmp = conv->_tailOutput;
 				conv->_tailOutput = conv->_tailPrecalculated;
 				conv->_tailPrecalculated = tmp;
-#endif
 				memcpy(conv->_backgroundProcessingInput, conv->_tailInput, conv->_tailBlockSize * sizeof(float));
-#ifdef THREAD
-				task_start1x1(conv);
-#else
 				FFTConvolver1x1Process(&conv->_tailConvolver, conv->_backgroundProcessingInput, conv->_tailOutput, conv->_tailBlockSize);
 #endif
 			}
@@ -1401,15 +1474,32 @@ void TwoStageFFTConvolver2x4x2Process(TwoStageFFTConvolver2x4x2 *conv, const flo
 			if (conv->_tailPrecalculated[0] && conv->_tailInputFill == conv->_tailBlockSize && conv->_backgroundProcessingInput[0])
 			{
 #ifdef THREAD
-				if (conv->shared_info.state == WORKING)
+				if (conv->shared_info.thread_running)
+				{
 					task_wait2x4x2(conv);
-				//        SampleBuffer::Swap(_tailPrecalculated, _tailOutput);
-				float *tmp = conv->_tailOutput[0];
-				conv->shared_info._tailOutput[0] = conv->_tailOutput[0] = conv->_tailPrecalculated[0];
-				conv->_tailPrecalculated[0] = tmp;
-				tmp = conv->_tailOutput[1];
-				conv->shared_info._tailOutput[1] = conv->_tailOutput[1] = conv->_tailPrecalculated[1];
-				conv->_tailPrecalculated[1] = tmp;
+					//        SampleBuffer::Swap(_tailPrecalculated, _tailOutput);
+					float *tmp = conv->_tailOutput[0];
+					conv->shared_info._tailOutput[0] = conv->_tailOutput[0] = conv->_tailPrecalculated[0];
+					conv->_tailPrecalculated[0] = tmp;
+					tmp = conv->_tailOutput[1];
+					conv->shared_info._tailOutput[1] = conv->_tailOutput[1] = conv->_tailPrecalculated[1];
+					conv->_tailPrecalculated[1] = tmp;
+					memcpy(conv->_backgroundProcessingInput[0], conv->_tailInput[0], conv->_tailBlockSize * sizeof(float));
+					memcpy(conv->_backgroundProcessingInput[1], conv->_tailInput[1], conv->_tailBlockSize * sizeof(float));
+					task_start2x4x2(conv);
+				}
+				else
+				{
+					float *tmp = conv->_tailOutput[0];
+					conv->_tailOutput[0] = conv->_tailPrecalculated[0];
+					conv->_tailPrecalculated[0] = tmp;
+					tmp = conv->_tailOutput[1];
+					conv->_tailOutput[1] = conv->_tailPrecalculated[1];
+					conv->_tailPrecalculated[1] = tmp;
+					memcpy(conv->_backgroundProcessingInput[0], conv->_tailInput[0], conv->_tailBlockSize * sizeof(float));
+					memcpy(conv->_backgroundProcessingInput[1], conv->_tailInput[1], conv->_tailBlockSize * sizeof(float));
+					FFTConvolver2x4x2Process(&conv->_tailConvolver, conv->_backgroundProcessingInput[0], conv->_backgroundProcessingInput[1], conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
+				}
 #else
 				float *tmp = conv->_tailOutput[0];
 				conv->_tailOutput[0] = conv->_tailPrecalculated[0];
@@ -1417,12 +1507,8 @@ void TwoStageFFTConvolver2x4x2Process(TwoStageFFTConvolver2x4x2 *conv, const flo
 				tmp = conv->_tailOutput[1];
 				conv->_tailOutput[1] = conv->_tailPrecalculated[1];
 				conv->_tailPrecalculated[1] = tmp;
-#endif
 				memcpy(conv->_backgroundProcessingInput[0], conv->_tailInput[0], conv->_tailBlockSize * sizeof(float));
 				memcpy(conv->_backgroundProcessingInput[1], conv->_tailInput[1], conv->_tailBlockSize * sizeof(float));
-#ifdef THREAD
-				task_start2x4x2(conv);
-#else
 				FFTConvolver2x4x2Process(&conv->_tailConvolver, conv->_backgroundProcessingInput[0], conv->_backgroundProcessingInput[1], conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
 #endif
 			}
@@ -1714,15 +1800,32 @@ void TwoStageFFTConvolver2x2Process(TwoStageFFTConvolver2x2 *conv, const float* 
 			if (conv->_tailPrecalculated[0] && conv->_tailInputFill == conv->_tailBlockSize && conv->_backgroundProcessingInput[0])
 			{
 #ifdef THREAD
-				if (conv->shared_info.state == WORKING)
+				if (conv->shared_info.thread_running)
+				{
 					task_wait2x2(conv);
-				//        SampleBuffer::Swap(_tailPrecalculated, _tailOutput);
-				float *tmp = conv->_tailOutput[0];
-				conv->shared_info._tailOutput[0] = conv->_tailOutput[0] = conv->_tailPrecalculated[0];
-				conv->_tailPrecalculated[0] = tmp;
-				tmp = conv->_tailOutput[1];
-				conv->shared_info._tailOutput[1] = conv->_tailOutput[1] = conv->_tailPrecalculated[1];
-				conv->_tailPrecalculated[1] = tmp;
+					//        SampleBuffer::Swap(_tailPrecalculated, _tailOutput);
+					float *tmp = conv->_tailOutput[0];
+					conv->shared_info._tailOutput[0] = conv->_tailOutput[0] = conv->_tailPrecalculated[0];
+					conv->_tailPrecalculated[0] = tmp;
+					tmp = conv->_tailOutput[1];
+					conv->shared_info._tailOutput[1] = conv->_tailOutput[1] = conv->_tailPrecalculated[1];
+					conv->_tailPrecalculated[1] = tmp;
+					memcpy(conv->_backgroundProcessingInput[0], conv->_tailInput[0], conv->_tailBlockSize * sizeof(float));
+					memcpy(conv->_backgroundProcessingInput[1], conv->_tailInput[1], conv->_tailBlockSize * sizeof(float));
+					task_start2x2(conv);
+				}
+				else
+				{
+					float *tmp = conv->_tailOutput[0];
+					conv->_tailOutput[0] = conv->_tailPrecalculated[0];
+					conv->_tailPrecalculated[0] = tmp;
+					tmp = conv->_tailOutput[1];
+					conv->_tailOutput[1] = conv->_tailPrecalculated[1];
+					conv->_tailPrecalculated[1] = tmp;
+					memcpy(conv->_backgroundProcessingInput[0], conv->_tailInput[0], conv->_tailBlockSize * sizeof(float));
+					memcpy(conv->_backgroundProcessingInput[1], conv->_tailInput[1], conv->_tailBlockSize * sizeof(float));
+					FFTConvolver2x2Process(&conv->_tailConvolver, conv->_backgroundProcessingInput[0], conv->_backgroundProcessingInput[1], conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
+				}
 #else
 				float *tmp = conv->_tailOutput[0];
 				conv->_tailOutput[0] = conv->_tailPrecalculated[0];
@@ -1730,12 +1833,8 @@ void TwoStageFFTConvolver2x2Process(TwoStageFFTConvolver2x2 *conv, const float* 
 				tmp = conv->_tailOutput[1];
 				conv->_tailOutput[1] = conv->_tailPrecalculated[1];
 				conv->_tailPrecalculated[1] = tmp;
-#endif
 				memcpy(conv->_backgroundProcessingInput[0], conv->_tailInput[0], conv->_tailBlockSize * sizeof(float));
 				memcpy(conv->_backgroundProcessingInput[1], conv->_tailInput[1], conv->_tailBlockSize * sizeof(float));
-#ifdef THREAD
-				task_start2x2(conv);
-#else
 				FFTConvolver2x2Process(&conv->_tailConvolver, conv->_backgroundProcessingInput[0], conv->_backgroundProcessingInput[1], conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
 #endif
 			}
@@ -1979,15 +2078,30 @@ void TwoStageFFTConvolver1x2Process(TwoStageFFTConvolver1x2 *conv, const float* 
 			if (conv->_tailPrecalculated[0] && conv->_tailInputFill == conv->_tailBlockSize && conv->_backgroundProcessingInput)
 			{
 #ifdef THREAD
-				if (conv->shared_info.state == WORKING)
+				if (conv->shared_info.thread_running)
+				{
 					task_wait1x2(conv);
-				//        SampleBuffer::Swap(_tailPrecalculated, _tailOutput);
-				float *tmp = conv->_tailOutput[0];
-				conv->shared_info._tailOutput[0] = conv->_tailOutput[0] = conv->_tailPrecalculated[0];
-				conv->_tailPrecalculated[0] = tmp;
-				tmp = conv->_tailOutput[1];
-				conv->shared_info._tailOutput[1] = conv->_tailOutput[1] = conv->_tailPrecalculated[1];
-				conv->_tailPrecalculated[1] = tmp;
+					//        SampleBuffer::Swap(_tailPrecalculated, _tailOutput);
+					float *tmp = conv->_tailOutput[0];
+					conv->shared_info._tailOutput[0] = conv->_tailOutput[0] = conv->_tailPrecalculated[0];
+					conv->_tailPrecalculated[0] = tmp;
+					tmp = conv->_tailOutput[1];
+					conv->shared_info._tailOutput[1] = conv->_tailOutput[1] = conv->_tailPrecalculated[1];
+					conv->_tailPrecalculated[1] = tmp;
+					memcpy(conv->_backgroundProcessingInput, conv->_tailInput, conv->_tailBlockSize * sizeof(float));
+					task_start1x2(conv);
+				}
+				else
+				{
+					float *tmp = conv->_tailOutput[0];
+					conv->_tailOutput[0] = conv->_tailPrecalculated[0];
+					conv->_tailPrecalculated[0] = tmp;
+					tmp = conv->_tailOutput[1];
+					conv->_tailOutput[1] = conv->_tailPrecalculated[1];
+					conv->_tailPrecalculated[1] = tmp;
+					memcpy(conv->_backgroundProcessingInput, conv->_tailInput, conv->_tailBlockSize * sizeof(float));
+					FFTConvolver1x2Process(&conv->_tailConvolver, conv->_backgroundProcessingInput, conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
+				}
 #else
 				float *tmp = conv->_tailOutput[0];
 				conv->_tailOutput[0] = conv->_tailPrecalculated[0];
@@ -1995,11 +2109,7 @@ void TwoStageFFTConvolver1x2Process(TwoStageFFTConvolver1x2 *conv, const float* 
 				tmp = conv->_tailOutput[1];
 				conv->_tailOutput[1] = conv->_tailPrecalculated[1];
 				conv->_tailPrecalculated[1] = tmp;
-#endif
 				memcpy(conv->_backgroundProcessingInput, conv->_tailInput, conv->_tailBlockSize * sizeof(float));
-#ifdef THREAD
-				task_start1x2(conv);
-#else
 				FFTConvolver1x2Process(&conv->_tailConvolver, conv->_backgroundProcessingInput, conv->_tailOutput[0], conv->_tailOutput[1], conv->_tailBlockSize);
 #endif
 			}

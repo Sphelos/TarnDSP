@@ -4,6 +4,31 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
+## v0.6.0 — Modern FDN Reverb, Broadcast True-Peak Limiting, Binaural Externalization & Deep Engine Hardening
+
+### Better Sound & New Listening Modes
+- **Modern Room & Modern Hall Reverb (pinned to the top of Reverb):** Added a brand-new, smoother reverb engine using an 8-line feedback delay network with velvet-noise early diffusion and natural high-frequency damping. Compared to the older presets, tails decay smoothly without metallic ringing while using roughly 4× less memory (~204 KiB, loaded only when active). All classic presets stay untouched right below them.
+- **Broadcast-grade True-Peak Limiting (0 ms extra delay):** Upgraded the 3 ms lookahead limiter from simple cubic estimation to the official **ITU-R BS.1770-5** 48-tap 4× oversampling filter (vectorized on ARM64 NEON) and fixed a 2-sample alignment lag. Loud drums and high-frequency peaks that previously slipped past by up to 1.1 dB are now caught cleanly before reaching your DAC or Bluetooth AAC/LDAC encoder, with zero extra latency.
+- **Optional Out-of-Head Binaural Externalization (Crossfeed):** Added a new *Natural Externalization (Binaural Room)* mode in Crossfeed that pairs frontal headphone cues with a short ~50 ms diffuse room tail to gently move stereo sound slightly outside your head — completely optional and unloaded when not selected.
+
+### Faster, Smoother & More Reliable Playback
+- **Lighter CPU on modern phones (ARM64 NEON & smart caching):** Vectorized the 64-bit Parametric EQ stereo loop (and folded preamp gain directly into band 0 to skip a full buffer pass), vectorized the 16-band Gammatone Compander while removing expensive per-sample `hypotf`/`sqrtf` calls, and cached Dynamic Loudness filter math once volume settles — keeping live audio processing around ~1.1% CPU with zero underruns on real hardware.
+- **Clean, glitch-free audio thread:** Moved Ear Safety notification alerts, `SharedPreferences` flushes, and service notification updates off the high-priority audio thread, added explicit output-routing change monitoring on MediaProjection tracks, and capped Shizuku Submix's kernel pipe buffer so brief stalls can no longer queue hundreds of milliseconds of stale audio.
+- **Major crash, race & memory-safety fixes:** Rewrote the two-stage convolver's worker threading to fix cross-thread lock bugs and potential deadlocks, eliminated audio-thread data races and live buffer reallocations during normal playback, fixed a sample-rate buffer overflow in Dynamic Bass Boost caught by automated fuzz testing, fixed null-pointer edge cases in the convolver, and added 31+ missing bounds and null checks across the native JNI bridge.
+
+### Under the Hood (Build, Testing & Verification)
+- **Leaner native libraries:** Enabled ThinLTO, intra-library direct calls (`-Wl,-Bsymbolic-functions`), and hidden symbol visibility on the JNI wrapper and impulse toolbox (`libjdspimprestoolbox.so` dropped from 70 KB / 57 exports to 57 KB / 6 exports, and the wrapper no longer pulls in the toolbox on audio-only startup).
+- **Automated safety net (24/24 tests + Sanitizers + RTSan + Fuzzing):** Expanded the host DSP test suite from 18 to **24 automated tests**, added Clang Address/Undefined/Leak/Thread Sanitizer runs, added Clang RealtimeSanitizer (RTSan) to verify zero heap allocations during steady-state playback, added a `libFuzzer` stress harness (`tools/fuzz_dsp.cpp`), and created a one-command verification gate (`tools/verify_all.sh`) alongside tightened CI checks.
+
+### Papers & Standards Used
+- ITU-R Recommendation [*BS.1770-5 — Algorithms to measure audio programme loudness and true-peak audio level*](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en), Annex 2, International Telecommunication Union, Nov. 2023.
+- Gloria Dal Santo, Karolina Prawda, Sebastian J. Schlecht, and Vesa Välimäki, [*Differentiable Feedback Delay Network for Colorless Reverberation*](https://www.dafx.de/paper-archive/2023/DAFx23_paper_32.pdf), DAFx 2023.
+- Karolina Prawda, Sebastian J. Schlecht, and Vesa Välimäki, [*Multichannel Interleaved Velvet Noise*](https://dafx2020.mdw.ac.at/proceedings/papers/DAFx20in22_paper_28.pdf), DAFx 2022.
+- Jean-Marc Jot, Alexey Lukin, and Christopher Landschoot, [*Binaural Externalization Processing – from Stereo to Object-Based Audio*](https://aes.org/publications/elibrary-page/21939.pdf), AES 153rd Convention, 2022.
+- Patrick Nowak, Etienne Gerat, and Udo Zölzer, [*Externalization of Static Virtual Sound Sources using HRTFs Approximated by Parametric IIR Filters and Room Simulation*](https://www.hsu-hh.de/ant/wp-content/uploads/sites/699/2025/01/daga_2023_paper.pdf), DAGA 2023.
+
+---
+
 ## v0.5.6 — MediaProjection Double-Audio & Bluetooth Reconnect Fix
 
 ### MediaProjection Single-Stream Reliability (Android 15/16)

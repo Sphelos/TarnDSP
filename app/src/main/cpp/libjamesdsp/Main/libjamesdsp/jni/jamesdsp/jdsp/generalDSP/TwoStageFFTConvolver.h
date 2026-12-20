@@ -16,10 +16,10 @@ enum pt_state
 typedef struct
 {
 	enum pt_state state;
+	int thread_running;
 	pthread_cond_t work_cond;
-	pthread_mutex_t work_mtx;
 	pthread_cond_t boss_cond;
-	pthread_mutex_t boss_mtx;
+	pthread_mutex_t mtx;
 	FFTConvolver1x1 *_tailConvolver;
 	float *_backgroundProcessingInput;
 	float *_tailOutput;
@@ -28,10 +28,10 @@ typedef struct
 typedef struct
 {
 	enum pt_state state;
+	int thread_running;
 	pthread_cond_t work_cond;
-	pthread_mutex_t work_mtx;
 	pthread_cond_t boss_cond;
-	pthread_mutex_t boss_mtx;
+	pthread_mutex_t mtx;
 	FFTConvolver2x4x2 *_tailConvolver;
 	float *_backgroundProcessingInput[2];
 	float *_tailOutput[2];
@@ -40,10 +40,10 @@ typedef struct
 typedef struct
 {
 	enum pt_state state;
+	int thread_running;
 	pthread_cond_t work_cond;
-	pthread_mutex_t work_mtx;
 	pthread_cond_t boss_cond;
-	pthread_mutex_t boss_mtx;
+	pthread_mutex_t mtx;
 	FFTConvolver2x2 *_tailConvolver;
 	float *_backgroundProcessingInput[2];
 	float *_tailOutput[2];
@@ -52,10 +52,10 @@ typedef struct
 typedef struct
 {
 	enum pt_state state;
+	int thread_running;
 	pthread_cond_t work_cond;
-	pthread_mutex_t work_mtx;
 	pthread_cond_t boss_cond;
-	pthread_mutex_t boss_mtx;
+	pthread_mutex_t mtx;
 	FFTConvolver1x2 *_tailConvolver;
 	float *_backgroundProcessingInput;
 	float *_tailOutput[2];
