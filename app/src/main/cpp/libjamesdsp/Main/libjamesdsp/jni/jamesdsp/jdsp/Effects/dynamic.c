@@ -1254,40 +1254,70 @@ static inline void filter2(float *Zre, float *Zim, float *bRe, float *aRe, float
 }
 void HSHOSVF2nd(double gain, double overallGainDb, float *c1, float *c2, float *d0, float *d1, float *overallGain, double *trigo)
 {
+	*overallGain = (float)pow(10.0, overallGainDb / 20.0);
+	if (!isfinite(gain) || fabs(gain) < 1e-6)
+	{
+		*c1 = 0.0f;
+		*c2 = 0.0f;
+		*d0 = 1.0f;
+		*d1 = 1.0f;
+		return;
+	}
 	double GB = pow(10.0, ((1.0 / sqrt(2.0)) * gain / 20.0));
 	double G = pow(10.0, gain / 20.0);
-	*overallGain = (float)pow(10.0, overallGainDb / 20.0);
-	double gR;
-	if (fabs(gain) < 8.0 * DBL_EPSILON)
-		gR = 0;
-	else
-		gR = (G * G - GB * GB) / (GB * GB - 1);
+	double denom = GB * GB - 1.0;
+	double gR = (fabs(denom) > 1e-15) ? (G * G - GB * GB) / denom : 0.0;
+	if (!isfinite(gR) || gR <= 0.0)
+	{
+		*c1 = 0.0f;
+		*c2 = 0.0f;
+		*d0 = 1.0f;
+		*d1 = 1.0f;
+		return;
+	}
 	double ratOrd = sqrt(gR);
-	double ratRO = sqrt(sqrt(gR));
+	double ratRO = sqrt(ratOrd);
 	double gP1 = sqrt(G);
 	const double si = 0.70710678118654752440084436210485;
-	*c1 = (float)(2.0 - 2.0 * (trigo[1] - ratOrd) / (trigo[1] + ratOrd - 2.0 * ratRO * trigo[0] * si));
-	*c2 = (float)((ratRO * trigo[3]) / (ratRO * trigo[3] - si * trigo[2]));
-	*d0 = (float)((ratOrd + G * trigo[1] - 2.0 * gP1 * ratRO * trigo[0] * si) / (trigo[1] + ratOrd - 2.0 * ratRO * trigo[0] * si));
-	*d1 = (float)((ratRO * trigo[3] - gP1 * si * trigo[2]) / (ratRO * trigo[3] - si * trigo[2]));
+	double dA = trigo[1] + ratOrd - 2.0 * ratRO * trigo[0] * si;
+	double dB = ratRO * trigo[3] - si * trigo[2];
+	*c1 = (float)(2.0 - 2.0 * (trigo[1] - ratOrd) / dA);
+	*c2 = (float)((ratRO * trigo[3]) / dB);
+	*d0 = (float)((ratOrd + G * trigo[1] - 2.0 * gP1 * ratRO * trigo[0] * si) / dA);
+	*d1 = (float)((ratRO * trigo[3] - gP1 * si * trigo[2]) / dB);
 }
 void HSHOSVF2ndNoOverallGain(double gain, float *c1, float *c2, float *d0, float *d1, double *trigo)
 {
+	if (!isfinite(gain) || fabs(gain) < 1e-6)
+	{
+		*c1 = 0.0f;
+		*c2 = 0.0f;
+		*d0 = 1.0f;
+		*d1 = 1.0f;
+		return;
+	}
 	double GB = pow(10.0, ((1.0 / sqrt(2.0)) * gain / 20.0));
 	double G = pow(10.0, gain / 20.0);
-	double gR;
-	if (fabs(gain) < 8.0 * DBL_EPSILON)
-		gR = 0;
-	else
-		gR = (G * G - GB * GB) / (GB * GB - 1);
+	double denom = GB * GB - 1.0;
+	double gR = (fabs(denom) > 1e-15) ? (G * G - GB * GB) / denom : 0.0;
+	if (!isfinite(gR) || gR <= 0.0)
+	{
+		*c1 = 0.0f;
+		*c2 = 0.0f;
+		*d0 = 1.0f;
+		*d1 = 1.0f;
+		return;
+	}
 	double ratOrd = sqrt(gR);
-	double ratRO = sqrt(sqrt(gR));
+	double ratRO = sqrt(ratOrd);
 	double gP1 = sqrt(G);
 	const double si = 0.70710678118654752440084436210485;
-	*c1 = (float)(2.0 - 2.0 * (trigo[1] - ratOrd) / (trigo[1] + ratOrd - 2.0 * ratRO * trigo[0] * si));
-	*c2 = (float)((ratRO * trigo[3]) / (ratRO * trigo[3] - si * trigo[2]));
-	*d0 = (float)((ratOrd + G * trigo[1] - 2.0 * gP1 * ratRO * trigo[0] * si) / (trigo[1] + ratOrd - 2.0 * ratRO * trigo[0] * si));
-	*d1 = (float)((ratRO * trigo[3] - gP1 * si * trigo[2]) / (ratRO * trigo[3] - si * trigo[2]));
+	double dA = trigo[1] + ratOrd - 2.0 * ratRO * trigo[0] * si;
+	double dB = ratRO * trigo[3] - si * trigo[2];
+	*c1 = (float)(2.0 - 2.0 * (trigo[1] - ratOrd) / dA);
+	*c2 = (float)((ratRO * trigo[3]) / dB);
+	*d0 = (float)((ratOrd + G * trigo[1] - 2.0 * gP1 * ratRO * trigo[0] * si) / dA);
+	*d1 = (float)((ratRO * trigo[3] - gP1 * si * trigo[2]) / dB);
 }
 void HSHOSVF2ndPrecompute(double fs, double fc, double *trigo)
 {
@@ -1799,6 +1829,18 @@ void FFTCompanderInit(FFTCompander *cm, float fs, int tfresolution, unsigned int
 		linspace(ERBS, DYN_BANDS_GAMMATONE, freq2erb(fb_lowFreqHz), freq2erb(fb_highFreqHz));
 		memset(cm->Zre, 0, DYN_BANDS_GAMMATONE * 2 * sizeof(float));
 		memset(cm->Zim, 0, DYN_BANDS_GAMMATONE * 2 * sizeof(float));
+		memset(cm->z1_AL, 0, sizeof(cm->z1_AL));
+		memset(cm->z2_AL, 0, sizeof(cm->z2_AL));
+		memset(cm->z1_AR, 0, sizeof(cm->z1_AR));
+		memset(cm->z2_AR, 0, sizeof(cm->z2_AR));
+		memset(cm->diffGain, 0, sizeof(cm->diffGain));
+		memset(cm->oldBuf, 0, sizeof(cm->oldBuf));
+		memset(cm->d0step, 0, sizeof(cm->d0step));
+		memset(cm->d1step, 0, sizeof(cm->d1step));
+		memset(cm->c1step, 0, sizeof(cm->c1step));
+		memset(cm->c2step, 0, sizeof(cm->c2step));
+		cm->overallGainstep = 0.0f;
+		cm->updateIdx = 0;
 		for (i = 0; i < DYN_BANDS_GAMMATONE; i++)
 		{
 			cm->gmtFreq[i] = erb2freq(ERBS[i]);
