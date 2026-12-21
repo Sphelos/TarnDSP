@@ -2,7 +2,6 @@
 <resources>
     <!-- Internal -->
     <string name="key_first_boot" translatable="false">first_boot</string>
-    <string name="key_snooze_translation_notice" translatable="false">snooze_translation_notice</string>
     <string name="key_android15_screenrecord_restriction_seen" translatable="false">android15_screenrecord_restriction_seen</string>
     <string name="key_update_check_timeout" translatable="false">update_check_timeout</string>
     <string name="key_update_check_skip" translatable="false">update_check_skip</string>
@@ -49,6 +48,7 @@
     <string name="key_audioformat_processing" translatable="false">audioformat_processing</string>
     <string name="key_audioformat_enhanced_processing" translatable="false">audioformat_enhanced_processing</string>
     <string name="key_audioformat_optimization_benchmark" translatable="false">audioformat_optimization_benchmark</string>
+    <string name="key_audioformat_stability_tuner" translatable="false">audioformat_stability_tuner</string>
 
     <!-- Device profiles -->
     <string name="key_device_profiles_enable" translatable="false">device_profiles_enable</string>
@@ -71,7 +71,10 @@
     <string name="key_appearance_nav_hide" translatable="false">appearance_nav_hide</string>
     <string name="key_appearance_show_icons" translatable="false">appearance_show_icons</string>
     <string name="key_appearance_mono_font" translatable="false">appearance_mono_font</string>
+    <string name="key_appearance_high_clarity" translatable="false">appearance_high_clarity</string>
+    <string name="key_appearance_active_first_sort" translatable="false">appearance_active_first_sort</string>
     <string name="key_appearance_advanced_mode" translatable="false">appearance_advanced_mode</string>
+    <string name="key_appearance_hidden_cards" translatable="false">appearance_hidden_cards</string>
 
     <!-- In-App Live HUD & Notification Monitor -->
     <string name="key_hud_enable" translatable="false">hud_enable</string>
@@ -107,7 +110,7 @@
     <string name="key_credits_build_info" translatable="false">credits_build_info</string>
     <string name="key_credits_check_update" translatable="false">credits_check_update</string>
     <string name="key_credits_changelog" translatable="false">credits_changelog</string>
-    <string name="key_credits_google_play" translatable="false">credits_google_play</string>
+    <string name="key_credits_feedback" translatable="false">credits_feedback</string>
     <string name="key_audioformat_enhanced_processing_info" translatable="false">audioformat_enhanced_processing_info</string>
     <string name="key_audioformat_optimization_refresh" translatable="false">audioformat_optimization_refresh</string>
     <string name="key_audioformat_bypass_games" translatable="false">audioformat_bypass_games</string>

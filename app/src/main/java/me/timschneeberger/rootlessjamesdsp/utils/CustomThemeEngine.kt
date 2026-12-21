@@ -34,6 +34,24 @@ object CustomThemeEngine {
         val canvasHex: String,
     )
 
+    val CURATED_PRESETS: List<CustomPalette> = listOf(
+        CustomPalette("Studio Amber", "#D9945E", "#88A89A", "#101214"),
+        CustomPalette("Warm Paper", "#B86B35", "#5B7A6F", "#F4EFE6"),
+        CustomPalette("High-Contrast Slate", "#60A5FA", "#94A3B8", "#0D1117"),
+        CustomPalette("Calm Sage", "#7FA88E", "#A89B7F", "#141917"),
+    )
+
+    fun curatedPreset(id: String): CustomPalette? {
+        val index = when (id.trim().lowercase(java.util.Locale.ROOT)) {
+            "studio_amber" -> 0
+            "warm_paper" -> 1
+            "high_contrast_slate" -> 2
+            "calm_sage" -> 3
+            else -> return null
+        }
+        return CURATED_PRESETS[index]
+    }
+
     fun parseHexSafe(hex: String?, @ColorInt fallback: Int): Int {
         if (hex.isNullOrBlank()) return fallback
         val clean = hex.trim().let { if (it.startsWith("#")) it else "#$it" }

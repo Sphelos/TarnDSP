@@ -12,6 +12,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingTop="68dp"
         tools:ignore="SpeakableTextPresentCheck">
 
         <LinearLayout
@@ -20,7 +22,7 @@
             android:layout_marginHorizontal="14dp"
             android:orientation="vertical"
             android:paddingTop="4dp"
-            android:paddingBottom="16dp">
+            android:paddingBottom="136dp">
 
             <!-- Whisper-quiet studio telemetry strip -->
             <com.google.android.material.card.MaterialCardView
@@ -224,147 +226,7 @@
             </com.google.android.material.card.MaterialCardView>
 
             <!-- Separate Angular Tile: Effect Groups (Option 3 — Unified Switch Bank) -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="6dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="11dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/turbo_mono"
-                            android:letterSpacing="0.12"
-                            android:text="@string/dsp_groups_tile_label"
-                            android:textAllCaps="true"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="9.5sp" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="@font/turbo_mono"
-                            android:letterSpacing="0.12"
-                            android:text="@string/dsp_groups_tile_tag"
-                            android:textAllCaps="true"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="9.5sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/dsp_category_bank"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:background="@drawable/bg_switch_bank"
-                        android:clipToOutline="true"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/seg_cat_all"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_all"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/seg_cat_dynamics"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_dyn"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/seg_cat_tone"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_eq"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/seg_cat_space"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_spc"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/seg_cat_studio"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_lab"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <View
-                            android:layout_width="2.5dp"
-                            android:layout_height="match_parent"
-                            android:layout_marginEnd="8dp"
-                            android:background="?attr/colorPrimary" />
-
-                        <TextView
-                            android:id="@+id/cat_readout_text"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:fontFamily="@font/turbo_mono"
-                            android:maxLines="2"
-                            android:paddingVertical="3dp"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="10.5sp"
-                            tools:text="All modules · Full DSP chain" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
             <!-- Separate Angular Tile: Profiles Pad Matrix (Option 2 — Wraps & Draggable to Sort) -->
             <com.google.android.material.card.MaterialCardView
@@ -466,6 +328,28 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    android:id="@+id/section_header_active"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="4dp"
+                    android:paddingTop="4dp"
+                    android:text="@string/dsp_section_active"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorPrimary"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/section_header_inactive"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="4dp"
+                    android:paddingTop="4dp"
+                    android:text="@string/dsp_section_inactive"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:visibility="gone" />
 
                 <!-- Group 1: Output & dynamics -->
                 <TextView
@@ -701,10 +585,6 @@
                         android:text="@string/easy_mode_footer_action" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="92dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

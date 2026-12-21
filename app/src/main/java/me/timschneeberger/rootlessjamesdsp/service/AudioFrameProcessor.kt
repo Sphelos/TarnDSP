@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import me.timschneeberger.rootlessjamesdsp.interop.JamesDspLocalEngine
 import me.timschneeberger.rootlessjamesdsp.model.preference.AudioEncoding
+import me.timschneeberger.rootlessjamesdsp.utils.AudioStabilityMonitor
 import me.timschneeberger.rootlessjamesdsp.utils.EarSafetyManager
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -96,6 +97,8 @@ internal class AudioFrameProcessor(
         }
 
         val needWet = !curBypass || bypassFadeRemaining > 0
+        val measureLoad = AudioStabilityMonitor.isRunning
+        val dspStartNanos = if (measureLoad) System.nanoTime() else 0L
         val processed = if (needWet) {
             if (encoding == AudioEncoding.PcmShort) {
                 engine.processInt16Direct(inBuf, outBuf, framesRead, forceProcess = true)
@@ -104,6 +107,15 @@ internal class AudioFrameProcessor(
             }
         } else {
             false
+        }
+        if (measureLoad) {
+            if (processed) {
+                val dspNanos = System.nanoTime() - dspStartNanos
+                val blockBudgetNanos = ((framesRead.toDouble() / sampleRateHz) * 1_000_000_000.0).toLong()
+                AudioStabilityMonitor.recordActiveBlock(dspNanos, blockBudgetNanos)
+            } else {
+                AudioStabilityMonitor.recordSilentBlock()
+            }
         }
         lastProcessedWet = processed
 

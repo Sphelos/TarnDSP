@@ -250,8 +250,8 @@ void EarSafetyProcess(JamesDSPLib *jdsp, size_t n)
 			yR = aWeightBiquadTick(b1, yR, 1);
 			yR = aWeightBiquadTick(b2, yR, 1);
 
-			/* Stereo sine-referenced power: full-scale 1 kHz stereo sine -> p = 1.0 (0 dBFS) */
-			const double p = yL * yL + yR * yR;
+			/* Worst-ear sine-referenced power: full-scale 1 kHz stereo or hard-panned sine -> p = 1.0 (0 dBFS) */
+			const double p = 2.0 * fmax(yL * yL, yR * yR);
 			fastP += fastAlpha * (p - fastP);
 			slowP += slowAlpha * (p - slowP);
 		}

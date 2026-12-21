@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.preference.ListPreference
 import androidx.preference.Preference
+import androidx.preference.TwoStatePreference
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.model.preference.AppTheme
 import me.timschneeberger.rootlessjamesdsp.model.preference.ThemeMode
@@ -21,6 +22,8 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
     private val themeMode by lazy { findPreference<ListPreference>(getString(R.string.key_appearance_theme_mode)) }
     private val amoledMode by lazy { findPreference<Preference>(getString(R.string.key_appearance_pure_black)) }
     private val appTheme by lazy { findPreference<ThemesPreference>(getString(R.string.key_appearance_app_theme)) }
+    private val highClarity by lazy { findPreference<Preference>(getString(R.string.key_appearance_high_clarity)) }
+    private val monoFont by lazy { findPreference<Preference>(getString(R.string.key_appearance_mono_font)) }
     private val customEdit by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_edit)) }
     private val bgTexture by lazy { findPreference<TexturesPreference>(getString(R.string.key_appearance_bg_texture)) }
     private val bgTextureIntensity by lazy { findPreference<ListPreference>(getString(R.string.key_appearance_bg_texture_intensity)) }
@@ -39,6 +42,28 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (!isAdded) return
+        if (key == getString(R.string.key_appearance_high_clarity) &&
+            prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)
+        ) {
+            if (prefsApp.get<Boolean>(R.string.key_appearance_mono_font)) {
+                prefsApp.set(R.string.key_appearance_mono_font, false)
+            }
+            (monoFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+        } else if (key == getString(R.string.key_appearance_mono_font) &&
+            prefsApp.get<Boolean>(R.string.key_appearance_mono_font)
+        ) {
+            if (prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)) {
+                prefsApp.set(R.string.key_appearance_high_clarity, false)
+            }
+            (highClarity as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+        }
+        if (key == getString(R.string.key_custom_theme_saved_presets) ||
+            key == getString(R.string.key_custom_theme_accent) ||
+            key == getString(R.string.key_custom_theme_secondary) ||
+            key == getString(R.string.key_custom_theme_canvas)
+        ) {
+            updateCustomPaletteSummary()
+        }
         if (key == getString(R.string.key_appearance_bg_texture) ||
             key == getString(R.string.key_appearance_bg_texture_intensity) ||
             key == getString(R.string.key_appearance_bg_texture_seed) ||
@@ -85,6 +110,14 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
                 updateTextureSeedSummary()
                 bgTexture?.refreshPreviews()
             }
+            true
+        }
+        highClarity?.setOnPreferenceChangeListener { _, newValue ->
+            if (newValue == true) prefsApp.set(R.string.key_appearance_mono_font, false)
+            true
+        }
+        monoFont?.setOnPreferenceChangeListener { _, newValue ->
+            if (newValue == true) prefsApp.set(R.string.key_appearance_high_clarity, false)
             true
         }
 

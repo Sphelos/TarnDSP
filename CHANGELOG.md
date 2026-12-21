@@ -4,6 +4,34 @@ A fast, battery-friendly, Android 15/16–ready fork of [ThePBone/RootlessJamesD
 
 ---
 
+## v0.7.0 (In Progress — On Hold / Unreleased)
+
+### Home Screen and Everyday Controls
+- **Combined frosted glass dock:** Put the five DSP category keys above the Settings, Power, and More buttons in one translucent dock with a fine outline.
+- **Floating frosted glass top capsule:** Replaced the solid top title bar with a matching frosted glass header capsule (showing a live status dot, sample rate, and active effect count) over a seamless status-bar fade that keeps your clock and notifications crisp with zero background bleed or text ghosting. Scrolling down smoothly rolls and fades the capsule away for extra reading room, scrolling back up or switching categories glides it right back, and tapping it scrolls smoothly back to the top.
+- **Familiar DSP cards with active-first A–Z sorting & hideable effects:** Kept the regular TarnDSP preference cards while floating enabled effects to the top in alphabetical order under clear Active and Inactive sections. Open the bottom dock's 3-dot menu (`Visible effects…`) to hide effects you never use (their settings stay saved, and you can restore them anytime).
+- **Refreshed v0.7.0 onboarding:** Modernized the first-launch wizard with edge-to-edge safe spacing, a live palette + reading-font picker right on the welcome screen, accurate Easy vs. Full Studio lists, and a calm Normal Mode vs. Shizuku Submix guide replacing the old scary limitations wall.
+- **Smoother touch feedback & Settings navigation:** Tightened the short press animations on DSP controls and the home dock, and fixed an overlapping glitch when switching between Settings screens.
+
+### Clearer Reading and More Useful Tools
+- **High-clarity font:** Added Atkinson Hyperlegible with wider letter spacing and steadier numeric alignment. It can be switched on beside the existing full monospace option, and the two choices turn each other off.
+- **Four ready-made studio palettes:** Studio Amber, Warm Paper, High-Contrast Slate, and Calm Sage are available beside saved palettes. Warm Paper can be previewed in light mode from the UI Lab.
+- **Real-world stability and buffer tuner:** Added a 30-second listening test that watches live playback under normal use (with a zero-allocation load histogram so even tiny 128-sample buffers never miss early CPU spikes), distinguishes low-latency Bluetooth LE Audio (LC3 / Auracast) from classic Bluetooth, and suggests a safe buffer size in plain English.
+- **Send feedback & cleaner About screen:** Reorganized About so Version, Send feedback, and a combined Updates & what's new row sit right at the top. Feedback starts with device details turned off, lets you preview the exact JSON before sending, and scrubs personal tokens, paths, and Bluetooth addresses on your phone and again at the collector.
+- **Translation cleanup:** Updated the contribution link to point to TarnDSP pull requests, removed the old Crowdin banner, fixed broken Korean and Thai formatting strings, and stripped over 1,000 orphaned translation entries left over from upstream.
+
+### Faster Startup, Smoother Scrolling & Stronger Reliability
+- **Snappier cold start & smaller app footprint:** Dropped `kotlin-reflect` (~16% fewer classes in the app), moved procedural background texture rendering off the first frame onto a background thread, switched WorkManager and unused Device Profile routing to load only when needed, cached Settings info lookups, and eliminated idle foreground polling timers when the engine is stopped.
+- **Lighter frosted glass scrolling:** Stopped the top and bottom frosted glass capsules from redundantly redrawing on stationary taps or duplicate scroll events, cutting scroll-time redraw work noticeably on 90/120 Hz screens.
+- **Audio & DSP edge-case fixes:** Guarded the True-Peak Limiter, Modern FDN Reverb, and Binaural Externalization against bad floating-point (`NaN`/`Inf`) samples so a glitchy input can never permanently mute playback; eliminated a `44.1 kHz` delay resonance in Binaural Externalization; balanced mono excitation across all 8 Modern Reverb lines; switched Ear Safety to track the louder ear instead of averaging both; rolled daily sound dose over at local midnight instead of UTC; fixed muted volume (`0`) accidentally triggering max loudness boost and over-counting Ear Safety; reset per-headphone Ear Safety limits cleanly when switching to an uncalibrated headset; and added Bluetooth LE Audio Auracast and Hearing Aid route support.
+- **Harder crash, security & Bluetooth resilience:** Fixed a background-thread crash when importing presets/IRs, fixed zombie foreground services after `AudioTrack.ERROR_DEAD_OBJECT` on Bluetooth flaps, synchronized audio session tracking during route changes, bounded `audio_flinger` dump reads so a stalled system service cannot wedge the stream guard, hardened in-app updates (HTTPS GitHub host allowlist, 150 MB cap, SHA-256 verification, package check, and working download cancellation), blocked path traversal in preset/backup/file imports and Shizuku file helpers, and hardened the Cloudflare crash/feedback collector against replay and oversized-stream edge cases.
+
+### Under the Hood (Restructuring & Cleanup)
+- **Removed dead legacy root & plugin code:** Deleted 17 unused upstream files (including the unused `root` service, remote engine, and orphaned menus/drawables), aligned Coroutines/Retrofit versions, kept pre-compressed `.flac`/`.gz` assets uncompressed inside the APK, and added automated JVM unit tests to CI and `tools/verify_all.sh`.
+- **Faster local UI iteration (`uiLab`):** Added a non-debug `uiLab` build and `tools/ui_lab.sh` helper for live theme, palette, typography, texture, and verdict previews on connected devices (strictly disabled in release and debug builds).
+
+---
+
 ## v0.6.0 — Modern FDN Reverb, Broadcast True-Peak Limiting, Binaural Externalization & Deep Engine Hardening
 
 ### Better Sound & New Listening Modes

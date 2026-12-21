@@ -17,6 +17,8 @@ import android.view.View
 import androidx.annotation.ColorInt
 import androidx.annotation.StringRes
 import androidx.core.graphics.ColorUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
@@ -70,7 +72,24 @@ object SurfaceTextureEngine {
         }
     }
 
-    private val tileCache = LruCache<String, Bitmap>(20)
+    private const val MAX_TILE_CACHE_BYTES = 1536 * 1024 // ~1.5 MB (up to 6x 256x256 ARGB_8888 tiles)
+
+    private val tileCache = object : LruCache<String, Bitmap>(MAX_TILE_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+
+    class BackgroundSpec internal constructor(
+        val bgColor: Int,
+        internal val style: Style,
+        internal val intensity: Intensity,
+        internal val seed: Int,
+        internal val contrastColor: Int,
+        internal val isDarkBg: Boolean,
+        internal val isPureBlack: Boolean,
+        internal val cacheKey: String,
+        internal val tileScale: Float,
+        internal val filterBitmap: Boolean,
+    )
 
     fun currentStyle(prefs: Preferences.App): Style =
         Style.fromPref(prefs.get<String>(R.string.key_appearance_bg_texture))
@@ -129,6 +148,46 @@ object SurfaceTextureEngine {
         isPreview = true,
     )
 
+    fun resolveBackgroundColor(context: Context): Int =
+        context.resolveColorAttribute(android.R.attr.colorBackground)
+
+    fun resolveBackgroundSpec(
+        context: Context,
+        prefs: Preferences.App,
+    ): BackgroundSpec = resolveSpec(
+        context = context,
+        style = currentStyle(prefs),
+        intensity = currentIntensity(prefs),
+        seed = currentSeed(prefs),
+        isPreview = false,
+    )
+
+    fun getCachedDrawable(spec: BackgroundSpec): Drawable? {
+        if (spec.style == Style.NONE) {
+            return ColorDrawable(spec.bgColor)
+        }
+        val tile = tileCache.get(spec.cacheKey) ?: return null
+        return TiledTextureDrawable(tile, spec.tileScale, spec.filterBitmap)
+    }
+
+    suspend fun generateDrawableAsync(spec: BackgroundSpec): Drawable {
+        getCachedDrawable(spec)?.let { return it }
+        val tile = withContext(Dispatchers.Default) {
+            tileCache.get(spec.cacheKey) ?: generateTile(
+                style = spec.style,
+                intensity = spec.intensity,
+                seed = spec.seed,
+                bgColor = spec.bgColor,
+                contrastColor = spec.contrastColor,
+                isDarkBg = spec.isDarkBg,
+                isPureBlack = spec.isPureBlack,
+            ).also {
+                tileCache.put(spec.cacheKey, it)
+            }
+        }
+        return TiledTextureDrawable(tile, spec.tileScale, spec.filterBitmap)
+    }
+
     fun createDrawableForStyle(
         context: Context,
         style: Style,
@@ -136,9 +195,51 @@ object SurfaceTextureEngine {
         seed: Int = 0,
         isPreview: Boolean = false,
     ): Drawable {
-        val bgColor = context.resolveColorAttribute(android.R.attr.colorBackground)
+        val spec = resolveSpec(
+            context = context,
+            style = style,
+            intensity = intensity,
+            seed = seed,
+            isPreview = isPreview,
+        )
+        if (spec.style == Style.NONE) {
+            return ColorDrawable(spec.bgColor)
+        }
+        val tile = tileCache.get(spec.cacheKey) ?: generateTile(
+            style = spec.style,
+            intensity = spec.intensity,
+            seed = spec.seed,
+            bgColor = spec.bgColor,
+            contrastColor = spec.contrastColor,
+            isDarkBg = spec.isDarkBg,
+            isPureBlack = spec.isPureBlack,
+        ).also {
+            tileCache.put(spec.cacheKey, it)
+        }
+        return TiledTextureDrawable(tile, spec.tileScale, spec.filterBitmap)
+    }
+
+    private fun resolveSpec(
+        context: Context,
+        style: Style,
+        intensity: Intensity,
+        seed: Int,
+        isPreview: Boolean,
+    ): BackgroundSpec {
+        val bgColor = resolveBackgroundColor(context)
         if (style == Style.NONE) {
-            return ColorDrawable(bgColor)
+            return BackgroundSpec(
+                bgColor = bgColor,
+                style = style,
+                intensity = intensity,
+                seed = seed,
+                contrastColor = bgColor,
+                isDarkBg = false,
+                isPureBlack = false,
+                cacheKey = "",
+                tileScale = 1.0f,
+                filterBitmap = false,
+            )
         }
         val primaryColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
         val onBgColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorOnBackground)
@@ -155,17 +256,6 @@ object SurfaceTextureEngine {
         }
 
         val key = "${style.prefValue}|${intensity.prefValue}|$seed|$bgColor|$contrastColor"
-        val tile = tileCache.get(key) ?: generateTile(
-            style = style,
-            intensity = intensity,
-            seed = seed,
-            bgColor = bgColor,
-            contrastColor = contrastColor,
-            isDarkBg = isDarkBg,
-            isPureBlack = isPureBlack,
-        ).also {
-            tileCache.put(key, it)
-        }
 
         // Normalize physical pattern size to screen density (2.5x baseline) so textures look crisp on
         // 440+ ppi phones and tablets alike without moire or microscopic dots.
@@ -203,7 +293,18 @@ object SurfaceTextureEngine {
         }
 
         val filterBitmap = style != Style.FILM
-        return TiledTextureDrawable(tile, tileScale, filterBitmap)
+        return BackgroundSpec(
+            bgColor = bgColor,
+            style = style,
+            intensity = intensity,
+            seed = seed,
+            contrastColor = contrastColor,
+            isDarkBg = isDarkBg,
+            isPureBlack = isPureBlack,
+            cacheKey = key,
+            tileScale = tileScale,
+            filterBitmap = filterBitmap,
+        )
     }
 
     fun applyToView(view: View?, prefs: Preferences.App) {

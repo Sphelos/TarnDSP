@@ -80,6 +80,20 @@
             app:iconSpaceReserved="false" />
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_active_first_sort"
+            android:defaultValue="@bool/default_appearance_active_first_sort"
+            android:title="@string/appearance_active_first_sort"
+            android:summary="@string/appearance_active_first_sort_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_high_clarity"
+            android:defaultValue="@bool/default_appearance_high_clarity"
+            android:title="@string/appearance_high_clarity"
+            android:summary="@string/appearance_high_clarity_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
             android:key="@string/key_appearance_mono_font"
             android:defaultValue="@bool/default_appearance_mono_font"
             android:title="@string/appearance_mono_font"

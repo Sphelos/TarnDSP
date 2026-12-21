@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.MainActivity
 import me.timschneeberger.rootlessjamesdsp.utils.notifications.Notifications
+import java.time.LocalDate
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -122,7 +123,7 @@ object EarSafetyManager {
         )
     }
 
-    private fun epochDayNow(): Long = System.currentTimeMillis() / 86_400_000L
+    private fun epochDayNow(): Long = LocalDate.now().toEpochDay()
 
     private fun readPersistedState(context: Context, today: Long): LoadedState = synchronized(spLock) {
         val sp = context.getSharedPreferences(PREF_DOSE_STORE, Context.MODE_PRIVATE)

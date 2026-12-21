@@ -232,23 +232,25 @@ object LegacyImportManager : KoinComponent {
             val targetFolder = File(context.cacheDir, "selective_import_${System.currentTimeMillis()}")
             targetFolder.mkdirs()
 
-            val input = context.contentResolver.openInputStream(uri)
+            val rawInput = context.contentResolver.openInputStream(uri)
                 ?: throw IllegalStateException("Could not open selected file")
 
-            input.source().gzip().buffer().inputStream().use { stream ->
-                val metadata = Tar.Reader(stream) { name ->
-                    (name.contains("dsp_") && name.endsWith(".xml")) ||
-                        name.startsWith("profiles/") ||
-                        FileLibraryPreference.types.any {
-                            name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) }
-                        }
-                }.extract(targetFolder)
+            rawInput.use { input ->
+                input.source().gzip().buffer().inputStream().use { stream ->
+                    val metadata = Tar.Reader(stream) { name ->
+                        (name.contains("dsp_") && name.endsWith(".xml")) ||
+                            name.startsWith("profiles/") ||
+                            FileLibraryPreference.types.any {
+                                name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) }
+                            }
+                    }.extract(targetFolder)
 
-                if (metadata == null) {
-                    targetFolder.deleteRecursively()
-                    throw UnsupportedOperationException(
-                        context.getString(R.string.backup_restore_error_format)
-                    )
+                    if (metadata == null) {
+                        targetFolder.deleteRecursively()
+                        throw UnsupportedOperationException(
+                            context.getString(R.string.backup_restore_error_format)
+                        )
+                    }
                 }
             }
 

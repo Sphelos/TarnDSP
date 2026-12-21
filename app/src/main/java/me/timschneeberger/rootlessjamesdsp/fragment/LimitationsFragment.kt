@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import com.google.android.material.transition.MaterialSharedAxis
 import me.timschneeberger.rootlessjamesdsp.databinding.OnboardingPage2Binding
@@ -24,11 +23,9 @@ class LimitationsFragment : Fragment() {
         viewGroup: ViewGroup?,
         bundle: Bundle?
     ): View {
-        val padding = 16.dpToPx
+        val padding = 8.dpToPx
         binding = OnboardingPage2Binding.inflate(layoutInflater, viewGroup, false)
         binding.root.setPadding(padding, 0, padding, padding)
-        binding.header.isVisible = false
-        binding.notice.isVisible = false
         return binding.root
     }
 }

@@ -118,7 +118,12 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
         const val META_MIN_VERSION_CODE = "min_version_code" /* version 3+ */
 
         private fun currentPath(ctx: Context) = File(ctx.applicationInfo.dataDir + "/shared_prefs")
-        private fun isKnownEntry(n: String) = (n.startsWith("dsp_") && n.endsWith("xml")) || n == FILE_LIVEPROG
+        private fun isKnownEntry(n: String): Boolean {
+            if (n.contains("..") || n.startsWith("/") || n.startsWith("\\") || n.contains("/") || n.contains("\\")) {
+                return false
+            }
+            return (n.startsWith("dsp_") && n.endsWith("xml")) || n == FILE_LIVEPROG
+        }
 
         fun validate(inputStream: InputStream) = Tar.Reader(inputStream, ::isKnownEntry).validate()
 
@@ -205,18 +210,43 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
             if (!xmlFile.exists())
                 return null
             try {
-                val factory = DocumentBuilderFactory.newInstance()
+                val extRoot = ctx.getExternalFilesDir(null) ?: return null
+                val liveprogDir = File(extRoot, "Liveprog").canonicalFile
+                val liveprogPrefix = liveprogDir.path + File.separator
+                val factory = DocumentBuilderFactory.newInstance().apply {
+                    try {
+                        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                    } catch (e: Exception) {
+                        Timber.w(e, "disallow-doctype-decl unavailable")
+                    }
+                    try {
+                        setFeature("http://xml.org/sax/features/external-general-entities", false)
+                    } catch (_: Exception) {}
+                    try {
+                        setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+                    } catch (_: Exception) {}
+                    try {
+                        setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+                    } catch (_: Exception) {}
+                    isXIncludeAware = false
+                    isExpandEntityReferences = false
+                }
                 val builder = factory.newDocumentBuilder()
-                val doc = builder.parse(FileInputStream(xmlFile))
+                val doc = FileInputStream(xmlFile).use { builder.parse(it) }
                 val nodes = doc.getElementsByTagName("string")
 
                 for(i in 0 until nodes.length) {
                     val node = nodes.item(i)
-                    if(node.attributes.getNamedItem("name").nodeValue ==
-                        ctx.getString(R.string.key_liveprog_file)) {
-                        return node.textContent.let {
-                            ctx.getExternalFilesDir(null)!!.absolutePath + "/" + it
-                        }.also {
+                    val nameAttr = node.attributes?.getNamedItem("name")?.nodeValue
+                    if (nameAttr == ctx.getString(R.string.key_liveprog_file)) {
+                        val rel = node.textContent?.trim().orEmpty()
+                        if (rel.isEmpty()) return null
+                        val resolved = File(extRoot, rel).canonicalFile
+                        if (!resolved.path.startsWith(liveprogPrefix)) {
+                            Timber.w("Blocked out-of-bounds liveprog script path: $rel")
+                            return null
+                        }
+                        return resolved.absolutePath.also {
                             Timber.d("Found liveprog file path: $it")
                         }
                     }

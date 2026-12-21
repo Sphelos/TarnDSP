@@ -167,12 +167,9 @@
     <string name="onboarding_next">Lanjut</string>
     <string name="onboarding_finish">Selesai</string>
     <string name="onboarding_greeting">Selamat datang di RootlessJamesDSP!</string>
-    <string name="onboarding_caption">Asisten membantu anda menyetel aplikasi ini.</string>
     <string name="onboarding_warning">Saat ini, aplikasi masih dalam tahap pengembangan. Perlu diketahui aplikasi mungkin tidak berjalan dengan baik karena menggunakan API Android yang dirancang untuk tidak digunakan oleh pihak ketiga.</string>
     <string name="onboarding_fix_permissions_title">Tindakan pengguna diperlukan</string>
     <string name="onboarding_fix_permissions">Izin yang dibutuhkan aplikasi dicabut oleh sistem atau anda.\nUntuk memastikan aplikasi berjalan dengan baik, anda harus memberi izin kembali.\n\nUlangi Setup Wizard untuk memberi izin yang dibutuhkan.</string>
-    <string name="onboarding_limitations_title">Batasan</string>
-    <string name="onboarding_limitations_unstable">Penting! Baca catatan sebelum melanjutkan.</string>
     <string name="onboarding_methods_title">Pilih metode pengaturan</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -183,12 +180,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF Untuk pengguna ahli\n\u25CF Dibutuhkan kabel USB dan Komputer\n\u25CF Mendukung Android 10+</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF Disarankan\n\u25CF Tidak membutuhkan komputer\n\u25CF Mendukung semua versi android</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF Disarankan, jika tidak ada root\n\u25CF Tidak membutuhkan komputer\n\u25CF Hanya untuk Android 11+</string>
-    <string name="onboarding_methods_root_adb">\u25CF Untuk pengguna ahli\n\u25CF Dibutuhkan kabel USB dan Komputer\n\u25CF Mendukung Semua versi android</string>
-    <string name="onboarding_root_shell_fail_title">Tidak ada akses root</string>
-    <string name="onboarding_root_shell_fail">Akses root tidak tersedia, gunakan metode lainnya.</string>
-    <string name="onboarding_root_shell_fail_unknown">Gagal memberi izin via root, gunakan metode lainnya.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">Enhanced processing sedang disiapkan</string>
     <string name="onboarding_adb_shizuku_title">Shizuku setup</string>
     <string name="onboarding_adb_adb_title">ADB setup</string>
     <string name="onboarding_adb_caption">Aplikasi membutuhkan izin khusus untuk memperoleh audio policy perangkat. Ikuti instruksi berikut ini.</string>
@@ -210,14 +201,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">Izinkan aplikasi mengakses Shizuku. Anda harus membuka pengelola izin Shizuku untuk memberi izin secara manual jika anda menolak permintaan sebelumnya dan pop-up tidak muncul lagi.</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">Shizuku gagal memberi izin ADB</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">Tunggu beberapa saat dan coba lagi. Jika masih tidak bisa, coba cara alternatif.</string>
-    <string name="onboarding_adb_dump_not_granted_title">Izin belum diberikan</string>
-    <string name="onboarding_adb_dump_not_granted">Ikuti instruksi dan coba lagi. Akses ADB belum di setel dengan benar.</string>
     <string name="onboarding_adb_manual_step1">Lihat pengaturan pengembang android dan aktifkan Debugging USB. Anda dapat membuka opsi ini dengan mengetuk build number pada tentang ponsel beberapa kali.</string>
     <string name="onboarding_adb_manual_step2">Buka https://app.webadb.com di browser komputer anda (bekerja dengan baik di Chrome) dan sambungkan perangkat dengan komputer.</string>
     <string name="onboarding_adb_manual_step3">Tambahkan dan sambungkan perangkat USB ke WebADB.</string>
     <string name="onboarding_adb_manual_step4">Pergi ke \'Interactive Shell\' dan jalankan perintah berikut: \'pm grant %s android.permission.DUMP\'</string>
     <string name="onboarding_adb_manual_step5">Tekan \'Berikutnya\' untuk melanjutkan.</string>
-    <string name="onboarding_adb_manual_step5b">(Opsional) Anda bisa melewati permintaan izin penangkapan audio dengan menjalankan perintah berikut: \'appops set %s PROJECT_MEDIA allow\'</string>
     <string name="onboarding_adb_manual_step5c">(Opsional) Sebagai tambahan langkah sebelumnya, anda dapat mengaktifkan fitur auto-start dengan mengetik perintah berikut: appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
     <string name="onboarding_adb_manual_step1_button">Buka pengaturan pengembang</string>
     <string name="onboarding_perm_title">Izin lainnya</string>
@@ -265,7 +253,6 @@
     <string name="session_loss_ignore_on">Jangan lakukan apapun (dapat menyebabkan duplikasi suara)</string>
     <string name="session_loss_ignore_warning">Mengaktifkan opsi ini dapat menyebabkan duplikasi suara saat audio effect lain mengambil kendali sesi audio.\nBiarkan opsi ini tetap aktif kecuali anda mengalami kehilangan sesi palsu.</string>
     <string name="audio_format_header">Pemrosesan audio</string>
-    <string name="audio_format_section_header">Format audio pilihan</string>
     <string name="audio_format_processing_header">Pemroses audio idle</string>
     <string name="audio_format_processing_legacy">Mode Legacy</string>
     <string name="audio_format_processing_legacy_on">Sandingkan secara global ke sesi 0 (usang)</string>
@@ -275,24 +262,17 @@
     <string name="audio_format_enhanced_processing_off">Pemrosesan yang ditingkatkan nonaktif</string>
     <string name="audio_format_enhanced_processing_info_title">Apa itu Pemrosesan yang ditingkatkan?</string>
     <string name="audio_format_enhanced_processing_info">Tap untuk melihat rincian</string>
-    <string name="audio_format_enhanced_processing_info_content">Saat Pemrosesan Ditingkatkan diaktifkan, anda bisa memilih aplikasi yang ingin dikecualikan dari JamesDSP. Gunakan 3-dot menu di pojok bawah dan pilih \'Aplikasi Dikecualikan\' untuk mengakses fitur ini.\n\nSaat Mode Legacy dinonaktifkan, JamesDSP bergantung pada aplikasi media yang mengirim System Broadcast saat mereka memulai pemutaran suara. Ini merupakan sebuah kelebihan dari Mode Legacy karena setiap aplikasi mendapat effect engine JamesDSP masing-masing untuk setiap aplikasi, yang memungkinkan kontrol lebih halus. Jika tidak, Mode Legacy akan diaktifkan dan semua aplikasi akan berbagi satu processing engine, yang sudah usang dan seharusnya tidak digunakan lagi menurut Android. \n\nSayangnya, tidak semua aplikasi media melakukannya dengan benar. Oleh karena itu, mode ini tidak bekerja dengan baik saat Mode Legacy dinonaktifkan. Untuk memperbaiki ini, anda bisa mengaktifkan Pemrosesan Ditingkatkan. Daripada bergantung pada system broadcast, JamesDSP akan memindai sesi media baru secara aktif dan memungkinkan dukungan pada aplikasi media yang tidak kooperatif.</string>
-    <string name="audio_format_media_apps_need_restart">Anda harus memuat ulang semua aplikasi media setelah mengubah pengaturan ini untuk melanjutkan.</string>
-    <string name="audio_format_summary">Pengodean audio pilihan, ukuran buffer</string>
-    <string name="audio_format_summary_root">Mode Legacy, pemrosesan yang ditingkatkan</string>
-    <string name="audio_format_summary_plugin">Optimasi Convolver</string>
     <string name="audio_format_encoding">Pengkodean Audio</string>
     <string name="audio_format_encoding_int16">16-bit integer PCM</string>
     <string name="audio_format_encoding_float">32-bit float PCM</string>
     <string name="audio_format_buffer_size">Ukuran buffer</string>
     <string name="audio_format_buffer_size_unit">&#xa0;sampel</string>
     <string name="audio_format_buffer_size_warning_low_value">Peringatan: Ukuran Buffer kecil dapat menyebabkan suara pecah!</string>
-    <string name="audio_format_optimization_header">Optimasi modul Convolver</string>
     <string name="audio_format_optimization_refresh">Menyegarkan perbandingan data</string>
     <string name="audio_format_optimization_benchmark">Menggunakan benchmarks untuk mengoptimalkan performa</string>
     <string name="audio_format_optimization_benchmark_summary">Meningkatkan kinerja efek yang menggunakan modul convolver</string>
     <string name="audio_format_optimization_benchmark_ongoing">Pengujian kinerja sedang berlangsung…</string>
     <string name="profiles_section_header">Profil perangkat</string>
-    <string name="profiles_summary">Profil per perangkat, otomatis Diganti</string>
     <string name="profiles_enable">Profil per perangkat</string>
     <string name="profiles_enable_summary_on">Profil per perangkat aktif</string>
     <string name="profiles_enable_summary_off">Profil per perangkat nonaktif</string>
@@ -310,13 +290,10 @@
     <string name="autostart_service_at_boot">Jalankan setelah booting</string>
     <string name="autostart_service_at_boot_off">Jangan jalankan service setelah booting</string>
     <string name="autostart_service_at_boot_on">Jalankan service setelah booting</string>
-    <string name="powersave">Hemat daya</string>
     <string name="powersave_suspend">Tangguhkan pipeline audio saat tidak digunakan</string>
     <string name="powersave_suspend_off">Tetap memproses meskiupun tidak ada audio diputar</string>
     <string name="powersave_suspend_on">Hantikan pipeline audio untuk menghemat daya</string>
     <string name="troubleshooting">Pemecahan Masalah</string>
-    <string name="troubleshooting_summary">Opsi lanjutan, dokumentasi, diagnostik</string>
-    <string name="troubleshooting_docs">Dokumentasi</string>
     <string name="troubleshooting_actions">Opsi lainnya</string>
     <string name="troubleshooting_dump">Ekspor audio session dump…</string>
     <string name="troubleshooting_dump_summary">Kumpulkan dan simpan data pemecahan masalah</string>
@@ -328,15 +305,12 @@
     <string name="troubleshooting_repair_assets">Pulihkan bundel IRS, DDC, dan skrip</string>
     <string name="troubleshooting_repair_assets_summary">Ekstrak preloaded aset jika anda kehilangan</string>
     <string name="troubleshooting_repair_assets_success">Bundled aset sudah dikembalikan</string>
-    <string name="misc_settings">Lainnya</string>
-    <string name="misc_settings_summary">Laporan kerusakan dan tindakan lain</string>
     <string name="misc_permission_skip_prompt">Lewati permintaan izin capture</string>
     <string name="misc_permission_auto_start">Jalankan effect engine saat booting</string>
     <string name="misc_permission_restart_setup">Ulangi setup wizard</string>
     <string name="misc_permission_restart_setup_summary">Beri izin opsional yang hilang</string>
     <string name="misc_permission_header">Izin opsional</string>
     <string name="assets">Aset</string>
-    <string name="network_services">Layanan jaringan</string>
     <string name="network_autoeq_api_url">AutoEQ API backend URL</string>
     <string name="network_invalid_url">Format URL tidak valid</string>
     <string name="network_autoeq_conntest_running">Memeriksa koneksi server…</string>
@@ -355,16 +329,12 @@
     <string name="credits_dsp">Pustaka inti algoritma JamesDSP dikembangkan oleh</string>
     <string name="credits_project_page">Kunjungi situs project di GitHub</string>
     <string name="credits_project_page_summary">Laporkan masalah, pastikan anda terus update dan lihat source code</string>
-    <string name="credits_project_play_page">Kunjungi RootlessJamesDSP di Play Store</string>
-    <string name="credits_project_play_page_summary">Periksa pembaruan</string>
     <string name="credits_project_check_update">Periksa pembaruan…</string>
     <string name="credits_project_check_update_summary">Unduh dan pasang pembaruan jika tersedia</string>
     <string name="credits_project_translate">Kontribusi penerjemahan</string>
     <string name="credits_project_translate_summary">Bantu kita menterjemah aplikasi ke dalam bahasa anda</string>
     <string name="credits_version">Versi aplikasi</string>
     <string name="credits_build_info">Info Build</string>
-    <string name="appearance_section_header">Tampilan</string>
-    <string name="appearance_summary">Tema aplikasi, mode gelap pure black</string>
     <string name="appearance_title">Tema</string>
     <string name="appearance_theme_mode">Mode gelap</string>
     <string name="appearance_theme_mode_default">Ikuti tema sistem</string>
@@ -372,7 +342,6 @@
     <string name="appearance_theme_mode_dark">Hidup</string>
     <string name="appearance_pure_black_mode">Mode gelap gulita</string>
     <string name="appearance_app_theme">Tema aplikasi</string>
-    <string name="appearance_navigation_title">Navigasi</string>
     <string name="appearance_nav_hide">Sembunyikan bilah navigasi saat bergulir</string>
     <string name="appearance_show_icons">Tampilkan icon kategori</string>
     <string name="backup_settings">Cadangkan dan pulihkan</string>
@@ -387,19 +356,9 @@
     <string name="backup_weekly">Mingguan</string>
     <string name="backup_select_location">Buat dan pilih direktori pencadangan…</string>
     <!-- Theme names -->
-    <string name="theme_default">Standar</string>
-    <string name="theme_monet">Dinamis</string>
-    <string name="theme_greenapple">Apel Hijau</string>
-    <string name="theme_strawberrydaiquiri">Strawberry Daiquiri</string>
-    <string name="theme_honey">Madu</string>
-    <string name="theme_tealturquoise">Teal &amp; Turquoise</string>
-    <string name="theme_yinyang">Yin &amp; Yang</string>
-    <string name="theme_yotsuba">Yotsuba</string>
-    <string name="theme_tidalwave">Gelombang pasang</string>
     <!-- File library preference -->
     <string name="action_import">Impor</string>
     <string name="filelibrary_hint_tap_and_hold">Tap dan tahan item apa saja untuk opsi lanjutan</string>
-    <string name="filelibrary_context_load">Muat</string>
     <string name="filelibrary_context_edit">Edit</string>
     <string name="filelibrary_context_overwrite">Timpa</string>
     <string name="filelibrary_context_rename">Ganti Nama</string>
@@ -449,9 +408,6 @@
     <string name="geq_node_list">Daftar node</string>
     <string name="geq_no_nodes_defined">Tidak ada node ditentukan</string>
     <string name="geq_delete_node">Hapus node</string>
-    <string name="geq_go_back_to_node_list">Kembali ke daftar node</string>
-    <string name="geq_next_node">Node berikutnya</string>
-    <string name="geq_previous_node">Node sebelumnya</string>
     <string name="geq_done_spaced">&#160;&#160;Selesai&#160;</string>
     <string name="geq_done">Selesai</string>
     <string name="geq_cancel_spaced">&#160;&#160;Buang&#160;</string>
@@ -520,9 +476,6 @@
     <string name="load_fail_arch_card_title">Modul sudah terpasang?</string>
     <string name="load_fail_arch_card">Jika anda sudah memasang modul magisk, sepertinya anda memilih pengaturan yang salah saat pemasangan. Ulangi pemasangan dan coba aktifkan kompatibilitas Huawei (Walaupun perangkat anda bukan Huawei).</string>
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">Fitur tidak tersedia</string>
-    <string name="enhanced_processing_feature_unavailable_content">Fitur ini hanya tersedia saat fitur \'pemrosesan ditingkatkan\' diaktifkan di pengaturan. Pergi ke \'Pengaturan &gt; Pemrosesan audio &gt; Pemrosesan Ditingkatkan\' dan aktifkan opsi untuk mengakses menu ini.\n\nCatatan \'Pemrosesan Ditingkatkan\' tidak bisa digunakan bersamaan dengan Mode Legacy.</string>
-    <string name="enhanced_processing_missing_perm">Pemrosesan ditingkatkan dinonaktifkan karena hilangnya beberapa izin. Atur kembali apilkasi di pengaturan.</string>
     <!-- App list -->
     <string name="app_list_loading">Memuat aplikasi…</string>
     <string name="app_list_search">Cari</string>
@@ -533,7 +486,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">Edit nilai</string>
     <string name="slider_dialog_format_error">Format angka salah, perubahan tidak diterapkan.</string>
-    <string name="slider_dialog_step_error">Nilai harus kelipatan %1$d. Perubahan tidak diterapkan.</string>
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">Apakah Anda yakin?</string>
     <string name="revert_confirmation">Anda ingin menyetel ulang preset JamesDSP saat ini ke nilai awal?</string>
@@ -553,9 +505,6 @@
     <string name="translation_notice">Kontribusi penerjemahan</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">Pembaruan gagal</string>
-    <string name="self_update_download_fail">Gagal mengundung pembaruan, periksa koneksi internet anda. Detail: %1$s</string>
-    <string name="self_update_install_fail">Pemasangan gagal. %1$s</string>
-    <string name="self_update_finished">Pembaruan terpasang, aplikasi akan dimuat ulang…</string>
     <string name="self_update_no_updates">Tidak ada pembaruan untuk saat ini</string>
     <string name="self_update_notice">Pembaruan tersedia (%1$s)</string>
     <string name="self_update_notice_summary">Tap di sini untuk memasang pembaruan terbaru.</string>
@@ -563,7 +512,6 @@
     <string name="self_update_notice_dismiss_snooze">Ingatkan nanti</string>
     <string name="self_update_notice_dismiss_skip">Lewatkan pembaruan</string>
     <string name="self_update_state_downloading">Mengunduh…</string>
-    <string name="self_update_state_installing">Memasang…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">Memulihkan cadangan</string>
     <string name="backup_restore_error">Pemulihan gagal</string>
@@ -598,7 +546,4 @@
     <string name="device_profile_manage_copy_select">Pilih profil untuk disalin</string>
     <string name="device_profile_manage_paste_select">Pilih profil untuk ditimpa</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">Paket magisk JamesDSP perlu diperbarui</string>
-    <string name="version_mismatch_root_description">Paket JamesDSP Magisk yang terinstal di perangkat Anda sudah usang dan tidak lagi didukung oleh aplikasi ini.\n\nMohon ambil paket ZIP JamesDSP Magisk terbaru dan pasang melalui Magisk.\nPerlu diingat bahwa paket Magisk ini mungkin akan menggantikan aplikasi ini dengan aplikasi resmi JamesDSP.\n\nApakah Anda ingin mengunjungi situs web unduhan untuk paket Magisk sekarang?</string>
-    <string name="version_mismatch_root_toast">Gagal memulai. Versi package magisk JamesDSP yang terpasang sudah terlalu lama dan tidak didukung oleh aplikasi ini lagi.</string>
 </resources>

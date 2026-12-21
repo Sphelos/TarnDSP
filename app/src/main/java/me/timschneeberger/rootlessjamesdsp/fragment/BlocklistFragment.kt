@@ -8,9 +8,8 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
@@ -49,7 +48,6 @@ class BlocklistFragment : Fragment() {
     private val iconCache: HashMap<Int, Drawable> = hashMapOf()
 
     private lateinit var sessionRecordingPolicyManager: SessionRecordingPolicyManager
-    private val policyPollingScope = CoroutineScope(Dispatchers.Main)
     private var restrictedApps = arrayOf<String>()
     private var currentListEmpty = true
 
@@ -122,7 +120,6 @@ class BlocklistFragment : Fragment() {
                 getString(R.string.blocklist_unsupported_apps_message, restrictedApps.joinToString("<br/>")).asHtml()
             )
         }
-        updateUnsupportedApps()
 
         viewModel.blockedApps.observe(viewLifecycleOwner) { apps ->
             val isEmpty = apps == null || apps.isEmpty()
@@ -169,8 +166,11 @@ class BlocklistFragment : Fragment() {
     }
 
     private fun updateUnsupportedApps() {
-        if(isRootless()) {
-            policyPollingScope.launch {
+        val currentView = view ?: return
+        if (!isAdded) return
+        if (isRootless()) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ctx = context ?: return@launch
                 val isAllowed = preferences.get<Boolean>(R.string.key_session_exclude_restricted)
 
                 restrictedApps = if (!isAllowed) {
@@ -182,18 +182,17 @@ class BlocklistFragment : Fragment() {
 
                     sessionRecordingPolicyManager
                         .getRestrictedUids()
-                        .map { """${requireContext().getAppNameFromUidSafe(it)} (UID $it)""" }
+                        .map { """${ctx.getAppNameFromUidSafe(it)} (UID $it)""" }
                         .toTypedArray()
                 }
 
-                this@BlocklistFragment.binding.notice.isVisible = restrictedApps.isNotEmpty()
-                context?.let {
-                    this@BlocklistFragment.binding.noticeLabel.text = it.resources.getQuantityString(
-                        R.plurals.unsupported_apps,
-                        restrictedApps.size,
-                        restrictedApps.size
-                    )
-                }
+                if (!isAdded || view !== currentView) return@launch
+                binding.notice.isVisible = restrictedApps.isNotEmpty()
+                binding.noticeLabel.text = ctx.resources.getQuantityString(
+                    R.plurals.unsupported_apps,
+                    restrictedApps.size,
+                    restrictedApps.size
+                )
             }
         }
     }

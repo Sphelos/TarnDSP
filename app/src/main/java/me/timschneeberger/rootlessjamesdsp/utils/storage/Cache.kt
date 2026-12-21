@@ -7,12 +7,11 @@ import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
-import android.os.Build
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.system.Os
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getPackageInfoCompat
-import me.timschneeberger.rootlessjamesdsp.utils.sdkAbove
 import timber.log.Timber
 import java.io.File
 import java.util.*
@@ -34,33 +33,20 @@ object Cache {
         ).apply { isDirectory || mkdirs() }
     }
 
-    private fun applyOrMode(file: File, mode: Int) {
-        val oldMode = Os.stat(file.path).st_mode and 0b111111111111
-        val newMode = oldMode or mode
-        if (newMode != oldMode) {
-            Os.chmod(file.path, newMode)
-        }
-    }
-
     private fun subPath(dir: File, file: File): String {
         val dirPath = "${dir.path}/"
         val filePath = file.path
         filePath.startsWith(dirPath) || throw RuntimeException()
         return filePath.substring(dirPath.length)
     }
+
     fun getReleaseFile(context: Context, cacheFileName: String): File {
-        return File(ensureCacheDir(context, RELEASE_DIR), cacheFileName).apply {
-            sdkAbove(Build.VERSION_CODES.N) {
-                // Make readable for package installer
-                val cacheDir = context.cacheDir.parentFile!!.parentFile!!
-                generateSequence(this) { it.parentFile!! }.takeWhile { it != cacheDir }.forEach {
-                    when {
-                        it.isDirectory -> applyOrMode(it, 0b001001001)
-                        it.isFile -> applyOrMode(it, 0b100100100)
-                    }
-                }
-            }
+        val releaseDir = ensureCacheDir(context, RELEASE_DIR).canonicalFile
+        val target = File(releaseDir, cacheFileName).canonicalFile
+        if (!target.path.startsWith(releaseDir.path + File.separator)) {
+            throw SecurityException("Invalid release cache file name")
         }
+        return target
     }
 
     fun getReleaseUri(context: Context, cacheFileName: String): Uri {
@@ -88,7 +74,7 @@ object Cache {
     }
 
     fun cleanupNow(context: Context) {
-        thread {
+        runOffMainThread {
             cleanup(
                 context,
                 Pair(RELEASE_DIR, Duration.ZERO),
@@ -98,12 +84,20 @@ object Cache {
     }
 
     fun cleanup(context: Context) {
-        thread {
+        runOffMainThread {
             cleanup(
                 context,
                 Pair(RELEASE_DIR, 24.hours),
                 Pair(TEMP_DIR, 1.hours)
             )
+        }
+    }
+
+    private fun runOffMainThread(block: () -> Unit) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            block()
+        } else {
+            thread { block() }
         }
     }
 
@@ -162,13 +156,20 @@ object Cache {
         }
 
         private fun getFileAndTypeForUri(uri: Uri): Pair<File, String> {
-            return when (uri.pathSegments?.firstOrNull()) {
-                RELEASE_DIR -> Pair(
-                    File(context!!.cacheDir, uri.encodedPath!!),
-                    "application/vnd.android.package-archive"
-                )
-                else -> throw SecurityException()
+            val segments = uri.pathSegments
+            if (segments.isNullOrEmpty() || segments.first() != RELEASE_DIR) {
+                throw SecurityException("Disallowed cache URI")
             }
+            val ctx = context ?: throw SecurityException("Missing provider context")
+            val releaseDir = File(ctx.cacheDir, RELEASE_DIR).canonicalFile
+            val relPath = uri.path?.removePrefix("/$RELEASE_DIR/")
+                ?.takeIf { it.isNotBlank() && !it.startsWith("/") }
+                ?: throw SecurityException("Invalid cache path")
+            val target = File(releaseDir, relPath).canonicalFile
+            if (!target.path.startsWith(releaseDir.path + File.separator)) {
+                throw SecurityException("Path traversal blocked")
+            }
+            return Pair(target, "application/vnd.android.package-archive")
         }
 
         override fun onCreate(): Boolean = true
@@ -203,19 +204,11 @@ object Cache {
         ): Int = unsupported
 
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
-            val openMode = when (mode) {
-                "r" -> ParcelFileDescriptor.MODE_READ_ONLY
-                "w", "wt" -> ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or
-                        ParcelFileDescriptor.MODE_TRUNCATE
-                "wa" -> ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or
-                        ParcelFileDescriptor.MODE_APPEND
-                "rw" -> ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE
-                "rwt" -> ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or
-                        ParcelFileDescriptor.MODE_TRUNCATE
-                else -> throw IllegalArgumentException()
+            if (mode != "r") {
+                throw SecurityException("Read-only cache provider")
             }
             val file = getFileAndTypeForUri(uri).first
-            return ParcelFileDescriptor.open(file, openMode)
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         }
     }
 }

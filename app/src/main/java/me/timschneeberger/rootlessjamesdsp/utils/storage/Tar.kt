@@ -121,21 +121,28 @@ object Tar {
                 targetFolder.delete()
             targetFolder.mkdirs()
 
+            val baseDir = targetFolder.canonicalFile
+            val basePrefix = baseDir.path + File.separator
             val metadataBytes = ByteArrayOutputStream()
             try {
                 process { stream, name ->
                     var count: Int
                     val data = ByteArray(2048)
-                    // create subdirectories in archive entry name
-                    File(targetFolder.absolutePath + "/" + name).parentFile?.mkdirs()
-                    BufferedOutputStream(FileOutputStream(
-                        targetFolder.absolutePath + "/" + name
-                    )).use { dest ->
+                    val outFile = File(baseDir, name).canonicalFile
+                    if (!outFile.path.startsWith(basePrefix)) {
+                        throw IOException("Blocked path traversal entry in archive: $name")
+                    }
+                    if (name == FILE_METADATA) {
                         while (stream.read(data).also { count = it } != -1) {
-                            if (name == FILE_METADATA)
-                                metadataBytes.write(data, 0, count)
-                            else
-                                dest.write(data, 0, count)
+                            metadataBytes.write(data, 0, count)
+                        }
+                        return@process
+                    }
+                    // create subdirectories in archive entry name
+                    outFile.parentFile?.mkdirs()
+                    BufferedOutputStream(FileOutputStream(outFile)).use { dest ->
+                        while (stream.read(data).also { count = it } != -1) {
+                            dest.write(data, 0, count)
                         }
                         dest.flush()
                     }

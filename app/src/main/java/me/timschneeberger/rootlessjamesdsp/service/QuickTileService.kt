@@ -18,7 +18,6 @@ import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.unregisterLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions.hasProjectMediaAppOp
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
@@ -67,8 +66,7 @@ class QuickTileService : TileService(),
     }
 
     private fun isEffectEnabled(): Boolean {
-        return (isRootless() && BaseAudioProcessorService.activeServices > 0) ||
-                (!isRootless() && preferences.get<Boolean>(R.string.key_powered_on))
+        return BaseAudioProcessorService.activeServices > 0
     }
 
     private fun updateState() {
@@ -78,11 +76,11 @@ class QuickTileService : TileService(),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.subtitle = when {
                     !enabled -> null
-                    isRootless() && RootlessAudioProcessorService.liveBypassed ->
+                    RootlessAudioProcessorService.liveBypassed ->
                         getString(R.string.hud_status_bypassed)
-                    isRootless() && RootlessAudioProcessorService.liveIdleGated ->
+                    RootlessAudioProcessorService.liveIdleGated ->
                         getString(R.string.hud_status_idle)
-                    isRootless() && RootlessAudioProcessorService.liveSampleRate > 0 ->
+                    RootlessAudioProcessorService.liveSampleRate > 0 ->
                         String.format(
                             Locale.ENGLISH,
                             "%.0f kHz • %.0f ms",
@@ -112,7 +110,7 @@ class QuickTileService : TileService(),
             // On Android 14+ (API 34+), TileService must use PendingIntent overload
             if (SdkCheck.isUpsideDownCake) {
                 startActivityAndCollapse(pending)
-            } else if (isRootless() && app.mediaProjectionStartIntent == null && !hasProjectMediaAppOp()) {
+            } else if (app.mediaProjectionStartIntent == null && !hasProjectMediaAppOp()) {
                 @Suppress("DEPRECATION")
                 startActivityAndCollapse(intent)
             } else {

@@ -2,7 +2,7 @@
  * TarnDSP Hardened Crash Collector — Cloudflare Worker (Zero Inbound Home Ports!)
  *
  * Security & anti-abuse layers (all enforced at the Cloudflare edge):
- *  1. Strict route/method lock: POST /v1/crash, GET /healthz, GET /v1/admin/groups (auth)
+ *  1. Strict route/method lock: POST /v1/crash, POST /v1/feedback, GET /healthz, admin reads (auth)
  *  2. Hard 24 KB payload limit (header + byte-length check before JSON parsing)
  *  3. Client header + 16-bit SHA-256 Proof-of-Work + ±15 min timestamp replay window
  *  4. Per-IP rate limiting (5/hr, burst 3) + Global daily ingestion cap (200/day)
@@ -13,11 +13,15 @@
 
 const MAX_BODY_BYTES = 24 * 1024;
 const POW_ZERO_BITS = 16;
+const MIN_POW_ZERO_BITS = 12;
+const MAX_POW_ZERO_BITS = 24;
 const TIMESTAMP_SKEW_SECS = 15 * 60;
 const IP_LIMIT_PER_HOUR = 5;
 const GLOBAL_DAILY_CAP = 200;
 const MAX_GROUPS = 100;
 const MAX_SAMPLES_PER_GROUP = 5;
+const MAX_SUMMARY_KEYS = 20;
+const MAX_FEEDBACK_ITEMS = 200;
 const EXPECTED_CLIENT = "tarndsp-v1";
 
 const ALLOWED_TOP_KEYS = new Set([
@@ -40,12 +44,28 @@ const ALLOWED_DEVICE_KEYS = new Set([
   "activeModules",
 ]);
 
+const ALLOWED_FEEDBACK_KEYS = new Set([
+  "schemaVersion",
+  "appVersion",
+  "versionCode",
+  "category",
+  "message",
+  "deviceInfo",
+]);
+
+const FEEDBACK_CATEGORIES = new Set([
+  "Idea / Suggestion",
+  "Bug / Glitch",
+  "General feedback",
+]);
+
 const PII_PATTERNS = [
   [/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "<redacted-email>"],
   [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "<redacted-ip>"],
-  [/\/(?:home|Users|storage\/emulated\/\d+)\/[^\s:,)"']+/g, "<redacted-path>"],
+  [/\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g, "<redacted-mac>"],
+  [/\/(?:home|Users|storage\/emulated\/\d+|sdcard|data\/(?:user\/\d+|data))\/[^\s:,)"']+/g, "<redacted-path>"],
   [/\b(?:bearer|token|secret|apikey|api_key|password)\s*[:=]\s*[^\s,;"']+/gi, "<redacted-secret>"],
-  [/\b(?:ghp|gho|github_pat)_[A-Za-z0-9_]+\b/g, "<redacted-token>"],
+  [/\b(?:gh[po]|github_pat)_[A-Za-z0-9_]+\b/g, "<redacted-token>"],
 ];
 
 function jsonResponse(obj, status = 200) {
@@ -108,23 +128,71 @@ function timingSafeEqualStr(a, b) {
   return diff === 0;
 }
 
+function resolvePowBits(env) {
+  const raw = env && env.POW_ZERO_BITS !== undefined ? env.POW_ZERO_BITS : POW_ZERO_BITS;
+  const parsed = Number.parseInt(String(raw), 10);
+  if (Number.isInteger(parsed) && parsed >= MIN_POW_ZERO_BITS && parsed <= MAX_POW_ZERO_BITS) {
+    return parsed;
+  }
+  return POW_ZERO_BITS;
+}
+
+async function readBodyBounded(request, maxBytes) {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      total += chunk.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {}
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
+}
+
+function incrementSummaryKey(map, key) {
+  if (Object.prototype.hasOwnProperty.call(map, key)) {
+    map[key] += 1;
+  } else if (Object.keys(map).length < MAX_SUMMARY_KEYS) {
+    map[key] = 1;
+  }
+}
+
 async function verifyPow(tsStr, nonce, bodyShaHex, powBits) {
   if (!tsStr || !nonce || nonce.length > 64) {
-    return [false, "missing pow headers"];
+    return [false, "missing pow headers", null];
   }
-  if (!/^\d+$/.test(tsStr)) {
-    return [false, "bad timestamp"];
+  if (!/^\d{9,12}$/.test(tsStr)) {
+    return [false, "bad timestamp", null];
   }
   const ts = Number.parseInt(tsStr, 10);
   const now = Math.floor(Date.now() / 1000);
   if (Math.abs(now - ts) > TIMESTAMP_SKEW_SECS) {
-    return [false, "timestamp out of window"];
+    return [false, "timestamp out of window", null];
   }
   const digest = await sha256Bytes(`${ts}:${nonce}:${bodyShaHex}`);
   if (leadingZeroBits(digest) < powBits) {
-    return [false, "insufficient pow"];
+    return [false, "insufficient pow", null];
   }
-  return [true, "ok"];
+  return [true, "ok", ts];
 }
 
 async function normalizeSignature(crashType, exc, trace) {
@@ -197,6 +265,135 @@ function validatePayload(payload) {
   return null;
 }
 
+function validateFeedbackPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return "json object required";
+  }
+  for (const key of Object.keys(payload)) {
+    if (!ALLOWED_FEEDBACK_KEYS.has(key)) return "unknown fields";
+  }
+  if (payload.schemaVersion !== 1) return "unsupported schemaVersion";
+  if (typeof payload.appVersion !== "string" || !payload.appVersion.trim()) return "invalid appVersion";
+  if (!Number.isInteger(payload.versionCode) || payload.versionCode < 1 || payload.versionCode > 999999) {
+    return "invalid versionCode";
+  }
+  if (!FEEDBACK_CATEGORIES.has(payload.category)) return "invalid category";
+  if (typeof payload.message !== "string" || payload.message.trim().length < 5 || payload.message.length > 2000) {
+    return "invalid message";
+  }
+  if (payload.deviceInfo !== undefined && payload.deviceInfo !== null) {
+    if (typeof payload.deviceInfo !== "object" || Array.isArray(payload.deviceInfo)) {
+      return "invalid deviceInfo";
+    }
+    for (const [key, value] of Object.entries(payload.deviceInfo)) {
+      if (!ALLOWED_DEVICE_KEYS.has(key)) return "unknown deviceInfo fields";
+      if (key === "androidSdk") {
+        if (!Number.isInteger(value) || value < 21 || value > 60) return "invalid deviceInfo";
+      } else if (key === "activeModules") {
+        if (!Array.isArray(value) || value.length > 40 || value.some((entry) => typeof entry !== "string")) {
+          return "invalid deviceInfo";
+        }
+      } else if (typeof value !== "string") {
+        return "invalid deviceInfo";
+      }
+    }
+  }
+  return null;
+}
+
+function cleanFeedbackDeviceInfo(deviceInfo) {
+  if (!deviceInfo || typeof deviceInfo !== "object" || Array.isArray(deviceInfo)) return null;
+  const cleaned = {};
+  for (const [key, value] of Object.entries(deviceInfo)) {
+    if (!ALLOWED_DEVICE_KEYS.has(key)) continue;
+    if (key === "androidSdk" && Number.isInteger(value) && value >= 21 && value <= 60) {
+      cleaned[key] = value;
+    } else if (key === "activeModules" && Array.isArray(value)) {
+      cleaned[key] = value.slice(0, 20).map((entry) => scrubText(entry, 32));
+    } else if (typeof value === "string") {
+      cleaned[key] = scrubText(value, 48);
+    }
+  }
+  return cleaned;
+}
+
+async function handleFeedback(request, env) {
+  if (request.method.toUpperCase() !== "POST") {
+    return jsonResponse({ error: "method not allowed" }, 405);
+  }
+  if ((request.headers.get("X-TarnDSP-Client") || "") !== EXPECTED_CLIENT) {
+    return jsonResponse({ error: "unauthorized client" }, 403);
+  }
+
+  const ctype = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (ctype !== "application/json") return jsonResponse({ error: "json required" }, 415);
+  const clHeader = request.headers.get("Content-Length");
+  if (clHeader !== null) {
+    const cl = Number.parseInt(clHeader, 10);
+    if (!Number.isFinite(cl) || cl <= 0 || cl > MAX_BODY_BYTES) {
+      return jsonResponse({ error: "payload too large" }, 413);
+    }
+  }
+
+  const rawBytes = await readBodyBounded(request, MAX_BODY_BYTES);
+  if (rawBytes === null || rawBytes.length === 0 || rawBytes.length > MAX_BODY_BYTES) {
+    return jsonResponse({ error: "payload too large" }, 413);
+  }
+
+  const bodyShaHex = toHex(await sha256Bytes(rawBytes));
+  const tsStr = (request.headers.get("X-TarnDSP-Timestamp") || request.headers.get("X-TarnDSP-Ts") || "").trim();
+  const nonce = (request.headers.get("X-TarnDSP-Nonce") || "").trim();
+  const powBits = resolvePowBits(env);
+  const [powOk, powReason, canonicalTs] = await verifyPow(tsStr, nonce, bodyShaHex, powBits);
+  if (!powOk) return jsonResponse({ error: powReason }, 403);
+
+  const replayKey = `replay:${canonicalTs}:${nonce}:${bodyShaHex.slice(0, 16)}`;
+  if (await env.CRASH_KV.get(replayKey)) return jsonResponse({ error: "duplicate replay" }, 409);
+
+  const dayKey = `daily:${new Date().toISOString().slice(0, 10)}`;
+  const dailyCount = Number.parseInt((await env.CRASH_KV.get(dayKey)) || "0", 10);
+  if (dailyCount >= GLOBAL_DAILY_CAP) return jsonResponse({ error: "global daily limit reached" }, 429);
+
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipHash = toHex(await sha256Bytes(`ip:${clientIp}:${dayKey}`)).slice(0, 16);
+  const hourSlot = Math.floor(Date.now() / 3600000);
+  const ipKey = `rl:${ipHash}:${hourSlot}`;
+  const ipCount = Number.parseInt((await env.CRASH_KV.get(ipKey)) || "0", 10);
+  if (ipCount >= IP_LIMIT_PER_HOUR) return jsonResponse({ error: "rate limit exceeded" }, 429);
+
+  let payload;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(rawBytes));
+  } catch {
+    return jsonResponse({ error: "malformed json" }, 400);
+  }
+  const validationError = validateFeedbackPayload(payload);
+  if (validationError) return jsonResponse({ error: validationError }, 400);
+
+  const item = {
+    id: `${Date.now().toString(36)}-${bodyShaHex.slice(0, 16)}`,
+    receivedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    appVersion: scrubText(payload.appVersion, 24),
+    versionCode: payload.versionCode,
+    category: payload.category,
+    message: scrubText(payload.message, 2000),
+  };
+  const deviceInfo = cleanFeedbackDeviceInfo(payload.deviceInfo);
+  if (deviceInfo && Object.keys(deviceInfo).length > 0) item.deviceInfo = deviceInfo;
+
+  const existing = (await env.CRASH_KV.get("feedback_index", "json")) || [];
+  const feedback = Array.isArray(existing) ? existing : [];
+  const boundedFeedback = [item, ...feedback].slice(0, MAX_FEEDBACK_ITEMS);
+
+  await Promise.all([
+    env.CRASH_KV.put(replayKey, "1", { expirationTtl: TIMESTAMP_SKEW_SECS * 2 }),
+    env.CRASH_KV.put(ipKey, String(ipCount + 1), { expirationTtl: 3600 }),
+    env.CRASH_KV.put(dayKey, String(dailyCount + 1), { expirationTtl: 90000 }),
+    env.CRASH_KV.put("feedback_index", JSON.stringify(boundedFeedback)),
+  ]);
+  return jsonResponse({ accepted: true }, 202);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -217,6 +414,21 @@ export default {
       }
       const rawGroups = (await env.CRASH_KV.get("groups:v1", "json")) || {};
       return jsonResponse({ groups: rawGroups }, 200);
+    }
+
+    if (method === "GET" && path === "/v1/admin/feedback") {
+      const expectedToken = env.ADMIN_TOKEN || "";
+      const auth = request.headers.get("Authorization") || "";
+      const provided = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      if (!expectedToken || !timingSafeEqualStr(provided, expectedToken)) {
+        return jsonResponse({ error: "unauthorized" }, 401);
+      }
+      const feedback = (await env.CRASH_KV.get("feedback_index", "json")) || [];
+      return jsonResponse({ feedback: Array.isArray(feedback) ? feedback : [] }, 200);
+    }
+
+    if (path === "/v1/feedback") {
+      return handleFeedback(request, env);
     }
 
     if (path !== "/v1/crash") {
@@ -243,22 +455,22 @@ export default {
       }
     }
 
-    const rawBytes = new Uint8Array(await request.arrayBuffer());
-    if (rawBytes.length === 0 || rawBytes.length > MAX_BODY_BYTES) {
+    const rawBytes = await readBodyBounded(request, MAX_BODY_BYTES);
+    if (rawBytes === null || rawBytes.length === 0 || rawBytes.length > MAX_BODY_BYTES) {
       return jsonResponse({ error: "payload too large" }, 413);
     }
 
     const bodyShaHex = toHex(await sha256Bytes(rawBytes));
-    const tsStr = (request.headers.get("X-TarnDSP-Ts") || "").trim();
+    const tsStr = (request.headers.get("X-TarnDSP-Timestamp") || request.headers.get("X-TarnDSP-Ts") || "").trim();
     const nonce = (request.headers.get("X-TarnDSP-Nonce") || "").trim();
-    const powBits = Number.parseInt(env.POW_ZERO_BITS || String(POW_ZERO_BITS), 10);
-    const [powOk, powReason] = await verifyPow(tsStr, nonce, bodyShaHex, powBits);
+    const powBits = resolvePowBits(env);
+    const [powOk, powReason, canonicalTs] = await verifyPow(tsStr, nonce, bodyShaHex, powBits);
     if (!powOk) {
       return jsonResponse({ error: powReason }, 403);
     }
 
     // Replay protection (30-min TTL per PoW nonce+hash)
-    const replayKey = `replay:${tsStr}:${nonce}:${bodyShaHex.slice(0, 16)}`;
+    const replayKey = `replay:${canonicalTs}:${nonce}:${bodyShaHex.slice(0, 16)}`;
     if (await env.CRASH_KV.get(replayKey)) {
       return jsonResponse({ error: "duplicate replay" }, 409);
     }
@@ -361,16 +573,15 @@ export default {
       const summary = grp.deviceSummary || (grp.deviceSummary = {});
       if (devClean.androidRelease) {
         const ar = summary.android || (summary.android = {});
-        const key = `Android ${devClean.androidRelease}`;
-        ar[key] = (ar[key] || 0) + 1;
+        incrementSummaryKey(ar, `Android ${devClean.androidRelease}`);
       }
       if (devClean.model) {
         const md = summary.models || (summary.models = {});
-        md[devClean.model] = (md[devClean.model] || 0) + 1;
+        incrementSummaryKey(md, devClean.model);
       }
       if (devClean.captureMode) {
         const cm = summary.captureModes || (summary.captureModes = {});
-        cm[devClean.captureMode] = (cm[devClean.captureMode] || 0) + 1;
+        incrementSummaryKey(cm, devClean.captureMode);
       }
     }
 

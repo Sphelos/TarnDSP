@@ -1,7 +1,5 @@
 package me.timschneeberger.rootlessjamesdsp.activity
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -18,20 +16,24 @@ import android.os.IBinder
 import android.os.PersistableBundle
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import androidx.core.graphics.ColorUtils
+import android.annotation.SuppressLint
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.DialogPreference.TargetFragment
 import androidx.preference.Preference
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -43,33 +45,31 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
-import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.ActivityDspMainBinding
 import me.timschneeberger.rootlessjamesdsp.flavor.UpdateManager
 import me.timschneeberger.rootlessjamesdsp.fragment.DspFragment
 import me.timschneeberger.rootlessjamesdsp.fragment.FileLibraryDialogFragment
 import me.timschneeberger.rootlessjamesdsp.fragment.LibraryLoadErrorFragment
-import me.timschneeberger.rootlessjamesdsp.interop.JamesDspRemoteEngine
 import me.timschneeberger.rootlessjamesdsp.interop.JamesDspWrapper
 import me.timschneeberger.rootlessjamesdsp.model.ProcessorMessage
 import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
-import me.timschneeberger.rootlessjamesdsp.service.RootAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.CrashReportManager
 import me.timschneeberger.rootlessjamesdsp.utils.Result
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
+import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.AssetManagerExtensions.installPrivateAssets
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.check
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppName
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.requestIgnoreBatteryOptimizations
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.restoreDspSettings
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showAlert
@@ -80,8 +80,6 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.un
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions.hasDumpPermission
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions.hasProjectMediaAppOp
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions.hasRecordPermission
-import me.timschneeberger.rootlessjamesdsp.utils.isPlugin
-import me.timschneeberger.rootlessjamesdsp.utils.isRoot
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.sdkAbove
 import me.timschneeberger.rootlessjamesdsp.utils.storage.StorageUtils
@@ -95,20 +93,27 @@ import kotlin.concurrent.schedule
 
 
 class MainActivity : BaseActivity() {
+    override val edgeToEdgeTopBar = true
+
     /* UI bindings */
     lateinit var binding: ActivityDspMainBinding
     private lateinit var dspFragment: DspFragment
+    private var topCapsuleActiveCount: Int = 0
+    private var topCapsuleSampleRate: Int = 0
 
     /* Rootless version */
     private lateinit var mediaProjectionManager: MediaProjectionManager
     private lateinit var capturePermissionLauncher: ActivityResultLauncher<Intent>
 
-    /* Root version */
     private var hasLoadFailed = false
     private var navHideOnScroll = false
+    private var topCapsuleHidden = false
     private var bottomDockHidden = false
-    private lateinit var runtimePermissionLauncher: ActivityResultLauncher<Array<String>>
     private val updateManager: UpdateManager by inject()
+    private val topSignalDotDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+    private val activeDockCategoryDrawable by lazy {
+        GradientDrawable().apply { cornerRadius = 4.dpToPx.toFloat() }
+    }
 
     private var processorService: BaseAudioProcessorService? = null
     private var processorServiceBound: Boolean = false
@@ -123,6 +128,7 @@ class MainActivity : BaseActivity() {
 
                 if (isRootless())
                     binding.powerToggle.isToggled = true
+                updateTopCapsuleTelemetry()
             }
 
             override fun onServiceDisconnected(arg0: ComponentName) {
@@ -130,6 +136,7 @@ class MainActivity : BaseActivity() {
 
                 processorService = null
                 processorServiceBound = false
+                updateTopCapsuleTelemetry()
             }
         }
     }
@@ -140,10 +147,16 @@ class MainActivity : BaseActivity() {
                 Constants.ACTION_SERVICE_STOPPED -> {
                     if(isRootless())
                         binding.powerToggle.isToggled = false
+                    updateTopCapsuleTelemetry()
                 }
                 Constants.ACTION_SERVICE_STARTED -> {
                     if(isRootless())
                         binding.powerToggle.isToggled = true
+                    updateTopCapsuleTelemetry()
+                }
+                Constants.ACTION_REPORT_SAMPLE_RATE -> {
+                    topCapsuleSampleRate = intent.getFloatExtra(Constants.EXTRA_SAMPLE_RATE, 0f).toInt()
+                    updateTopCapsuleTelemetry()
                 }
             }
         }
@@ -159,10 +172,11 @@ class MainActivity : BaseActivity() {
 
         val firstBoot = prefsVar.get<Boolean>(R.string.key_first_boot)
         val installedVer = prefsVar.get<Int>(R.string.key_assets_installed_version)
-        val convolverDir = File(getExternalFilesDir(null), "Convolver")
-        if (firstBoot || installedVer != BuildConfig.VERSION_CODE || !convolverDir.exists()) {
-            CoroutineScope(Dispatchers.IO).launch {
-                assets.installPrivateAssets(applicationContext, force = firstBoot)
+        val needsAssetInstall = firstBoot || installedVer != BuildConfig.VERSION_CODE
+        val appContext = applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            if (needsAssetInstall || !File(appContext.getExternalFilesDir(null), "Convolver").exists()) {
+                appContext.assets.installPrivateAssets(appContext, force = firstBoot)
                 prefsVar.set(R.string.key_assets_installed_version, BuildConfig.VERSION_CODE)
             }
         }
@@ -172,7 +186,7 @@ class MainActivity : BaseActivity() {
 
         val check = applicationContext.check()
         if(check != 0) {
-            toast("($check) Cannot launch application. Please re-download the latest version from the Google Play or the official GitHub project site.")
+            toast("($check) Cannot launch application. Please re-download the latest version from GitHub Releases (Sphelos/TarnDSP).")
             Timber.e(UnsupportedOperationException("Launch error $check; package=${packageName}; app_name=${getAppName()}"))
             quitGracefully()
             return
@@ -180,16 +194,9 @@ class MainActivity : BaseActivity() {
 
         // Setup views
         setContentView(binding.root)
-        setSupportActionBar(binding.toolbar)
-
-        actionBar?.setDisplayHomeAsUpEnabled(true)
-        actionBar?.setHomeButtonEnabled(true)
-        actionBar?.setDisplayShowTitleEnabled(true)
-
-        if(firstBoot) {
-            // Set timer for translation notice (+30m)
-            prefsVar.set(R.string.key_snooze_translation_notice, (System.currentTimeMillis() / 1000L) + 1800L)
-        }
+        binding.topBrandTitle.text = getAppName()
+        applyTopStatusScrim()
+        updateTopCapsuleTelemetry()
 
         // Load main fragment
         dspFragment = DspFragment.newInstance()
@@ -222,20 +229,59 @@ class MainActivity : BaseActivity() {
 
         // Attach live GPU Liquid Glass backdrop to the scrolling DSP deck + stationary window texture
         val bgProvider = { window.decorView.background }
-        binding.bottomGlassDock.attachBackdrop(binding.contentMain.root, bgProvider)
+        val glassOutlineColor = resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+        val glassOutlineWidth = 1.dpToPx.toFloat()
+        val glassRadius = 12.dpToPx.toFloat()
 
-        // Bottom Liquid Glass dock: Settings (left) & 3-dot Liquid Glass popover (right)
+        binding.topGlassCapsule.attachBackdrop(binding.contentMain.root, bgProvider)
+        binding.topGlassCapsule.apply {
+            customCornerRadiusPx = glassRadius
+            outlineColorOverride = glassOutlineColor
+            outlineWidthPxOverride = glassOutlineWidth
+        }
+
+        binding.topGlassCapsule.setOnClickListener {
+            if (::dspFragment.isInitialized && !hasLoadFailed) {
+                it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                if (topCapsuleHidden) setTopCapsuleHidden(false)
+                dspFragment.scrollToTop()
+            }
+        }
+        UiMotion.attachPressScale(binding.topGlassCapsule, pressedScale = 0.985f)
+
+        binding.bottomGlassDock.attachBackdrop(binding.contentMain.root, bgProvider)
+        binding.bottomGlassDock.apply {
+            customCornerRadiusPx = glassRadius
+            outlineColorOverride = glassOutlineColor
+            outlineWidthPxOverride = glassOutlineWidth
+        }
+        binding.root.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if ((right - left) != (oldRight - oldLeft)) {
+                updateGlassBarWidths()
+            }
+        }
+        binding.root.post {
+            updateGlassBarWidths()
+        }
+        setupCategoryDock()
+
+        // Bottom Liquid Glass dock: category filters above Settings, Power, and More.
         binding.actionSettingsBtn.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        UiMotion.attachPressScale(binding.actionSettingsBtn, pressedScale = 0.94f)
 
         binding.actionMoreBtn.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             showGlassMoreMenu()
         }
+        UiMotion.attachPressScale(binding.actionMoreBtn, pressedScale = 0.94f)
 
         IntentFilter(Constants.ACTION_SERVICE_STOPPED).apply {
             addAction(Constants.ACTION_SERVICE_STARTED)
             addAction(Constants.ACTION_PRESET_LOADED)
+            addAction(Constants.ACTION_REPORT_SAMPLE_RATE)
             registerLocalReceiver(broadcastReceiver, this)
         }
         registerLocalReceiver(processorMessageReceiver, IntentFilter(Constants.ACTION_PROCESSOR_MESSAGE))
@@ -263,24 +309,6 @@ class MainActivity : BaseActivity() {
                         requestCapturePermission()
                     }
                 }
-                else if (isRoot()) {
-                    when(JamesDspRemoteEngine.isPluginInstalled()) {
-                        JamesDspRemoteEngine.PluginState.Available -> {
-                            binding.powerToggle.isToggled = !binding.powerToggle.isToggled
-                            prefsApp.set(R.string.key_powered_on, binding.powerToggle.isToggled)
-                        }
-                        JamesDspRemoteEngine.PluginState.Unsupported -> {
-                            toast(getString(R.string.version_mismatch_root_toast))
-                        }
-                        JamesDspRemoteEngine.PluginState.Unavailable -> {
-                            toast(getString(R.string.load_fail_header))
-                        }
-                    }
-                }
-                else if(isPlugin()) {
-                    binding.powerToggle.isToggled = !binding.powerToggle.isToggled
-                    prefsApp.set(R.string.key_powered_on, binding.powerToggle.isToggled)
-                }
             }
         })
 
@@ -305,60 +333,12 @@ class MainActivity : BaseActivity() {
             }
         }
 
-        // Root: show error if plugin unavailable
-        if(isRoot()) {
-            when(JamesDspRemoteEngine.isPluginInstalled()) {
-                JamesDspRemoteEngine.PluginState.Unavailable -> showLibraryLoadError()
-                JamesDspRemoteEngine.PluginState.Unsupported -> {
-                    prefsApp.set(R.string.key_powered_on, false)
-                    showYesNoAlert(
-                        getString(R.string.version_mismatch_root),
-                        getString(R.string.version_mismatch_root_description)
-                    ) {
-                        if(it) {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://zackptg5.com/android.php")))
-                        }
-                    }
-                }
-                else -> {}
-            }
-        }
-
-        /* Root: require battery optimizations turned off when legacy mode is disabled,
-           otherwise, the service will be block from launching from background */
-        if (isRoot() && !(application as MainApplication).isLegacyMode) {
-            requestIgnoreBatteryOptimizations()
-        }
-
-        // Root: request notification permission on Android 13 because the onboarding is not used for root
-        if (isRoot() && SdkCheck.isTiramisu) {
-            runtimePermissionLauncher = registerForActivityResult(
-                ActivityResultContracts.RequestMultiplePermissions()
-            ) { isGranted ->
-                if (isGranted.all { it.value })
-                    Timber.d("All requested runtime permissions granted")
-            }
-            runtimePermissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-        }
-
         // Load initial preference states
         val initialPrefList = arrayOf(R.string.key_appearance_nav_hide, R.string.key_powered_on)
         for (pref in initialPrefList)
             this.onSharedPreferenceChanged(prefsApp.preferences, getString(pref))
 
         sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
-
-        if(isRoot() && app.isEnhancedProcessing) {
-            if(!hasDumpPermission()) {
-                Timber.e("Dump permission for enhanced processing lost")
-                toast(getString(R.string.enhanced_processing_missing_perm))
-                prefsApp.set(R.string.key_audioformat_enhanced_processing, false)
-            }
-            else {
-                Timber.d("Launching service due to enhanced processing")
-                RootAudioProcessorService.startServiceEnhanced(this)
-            }
-        }
 
         showAndroid15Alert()
 
@@ -389,8 +369,21 @@ class MainActivity : BaseActivity() {
             key == getString(R.string.key_appearance_bg_texture_intensity) ||
             key == getString(R.string.key_appearance_bg_texture_seed)
         ) {
-            binding.bottomGlassDock.refreshBackdrop()
+            refreshGlassBackdrops()
         }
+    }
+
+    override fun onWindowBackdropReady() {
+        super.onWindowBackdropReady()
+        refreshGlassBackdrops()
+    }
+
+    private fun refreshGlassBackdrops() {
+        if (!::binding.isInitialized) return
+        if (!topCapsuleHidden) {
+            binding.topGlassCapsule.refreshBackdrop()
+        }
+        binding.bottomGlassDock.refreshBackdrop()
     }
 
     private fun showGlassMoreMenu() {
@@ -399,8 +392,29 @@ class MainActivity : BaseActivity() {
         menuView.attachBackdrop(binding.contentMain.root) { window.decorView.background }
 
         val blocklistRow = menuView.findViewById<View>(R.id.menu_item_blocklist)
-        if (isPlugin() || (isRoot() && !app.isEnhancedProcessing)) {
-            blocklistRow.isVisible = false
+        val hiddenCount = prefsApp.get<String>(R.string.key_appearance_hidden_cards)
+            .split(',').map(String::trim).count(String::isNotEmpty)
+        val selectableBg = android.util.TypedValue().also {
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
+        }.resourceId
+        val hideEffectsRow = TextView(this).apply {
+            text = if (hiddenCount > 0) {
+                getString(R.string.hide_effects_menu_count, hiddenCount)
+            } else {
+                getString(R.string.hide_effects_menu)
+            }
+            setTextColor(resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface))
+            textSize = 16f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(18.dpToPx, 0, 18.dpToPx, 0)
+            minHeight = 48.dpToPx
+            isClickable = true
+            isFocusable = true
+            isVisible = !hasLoadFailed
+            if (selectableBg != 0) setBackgroundResource(selectableBg)
+        }
+        (blocklistRow.parent as? ViewGroup)?.let { parent ->
+            parent.addView(hideEffectsRow, parent.indexOfChild(blocklistRow) + 1)
         }
 
         val popupWidth = 252.dpToPx
@@ -434,14 +448,11 @@ class MainActivity : BaseActivity() {
 
         blocklistRow.setOnClickListener {
             popup.dismiss()
-            if (!app.isEnhancedProcessing && isRoot()) {
-                showAlert(
-                    R.string.enhanced_processing_feature_unavailable,
-                    R.string.enhanced_processing_feature_unavailable_content
-                )
-            } else {
-                startActivity(Intent(this, BlocklistActivity::class.java))
-            }
+            startActivity(Intent(this, BlocklistActivity::class.java))
+        }
+        hideEffectsRow.setOnClickListener {
+            popup.dismiss()
+            openHideEffectsDialog()
         }
 
         menuView.findViewById<View>(R.id.menu_item_revert).setOnClickListener {
@@ -474,9 +485,39 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    fun onMainContentScrolled(dy: Int) {
+    fun openHideEffectsDialog() {
+        if (hasLoadFailed || !::dspFragment.isInitialized || !dspFragment.isAdded) return
+        val options = dspFragment.hideableEffectOptions()
+        if (options.isEmpty()) return
+        val hidden = prefsApp.get<String>(R.string.key_appearance_hidden_cards)
+            .split(',').map(String::trim).filter(String::isNotEmpty).toSet()
+        val labels = options.map { getString(it.second) }.toTypedArray()
+        val checked = BooleanArray(options.size) { options[it].first !in hidden }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.hide_effects_title)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setNeutralButton(R.string.hide_effects_show_all) { _, _ ->
+                prefsApp.set(R.string.key_appearance_hidden_cards, "")
+                dspFragment.refreshHiddenCards()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.hide_effects_save) { _, _ ->
+                val hiddenIds = options.indices.filterNot { checked[it] }.map { options[it].first }
+                prefsApp.set(R.string.key_appearance_hidden_cards, hiddenIds.joinToString(","))
+                dspFragment.refreshHiddenCards()
+            }
+            .show()
+    }
+
+    fun onMainContentScrolled(dy: Int, scrollY: Int = -1) {
         if (!::binding.isInitialized) return
-        binding.bottomGlassDock.refreshBackdrop()
+        if (scrollY in 0..24) {
+            if (topCapsuleHidden) setTopCapsuleHidden(false)
+        } else if (dy > 10 && (scrollY < 0 || scrollY > 40) && !topCapsuleHidden) {
+            setTopCapsuleHidden(true)
+        } else if (dy < -10 && topCapsuleHidden) {
+            setTopCapsuleHidden(false)
+        }
         if (!navHideOnScroll) return
         if (dy > 10 && !bottomDockHidden) {
             setBottomDockHidden(true)
@@ -485,23 +526,192 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    override fun onTopInsetChanged(topInsetPx: Int) {
+        if (!::binding.isInitialized) return
+        val scrimHeight = topInsetPx + 28.dpToPx
+        binding.topStatusScrim.layoutParams = binding.topStatusScrim.layoutParams.apply {
+            height = scrimHeight
+        }
+        applyTopStatusScrim(topInsetPx, scrimHeight)
+        (binding.topGlassCapsule.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            val desiredTop = topInsetPx + 6.dpToPx
+            if (lp.topMargin != desiredTop) {
+                lp.topMargin = desiredTop
+                binding.topGlassCapsule.layoutParams = lp
+            }
+        }
+        if (::dspFragment.isInitialized) {
+            dspFragment.setTopOverlayInsetPx(topInsetPx + 60.dpToPx)
+        }
+        binding.topGlassCapsule.post { binding.topGlassCapsule.refreshBackdrop() }
+    }
+
+    private fun applyTopStatusScrim(topInsetPx: Int = 0, totalHeightPx: Int = 0) {
+        val bg = if (prefsApp.get<Boolean>(R.string.key_appearance_pure_black)) {
+            Color.BLACK
+        } else {
+            resolveColorAttribute(android.R.attr.colorBackground)
+        }
+        val statusStop = if (totalHeightPx > 0 && topInsetPx > 0) {
+            (topInsetPx.toFloat() / totalHeightPx.toFloat()).coerceIn(0.25f, 0.72f)
+        } else {
+            0.45f
+        }
+        val midStop = (statusStop + (1f - statusStop) * 0.45f).coerceAtMost(0.9f)
+        val drawable = GradientDrawable().apply {
+            orientation = GradientDrawable.Orientation.TOP_BOTTOM
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setColors(
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(bg, 0xFF),
+                        ColorUtils.setAlphaComponent(bg, 0xF2),
+                        ColorUtils.setAlphaComponent(bg, 0x70),
+                        ColorUtils.setAlphaComponent(bg, 0x00),
+                    ),
+                    floatArrayOf(0f, statusStop, midStop, 1f),
+                )
+            } else {
+                colors = intArrayOf(
+                    ColorUtils.setAlphaComponent(bg, 0xFF),
+                    ColorUtils.setAlphaComponent(bg, 0xCC),
+                    ColorUtils.setAlphaComponent(bg, 0x00),
+                )
+            }
+        }
+        binding.topStatusScrim.background = drawable
+    }
+
+    fun updateTopCapsuleActiveCount(activeCount: Int) {
+        topCapsuleActiveCount = activeCount
+        if (::binding.isInitialized) {
+            updateTopCapsuleTelemetry()
+        }
+    }
+
+    private fun updateTopCapsuleTelemetry() {
+        if (!::binding.isInitialized) return
+        val running = if (isRootless()) processorService != null else prefsApp.get<Boolean>(R.string.key_powered_on)
+        val dotColor = if (running) {
+            resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+        } else {
+            resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+        }
+        topSignalDotDrawable.setColor(dotColor)
+        if (binding.topSignalDot.background !== topSignalDotDrawable) {
+            binding.topSignalDot.background = topSignalDotDrawable
+        }
+        val liveSr = if (topCapsuleSampleRate > 0) topCapsuleSampleRate else RootlessAudioProcessorService.liveSampleRate
+        val prefix = when {
+            running && liveSr > 0 -> {
+                if (liveSr % 1000 == 0) "${liveSr / 1000} kHz"
+                else String.format(java.util.Locale.US, "%.1f kHz", liveSr / 1000f)
+            }
+            running -> "LIVE"
+            else -> "STBY"
+        }
+        binding.topTelemetry.text = "$prefix · $topCapsuleActiveCount ON"
+    }
+
+    private fun updateGlassBarWidths() {
+        if (!::binding.isInitialized) return
+        val availableWidth = binding.root.width - 28.dpToPx
+        if (availableWidth > 0) {
+            val targetWidth = minOf(420.dpToPx, availableWidth)
+            val topLp = binding.topGlassCapsule.layoutParams
+            if (topLp.width != targetWidth) {
+                topLp.width = targetWidth
+                binding.topGlassCapsule.layoutParams = topLp
+            }
+            val bottomLp = binding.bottomGlassDock.layoutParams
+            if (bottomLp.width != targetWidth) {
+                bottomLp.width = targetWidth
+                binding.bottomGlassDock.layoutParams = bottomLp
+            }
+        }
+        if (!topCapsuleHidden) {
+            binding.topGlassCapsule.refreshBackdrop()
+        }
+        binding.bottomGlassDock.refreshBackdrop()
+    }
+
+    private fun setTopCapsuleHidden(hidden: Boolean) {
+        topCapsuleHidden = hidden
+        val capsule = binding.topGlassCapsule
+        capsule.animate().cancel()
+        val topMargin = (capsule.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
+        val hideOffset = -(capsule.height + topMargin + 8.dpToPx).toFloat()
+        if (!hidden) {
+            capsule.refreshBackdrop()
+        }
+        capsule.animate()
+            .translationY(if (hidden) hideOffset else 0f)
+            .alpha(if (hidden) 0f else 1f)
+            .setDuration(180L)
+            .setInterpolator(UiMotion.EASE_OUT)
+            .start()
+    }
+
     private fun setBottomDockHidden(hidden: Boolean) {
         bottomDockHidden = hidden
         val targetY = if (hidden) (binding.bottomGlassDock.height + 28.dpToPx).toFloat() else 0f
+        if (!hidden) {
+            binding.bottomGlassDock.refreshBackdrop()
+        }
+        binding.bottomGlassDock.animate().cancel()
         binding.bottomGlassDock.animate()
             .translationY(targetY)
             .alpha(if (hidden) 0f else 1f)
             .setDuration(180L)
+            .setInterpolator(UiMotion.EASE_OUT)
             .start()
     }
 
-    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
-        val handled = super.dispatchTouchEvent(ev)
-        if (::binding.isInitialized && (ev?.actionMasked == MotionEvent.ACTION_MOVE || ev?.actionMasked == MotionEvent.ACTION_UP)) {
-            binding.bottomGlassDock.refreshBackdrop()
+    private fun setupCategoryDock() {
+        val categories = listOf(
+            binding.dockCatAll to DspCategory.ALL,
+            binding.dockCatDynamics to DspCategory.DYNAMICS,
+            binding.dockCatTone to DspCategory.TONE,
+            binding.dockCatSpace to DspCategory.SPACE,
+            binding.dockCatStudio to DspCategory.STUDIO,
+        )
+        categories.forEach { (button, category) ->
+            UiMotion.attachPressScale(button)
+            button.setOnClickListener {
+                if (dspFragment.selectedCategoryName() == category.name) return@setOnClickListener
+                it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                if (topCapsuleHidden) setTopCapsuleHidden(false)
+                dspFragment.selectCategory(category.name)
+                renderCategoryDock(categories)
+            }
         }
-        return handled
+        renderCategoryDock(categories)
     }
+
+    private fun renderCategoryDock(categories: List<Pair<TextView, DspCategory>>) {
+        val primaryContainer = resolveColorAttribute(com.google.android.material.R.attr.colorPrimaryContainer)
+        val onPrimaryContainer = resolveColorAttribute(com.google.android.material.R.attr.colorOnPrimaryContainer)
+        val onSurfaceVariant = resolveColorAttribute(com.google.android.material.R.attr.colorOnSurfaceVariant)
+        val selected = dspFragment.selectedCategoryName()
+
+        var activeButton: TextView? = null
+        categories.forEach { (button, category) ->
+            val active = category.name == selected
+            if (active) {
+                activeButton = button
+            } else if (button.background != null) {
+                button.background = null
+            }
+            button.setTextColor(if (active) onPrimaryContainer else onSurfaceVariant)
+        }
+        activeDockCategoryDrawable.setColor(primaryContainer)
+        activeButton?.let { btn ->
+            if (btn.background !== activeDockCategoryDrawable) {
+                btn.background = activeDockCategoryDrawable
+            }
+        }
+    }
+
+    private enum class DspCategory { ALL, DYNAMICS, TONE, SPACE, STUDIO }
 
     override fun onSaveInstanceState(outState: Bundle, outPersistentState: PersistableBundle) {
         super.onSaveInstanceState(outState, outPersistentState.apply {
@@ -547,6 +757,7 @@ class MainActivity : BaseActivity() {
 
         if(isRootless())
             binding.powerToggle.isToggled = processorService != null
+        updateTopCapsuleTelemetry()
     }
 
     private fun showAndroid15Alert() {
@@ -598,14 +809,14 @@ class MainActivity : BaseActivity() {
     }
 
     private fun checkForUpdates() {
-        val supportsUpdate = isRoot() || (isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isNotBlank())
+        val supportsUpdate = isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isNotBlank()
         if(!supportsUpdate ||
             prefsVar.get<Long>(R.string.key_update_check_timeout) > (System.currentTimeMillis() / 1000L)) {
             Timber.d("Update check rejected due to flavor or timeout")
             return
         }
 
-        CoroutineScope(Dispatchers.Default).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             updateManager.isUpdateAvailable().collect {
                 when(it) {
                     is Result.Error -> {
@@ -624,6 +835,9 @@ class MainActivity : BaseActivity() {
                     else -> false
                 }.let {
                     withContext(Dispatchers.Main) {
+                        if (isFinishing || isDestroyed || !::dspFragment.isInitialized || !dspFragment.isAdded) {
+                            return@withContext
+                        }
                         val info = updateManager.getUpdateVersionInfo()
                         val isCritical = updateManager.isCriticalUpdate()
                         val skipUpdate = !isCritical && (info?.second == prefsVar.get<Int>(R.string.key_update_check_skip))
@@ -638,7 +852,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun dismissUpdate() {
-        if(!isRoot() && !isRootless())
+        if(!isRootless())
             return
 
         MaterialAlertDialogBuilder(this)
@@ -677,7 +891,8 @@ class MainActivity : BaseActivity() {
             .commit()
 
         binding.powerToggle.isToggled = false
-        binding.toolbar.isVisible = false
+        topCapsuleHidden = false
+        binding.topGlassCapsule.isVisible = false
     }
 
     private fun bindProcessorService() {
@@ -689,11 +904,6 @@ class MainActivity : BaseActivity() {
                     if (!ret)
                         requestCapturePermission()
                 }
-            }
-        }
-        else if (isRoot()) {
-            Intent(this, RootAudioProcessorService::class.java).also { intent ->
-                bindService(intent, processorServiceConnection, 0)
             }
         }
     }
@@ -842,7 +1052,7 @@ class MainActivity : BaseActivity() {
             when (idx) {
                 0 -> makeSnackbar(getString(R.string.intent_import_success, name)).show()
                 1 -> {
-                    CoroutineScope(Dispatchers.Default).launch {
+                    lifecycleScope.launch(Dispatchers.IO) {
                         delay(250L)
 
                         if (name.endsWith(".tar")) {
@@ -852,7 +1062,12 @@ class MainActivity : BaseActivity() {
                                 }
                             }
                             catch (ex: Exception) {
-                                showAlert(getString(R.string.filelibrary_corrupted_title), ex.localizedMessage ?: "")
+                                withContext(Dispatchers.Main) {
+                                    if (!isFinishing && !isDestroyed) {
+                                        showAlert(getString(R.string.filelibrary_corrupted_title), ex.localizedMessage ?: "")
+                                    }
+                                }
+                                return@launch
                             }
                         }
                         else if (namespace != null && key != null && keyEnable != null)
@@ -866,7 +1081,11 @@ class MainActivity : BaseActivity() {
                         delay(250L)
                         broadcastPresetLoadEvent()
 
-                        makeSnackbar(getString(R.string.intent_import_select_success, name)).show()
+                        withContext(Dispatchers.Main) {
+                            if (!isFinishing && !isDestroyed) {
+                                makeSnackbar(getString(R.string.intent_import_select_success, name)).show()
+                            }
+                        }
                     }
                 }
             }

@@ -62,18 +62,21 @@ class Card @JvmOverloads constructor(
             binding.close.isVisible = value
             binding.checkbox.isVisible = false
         }
+    private fun String.toDisplayText(): CharSequence =
+        if (indexOf('<') >= 0 || indexOf('&') >= 0) asHtml() else this
+
     var titleText: String? = null
         set(value) {
             field = value
             binding.title.isVisible = value != null
             if(value != null) {
-                binding.title.text = value.asHtml()
+                binding.title.text = value.toDisplayText()
             }
         }
     var bodyText: String? = null
         set(value) {
             field = value
-            binding.text.text = value?.asHtml() ?: ""
+            binding.text.text = value?.toDisplayText() ?: ""
         }
     @DrawableRes var iconSrc: Int = 0
         set(value) {

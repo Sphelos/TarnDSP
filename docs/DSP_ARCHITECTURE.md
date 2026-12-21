@@ -40,7 +40,9 @@ app/src/main/
 │   └── utils/
 │       ├── SettingsInfoHelper.kt            # Shared plain-English (i) explainers for DSP cards & Settings
 │       ├── AutoEqImpulseGenerator.kt        # On-device 4096-tap minimum-phase FIR generator
-│       └── SurfaceTextureEngine.kt          # GPU-cached procedural matte textures
+│       ├── SurfaceTextureEngine.kt          # GPU-cached procedural matte textures
+│       ├── UiMotion.kt                      # Shared easing, press feedback & card transitions
+│       └── UiLabBridge.kt                   # uiLab-only live preview broadcasts; disabled in release/debug
 └── res/
     ├── layout/                              # Portrait phone layouts
     ├── layout-w600dp/                       # Adaptive landscape & tablet two-pane / constrained layouts
@@ -51,8 +53,11 @@ tools/
 ├── run_dsp_tests.sh                         # One-command GCC + --sanitizers (Clang ASan/UBSan/TSan) + --rtsan runner
 ├── fuzz_dsp.cpp                             # libFuzzer + ASan/UBSan stability harness for DSP parameters & audio blocks
 ├── verify_all.sh                            # One-command local gate: tests, sanitizers, RTSan, fuzzer, privacy & APK checks
-└── bench_device.py                          # Real-device latency, CPU, RAM & underrun harness
+├── bench_device.py                          # Real-device latency, CPU, RAM & underrun harness
+└── ui_lab.sh                                 # Local ADB helper for uiLab live previews and screenshots
 ```
+
+TarnDSP's v0.7.0 readability option uses the bundled Atkinson Hyperlegible regular and bold font files. It is applied through a theme overlay; numeric telemetry also requests tabular digits so changing values stay aligned. Studio palette presets are seed colors for the custom Material palette generator and do not alter the DSP signal chain.
 
 ---
 

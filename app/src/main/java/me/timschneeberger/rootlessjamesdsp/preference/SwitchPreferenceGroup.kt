@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.TypedArray
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
@@ -25,6 +26,7 @@ class SwitchPreferenceGroup(context: Context, attrs: AttributeSet) : PreferenceG
     private var childrenVisible = false
     private var switch: MaterialSwitch? = null
     private var itemView: View? = null
+    private var highlightBg: Drawable? = null
     private var bgAnimation: ValueAnimator? = null
     private var isIconVisible: Boolean = false
     private var state = false
@@ -44,22 +46,20 @@ class SwitchPreferenceGroup(context: Context, attrs: AttributeSet) : PreferenceG
         super.onBindViewHolder(holder)
 
         itemView = holder.itemView
-        itemView?.background = ContextCompat.getDrawable(context, R.drawable.shape_rounded_highlight)
-        itemView?.background?.alpha = 0
-
-        bgAnimation = ValueAnimator.ofInt(TRANSITION_MIN, TRANSITION_MAX).apply {
-            duration = 200 // milliseconds
-            addUpdateListener { animator ->
-                itemView?.background?.alpha = animator.animatedValueAs<Int>() ?: 0
-            }
+        val bg = highlightBg ?: ContextCompat.getDrawable(context, R.drawable.shape_rounded_highlight)?.mutate().also {
+            highlightBg = it
         }
+        if (bg != null && holder.itemView.background !== bg) {
+            holder.itemView.background = bg
+        }
+        bgAnimation?.cancel()
+        bg?.alpha = if (state) TRANSITION_MAX else TRANSITION_MIN
 
         setChildrenVisibility(state)
-        animateHeaderState(state)
         setIsIconVisible(isIconVisible)
 
         switch = (holder.findViewById(R.id.switchWidget) as MaterialSwitch).apply {
-            // Apply initial state
+            setOnCheckedChangeListener(null)
             isChecked = state
             isVisible = isSelectable
 
@@ -105,11 +105,18 @@ class SwitchPreferenceGroup(context: Context, attrs: AttributeSet) : PreferenceG
     }
 
     private fun animateHeaderState(selected: Boolean) {
-        val current = bgAnimation?.animatedValueAs<Int>() ?: 0
-        if(selected && current < TRANSITION_MAX)
-            bgAnimation?.start()
-        else if(!selected && current > TRANSITION_MIN)
-            bgAnimation?.reverse()
+        val bg = highlightBg ?: itemView?.background ?: return
+        val start = bg.alpha
+        val end = if (selected) TRANSITION_MAX else TRANSITION_MIN
+        bgAnimation?.cancel()
+        if (start == end) return
+        bgAnimation = ValueAnimator.ofInt(start, end).apply {
+            duration = 200 // milliseconds
+            addUpdateListener { animator ->
+                bg.alpha = animator.animatedValueAs<Int>() ?: end
+            }
+            start()
+        }
     }
 
     private fun setChildrenVisibility(visible: Boolean) {

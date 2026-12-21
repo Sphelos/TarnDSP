@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Repeatable ADB benchmark & telemetry harness for RootlessJamesDSP Turbo.
+Repeatable ADB benchmark & telemetry harness for TarnDSP.
 
 Measures:
   - Cold-start launch time (am start -W)

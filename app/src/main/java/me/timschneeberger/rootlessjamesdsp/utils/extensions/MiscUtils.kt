@@ -1,15 +1,8 @@
 package me.timschneeberger.rootlessjamesdsp.utils.extensions
 
 import android.animation.ValueAnimator
-import android.os.Build
 import android.text.Html
 import android.text.Spanned
-import android.util.TypedValue
-import android.view.View
-import androidx.annotation.AttrRes
-import androidx.core.content.res.ResourcesCompat
-import com.google.android.material.color.DynamicColors
-import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
 import java.io.File
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -70,24 +63,6 @@ val String.md5: ByteArray
     get() {
         return MessageDigest.getInstance("MD5").digest(this.toByteArray())
     }
-
-private val isSamsung by lazy {
-    Build.MANUFACTURER.equals("samsung", ignoreCase = true)
-}
-
-val isDynamicColorAvailable by lazy {
-    DynamicColors.isDynamicColorAvailable() || (isSamsung && SdkCheck.isSnowCake)
-}
-
-fun View.setBackgroundFromAttribute(@AttrRes attrRes: Int) {
-    val a = TypedValue()
-    context.theme.resolveAttribute(attrRes, a, true)
-    if (SdkCheck.isQ && a.isColorType) {
-        setBackgroundColor(a.data)
-    } else {
-        background = ResourcesCompat.getDrawable(context.resources, a.resourceId, context.theme)
-    }
-}
 
 fun File.ensureIsDirectory() = if(isDirectory) this else null
 fun File.ensureIsFile() = if(isFile) this else null

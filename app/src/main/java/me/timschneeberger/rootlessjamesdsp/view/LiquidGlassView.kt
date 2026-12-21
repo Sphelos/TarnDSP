@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Outline
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RenderNode
@@ -59,15 +58,42 @@ class LiquidGlassView @JvmOverloads constructor(
 
     private val pillRect = RectF()
     private val strokeRect = RectF()
-    private val pillPath = Path()
     private val myLoc = IntArray(2)
     private val backdropLoc = IntArray(2)
     private val rootWindowLoc = IntArray(2)
+    private var locationsValid = false
+    private var backdropDirty = true
+    private var lastScrollX = Int.MIN_VALUE
+    private var lastScrollY = Int.MIN_VALUE
+    private var lastWidth = -1
+    private var lastHeight = -1
+    private var lastTranslationX = Float.NaN
+    private var lastTranslationY = Float.NaN
+    private var lastBgIdentity = 0
 
     /** Optional fixed corner radius in pixels; < 0 uses full stadium pill (min(w, h) / 2). */
     var customCornerRadiusPx: Float = -1f
         set(value) {
             field = value
+            updateShape(width, height)
+            invalidate()
+        }
+
+    /** Optional theme-resolved hairline color for a specific glass surface. */
+    var outlineColorOverride: Int? = null
+        set(value) {
+            field = value
+            if (value == null) {
+                lastGradientHeight = -1
+            }
+            invalidate()
+        }
+
+    /** Optional outline width in pixels. */
+    var outlineWidthPxOverride: Float? = null
+        set(value) {
+            field = value?.coerceAtLeast(0f)
+            rimPaint.strokeWidth = field ?: (1.25f * density)
             updateShape(width, height)
             invalidate()
         }
@@ -88,12 +114,15 @@ class LiquidGlassView @JvmOverloads constructor(
 
     private val scrollListener = ViewTreeObserver.OnScrollChangedListener {
         if (visibility == View.VISIBLE && alpha > 0.01f) {
+            backdropDirty = true
             invalidate()
         }
     }
 
     private val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
         if (visibility == View.VISIBLE && alpha > 0.01f) {
+            locationsValid = false
+            backdropDirty = true
             invalidate()
         }
     }
@@ -169,6 +198,8 @@ class LiquidGlassView @JvmOverloads constructor(
         detachBackdropListeners()
         backdropRef = WeakReference(contentView)
         windowBgProvider = windowBackground
+        locationsValid = false
+        backdropDirty = true
         if (isAttachedToWindow) {
             attachBackdropListeners()
         }
@@ -176,6 +207,8 @@ class LiquidGlassView @JvmOverloads constructor(
     }
 
     fun refreshBackdrop() {
+        locationsValid = false
+        backdropDirty = true
         if (visibility == View.VISIBLE) {
             invalidate()
         }
@@ -205,28 +238,47 @@ class LiquidGlassView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        locationsValid = false
+        backdropDirty = true
         resolveThemePaints()
         attachBackdropListeners()
     }
 
     override fun onDetachedFromWindow() {
         detachBackdropListeners()
+        locationsValid = false
         super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (visibility == View.VISIBLE && this.visibility == View.VISIBLE) {
+            locationsValid = false
+            backdropDirty = true
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (changed) {
+            locationsValid = false
+            backdropDirty = true
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        locationsValid = false
+        backdropDirty = true
         updateShape(w, h)
     }
 
     private fun updateShape(w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
         pillRect.set(0f, 0f, w.toFloat(), h.toFloat())
-        val inset = rimPaint.strokeWidth * 0.5f
+        val strokeWidth = outlineWidthPxOverride ?: rimPaint.strokeWidth
+        val inset = strokeWidth * 0.5f
         strokeRect.set(inset, inset, w - inset, h - inset)
-        val radius = resolveRadius(w, h)
-        pillPath.reset()
-        pillPath.addRoundRect(pillRect, radius, radius, Path.Direction.CW)
         updateGradientsIfNeeded(h)
         invalidateOutline()
     }
@@ -246,43 +298,78 @@ class LiquidGlassView @JvmOverloads constructor(
             if (content != null && content.isAttachedToWindow) {
                 isCapturing = true
                 try {
-                    getLocationOnScreen(myLoc)
-                    content.getLocationOnScreen(backdropLoc)
-                    content.rootView.getLocationOnScreen(rootWindowLoc)
+                    val curScrollX = content.scrollX
+                    val curScrollY = content.scrollY
+                    val curTx = translationX
+                    val curTy = translationY
+                    val curBg = windowBgProvider?.invoke()
+                    val curBgIdentity = System.identityHashCode(curBg)
 
-                    val scaledW = max(1, (width * blurScale).toInt())
-                    val scaledH = max(1, (height * blurScale).toInt())
-                    blurNode.setPosition(0, 0, scaledW, scaledH)
+                    val needsRecord = backdropDirty ||
+                        !locationsValid ||
+                        !blurNode.hasDisplayList() ||
+                        width != lastWidth ||
+                        height != lastHeight ||
+                        curScrollX != lastScrollX ||
+                        curScrollY != lastScrollY ||
+                        curTx != lastTranslationX ||
+                        curTy != lastTranslationY ||
+                        curBgIdentity != lastBgIdentity
 
-                    val rec = blurNode.beginRecording(scaledW, scaledH)
-                    try {
-                        rec.scale(blurScale, blurScale)
-
-                        // Draw the stationary window background aligned pixel-for-pixel in screen space
-                        windowBgProvider?.invoke()?.let { bg ->
-                            rec.save()
-                            rec.translate(
-                                (rootWindowLoc[0] - myLoc[0]).toFloat(),
-                                (rootWindowLoc[1] - myLoc[1]).toFloat(),
-                            )
-                            bg.draw(rec)
-                            rec.restore()
+                    if (needsRecord) {
+                        if (!locationsValid) {
+                            getLocationOnScreen(myLoc)
+                            content.getLocationOnScreen(backdropLoc)
+                            content.rootView.getLocationOnScreen(rootWindowLoc)
+                            locationsValid = true
+                        } else if (curTx != lastTranslationX || curTy != lastTranslationY) {
+                            getLocationOnScreen(myLoc)
                         }
 
-                        // Draw the scrolling DSP cards / dials underneath the glass surface
-                        rec.save()
-                        rec.translate(
-                            (backdropLoc[0] - myLoc[0]).toFloat(),
-                            (backdropLoc[1] - myLoc[1]).toFloat(),
-                        )
-                        content.draw(rec)
-                        rec.restore()
-                    } finally {
-                        blurNode.endRecording()
+                        val scaledW = max(1, (width * blurScale).toInt())
+                        val scaledH = max(1, (height * blurScale).toInt())
+                        blurNode.setPosition(0, 0, scaledW, scaledH)
+
+                        val rec = blurNode.beginRecording(scaledW, scaledH)
+                        try {
+                            rec.scale(blurScale, blurScale)
+                            rec.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+
+                            // Draw the stationary window background aligned pixel-for-pixel in screen space
+                            curBg?.let { bg ->
+                                rec.save()
+                                rec.translate(
+                                    (rootWindowLoc[0] - myLoc[0]).toFloat(),
+                                    (rootWindowLoc[1] - myLoc[1]).toFloat(),
+                                )
+                                bg.draw(rec)
+                                rec.restore()
+                            }
+
+                            // Draw the scrolling DSP cards / dials underneath the glass surface
+                            rec.save()
+                            rec.translate(
+                                (backdropLoc[0] - myLoc[0]).toFloat(),
+                                (backdropLoc[1] - myLoc[1]).toFloat(),
+                            )
+                            content.draw(rec)
+                            rec.restore()
+                        } finally {
+                            blurNode.endRecording()
+                        }
+
+                        lastWidth = width
+                        lastHeight = height
+                        lastScrollX = curScrollX
+                        lastScrollY = curScrollY
+                        lastTranslationX = curTx
+                        lastTranslationY = curTy
+                        lastBgIdentity = curBgIdentity
+                        backdropDirty = false
                     }
 
+                    // Relies on clipToOutline + ViewOutlineProvider (API 31+) to clip to capsule shape
                     canvas.save()
-                    canvas.clipPath(pillPath)
                     canvas.scale(1f / blurScale, 1f / blurScale)
                     canvas.drawRenderNode(blurNode)
                     canvas.restore()
@@ -301,6 +388,11 @@ class LiquidGlassView @JvmOverloads constructor(
         canvas.drawRoundRect(pillRect, radius, radius, sheenPaint)
 
         // 4. Crisp 1.25dp refractive glass rim
+        if (outlineColorOverride != null) {
+            rimPaint.shader = null
+            rimPaint.color = outlineColorOverride!!
+            rimPaint.strokeWidth = outlineWidthPxOverride ?: rimPaint.strokeWidth
+        }
         val strokeRadius = max(0f, radius - rimPaint.strokeWidth * 0.5f)
         canvas.drawRoundRect(strokeRect, strokeRadius, strokeRadius, rimPaint)
     }

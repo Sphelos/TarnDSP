@@ -18,10 +18,16 @@ object StorageUtils {
             return null
         }
 
-        val destinationFile = File(targetDir + File.separatorChar + name)
+        val targetRoot = File(targetDir).canonicalFile
+        val destinationFile = File(targetRoot, name).canonicalFile
+        if (destinationFile.parentFile != targetRoot) {
+            Timber.e("importFile: resolved path escapes target directory")
+            return null
+        }
         try {
-            context.contentResolver.openInputStream(uri)?.use { ins ->
-                if(!createFileFromStream(ins, destinationFile))
+            val ins = context.contentResolver.openInputStream(uri) ?: return null
+            ins.use {
+                if (!createFileFromStream(it, destinationFile))
                     return null
             }
         } catch (ex: Exception) {
@@ -60,13 +66,33 @@ object StorageUtils {
         return true
     }
 
+    fun sanitizeFileName(raw: String?): String? {
+        if (raw == null) return null
+        val noControl = buildString(raw.length) {
+            for (ch in raw) {
+                if (ch >= ' ' && ch != '\u007F') append(ch)
+            }
+        }
+        val base = noControl
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+        var cleaned = base
+            .replace("/", "")
+            .replace("\\", "")
+        while (cleaned.contains("..")) {
+            cleaned = cleaned.replace("..", "")
+        }
+        cleaned = cleaned.trimStart { it == '.' || it.isWhitespace() }.trimEnd { it.isWhitespace() }
+        return cleaned.takeIf { it.isNotEmpty() }
+    }
+
     fun queryName(context: Context, uri: Uri): String? {
         val returnCursor = context.contentResolver.query(uri, null, null, null, null)
-        returnCursor ?: return null
-        val nameIndex: Int = returnCursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-        returnCursor.moveToFirst()
-        val name: String = returnCursor.getString(nameIndex)
-        returnCursor.close()
-        return name
+            ?: return null
+        return returnCursor.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (nameIndex < 0 || !cursor.moveToFirst()) return@use null
+            sanitizeFileName(cursor.getString(nameIndex))
+        }
     }
 }

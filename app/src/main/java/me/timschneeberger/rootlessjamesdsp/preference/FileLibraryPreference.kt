@@ -19,28 +19,36 @@ class FileLibraryPreference(context: Context, attrs: AttributeSet?) :
         androidx.preference.R.attr.preferenceFragmentListStyle
     ) {
 
+    private val externalFilesDir: File? by lazy { context.getExternalFilesDir(null) }
     var directory: File? = null
     var type: String = "unknown"
         set(value) {
             field = value
 
-            summaryProvider = SummaryProvider<ListPreference> {
-                if(it.entry.isNullOrBlank())
-                    if(isLiveprog()) context.getString(R.string.liveprog_no_script_selected) else context.getString(
-                        R.string.filelibrary_no_file_selected)
+            summaryProvider = SummaryProvider<ListPreference> { pref ->
+                val entryText = pref.entry
+                val currentValue = pref.value
+                val displayText = when {
+                    !entryText.isNullOrBlank() -> entryText
+                    !currentValue.isNullOrBlank() -> currentValue.substringAfterLast('/').substringBeforeLast('.')
+                    else -> null
+                }
+                if (displayText.isNullOrBlank())
+                    if (isLiveprog()) context.getString(R.string.liveprog_no_script_selected)
+                    else context.getString(R.string.filelibrary_no_file_selected)
                 else
-                    it.entry
+                    displayText
             }
 
-            directory = File(context.getExternalFilesDir(null), type)
-            if(type.lowercase() != "unknown")
-                directory?.mkdir()
-            refresh()
+            directory = externalFilesDir?.let { File(it, type) }
         }
 
     init {
-        with(context.obtainStyledAttributes(attrs, R.styleable.FileLibraryPreference)) {
-            type = getString(R.styleable.FileLibraryPreference_type) ?: "unknown"
+        val styled = context.obtainStyledAttributes(attrs, R.styleable.FileLibraryPreference)
+        try {
+            type = styled.getString(R.styleable.FileLibraryPreference_type) ?: "unknown"
+        } finally {
+            styled.recycle()
         }
     }
 
@@ -51,8 +59,9 @@ class FileLibraryPreference(context: Context, attrs: AttributeSet?) :
     override fun onSetInitialValue(defaultValue: Any?) {
         // Convert old full path convention to new relative paths
         val init = getPersistedString((defaultValue as? String) ?: "")
-        value = if(init.startsWith("/"))
-            File(init).toRelativeString(context.getExternalFilesDir(null)!!)
+        val root = externalFilesDir
+        value = if (init.startsWith("/") && root != null)
+            File(init).toRelativeString(root)
         else
             init
     }
@@ -68,22 +77,27 @@ class FileLibraryPreference(context: Context, attrs: AttributeSet?) :
     }
 
     fun refresh() {
-        if(directory == null)
-        {
+        val dir = directory
+        if (dir == null || externalFilesDir == null) {
             context.toast(context.getString(R.string.filelibrary_access_fail), false)
             return
+        }
+
+        if (type.lowercase() != "unknown" && !dir.exists()) {
+            dir.mkdirs()
         }
 
         initFileList()
     }
 
     private fun initFileList() {
+        val dir = directory ?: return
+        val root = externalFilesDir ?: return
         val result = hashMapOf<String, String>()
-        directory?.list()?.forEach {
-            if(hasCorrectExtension(it))
-            {
+        dir.list()?.forEach {
+            if (hasCorrectExtension(it)) {
                 val name = it.substringBeforeLast('.')
-                val path = File(directory!!, it).toRelativeString(context.getExternalFilesDir(null)!!)
+                val path = File(dir, it).toRelativeString(root)
                 result[name] = path
             }
         }

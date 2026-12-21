@@ -167,12 +167,9 @@
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_finish">Terminer</string>
     <string name="onboarding_greeting">Bienvenue sur RootlessJamesDSP!</string>
-    <string name="onboarding_caption">Cet assistant va vous aider à configurer cette application.</string>
     <string name="onboarding_warning">Actuellement, cette application n\'est pas achevée et est donc instable. Veuillez noter que cela peut ne pas fonctionner sur certains appareils comme prévu car il utilise des API Android qui ne sont pas conçues pour être utilisées par des tiers.</string>
     <string name="onboarding_fix_permissions_title">Une action de l\'utilisateur est nécessaire</string>
     <string name="onboarding_fix_permissions">Une ou plusieurs autorisations ont été révoquées par vous ou par le système.\nAfin de vous assurer que cette application se comporte correctement, vous devez accorder à nouveau ces autorisations.\n\nVeuillez refaire l\'assistant d\'installation pour accorder à nouveau ces autorisations.</string>
-    <string name="onboarding_limitations_title">Limitations</string>
-    <string name="onboarding_limitations_unstable">Attention ! Veuillez lire attentivement les notes avant de continuer.</string>
     <string name="onboarding_methods_title">Choisissez la méthode de configuration</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -183,12 +180,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF Pour les utilisateurs avancés,\n\u25CF Ordinateur et câble USB requis\n\u25CF Nécessite une version supérieure à Android 10 inclus</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CFAucun ordinateur externe requis\n\u25CF Nécessite une version supérieure à Android 11 inclus\n</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF Recommandé, si votre appareil n\'est pas rooté\n\u25CF Aucun ordinateur externe requis\n\u25CF Nécessite une version supérieure à Android 11 inclus</string>
-    <string name="onboarding_methods_root_adb">\u25CF Pour les utilisateurs avancés,\n\u25CF Ordinateur et câble USB requis\n\u25CF Nécessite une version supérieure à Android 10 inclus</string>
-    <string name="onboarding_root_shell_fail_title">Aucun accès root</string>
-    <string name="onboarding_root_shell_fail">Aucun accès root disponible. Veuillez utiliser une autre méthode de configuration.</string>
-    <string name="onboarding_root_shell_fail_unknown">Impossible d\'accorder l\'autorisation via root. Veuillez utiliser une autre méthode d\'installation.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">Le traitement amélioré est configuré</string>
     <string name="onboarding_adb_shizuku_title">Configuration de Shizuku</string>
     <string name="onboarding_adb_adb_title">Configuration ADB</string>
     <string name="onboarding_adb_caption">Cette application nécessite des autorisations spéciales pour le dumping de la politique audio de votre appareil. Veuillez suivre les instructions ci-dessous.</string>
@@ -210,14 +201,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">Veuillez accorder à cette application l\'accès à Shizuku. Vous devrez peut-être ouvrir le gestionnaire de permissions de Shizuku et accorder la permission manuellement si vous l\'avez précédemment refusée et que le popup ne s\'affiche plus.</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">Shizuku n\'a pas réussi à accorder les autorisations ADB</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">Veuillez patienter quelques secondes et réessayez. Si cela ne fonctionne toujours pas, essayez la méthode alternative.</string>
-    <string name="onboarding_adb_dump_not_granted_title">Permission non accordée</string>
-    <string name="onboarding_adb_dump_not_granted">Veuillez d’abord suivre les instructions et réessayez. L’accès ADB n’est pas encore configuré correctement.</string>
     <string name="onboarding_adb_manual_step1">Allez dans les paramètres de développement cachés d\'Android et activez le débogage USB. Vous devez déverrouiller ces paramètres en appuyant plusieurs fois sur le numéro de build dans les paramètres du système.</string>
     <string name="onboarding_adb_manual_step2">Ouvrez https://app.webadb.com dans le navigateur de votre ordinateur (fonctionne mieux avec Chrome) et connectez votre appareil en utilisant l\'USB à l\'ordinateur.</string>
     <string name="onboarding_adb_manual_step3">Ajoutez et connectez le périphérique USB dans WebADB.</string>
     <string name="onboarding_adb_manual_step4">Naviguez vers \'Shell interactif\' et exécutez la commande suivante dans le shell: \'pm grant %s android.permission.DUMP\'</string>
     <string name="onboarding_adb_manual_step5">Appuyez sur \'Suivant\' dans cette application pour continuer.</string>
-    <string name="onboarding_adb_manual_step5b">(Facultatif) Vous pouvez ignorer définitivement les instructions d\'autorisation de capture audio en exécutant cette commande : \'appops set %s PROJECT_MEDIA allow\'</string>
     <string name="onboarding_adb_manual_step5c">(Facultatif) En plus de l\'étape précédente, vous pouvez également activer le démarrage automatique en exécutant la commande suivante : \'appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
     <string name="onboarding_adb_manual_step1_button">Ouvrir les paramètres de développement</string>
     <string name="onboarding_perm_title">Autres permissions</string>
@@ -265,7 +253,6 @@
     <string name="session_loss_ignore_on">Ne prendre aucune action (peut causer des doublons audio)</string>
     <string name="session_loss_ignore_warning">L\'activation de ce paramètre peut entraîner une duplication de l\'audio lorsqu\'une autre application d\'effets audio prend le contrôle d\'une session audio.\nVeuillez garder ce paramètre désactivé sauf si vous rencontrez des événements de perte de session faussement positifs.</string>
     <string name="audio_format_header">Traitement audio</string>
-    <string name="audio_format_section_header">Format audio préféré</string>
     <string name="audio_format_processing_header">Options du traitement audio</string>
     <string name="audio_format_processing_legacy">Mode hérité</string>
     <string name="audio_format_processing_legacy_on">Attacher globalement à la session 0 (obsolète)</string>
@@ -275,24 +262,17 @@
     <string name="audio_format_enhanced_processing_off">Traitement audio désactivé</string>
     <string name="audio_format_enhanced_processing_info_title">Qu\'est-ce que le traitement amélioré ?</string>
     <string name="audio_format_enhanced_processing_info">Appuyez pour afficher la documentation</string>
-    <string name="audio_format_enhanced_processing_info_content">Lorsque le traitement amélioré est activé, vous pouvez exclure sélectivement certaines applications d\'être traitées par JamesDSP. Utilisez le menu à 3 points en bas à droite et sélectionnez « Applications exclues » pour accéder à cette fonctionnalité.\n\nAlors que le mode hérité est désactivé, JamesDSP s\'appuie sur les applications multimédia pour envoyer une diffusion système lorsqu\'ils démarrent la lecture. Ceci est un avantage par rapport au mode hérité car chaque application obtient son propre moteur d\'effet JamesDSP qui lui est assigné, ce qui permet un contrôle plus précis. Sinon, lorsque le mode hérité est activé, toutes les applications partageraient un seul moteur de traitement, ce qui est obsolète et ne devrait plus être utilisé.\n\nMalheureusement, toutes les applications multimédia ne le font pas correctement et ne fonctionneraient donc pas correctement avec le mode hérité désactivé. Pour résoudre ce problème, vous pouvez utilisé le traitement amélioré. Au lieu de s\'appuyer sur les émissions système à propos des sessions sur les nouveaux médias, JamesDSP analysera de façon automatique les sessions de médias par lui-même et permettra un support adéquat pour les applications multimédia non coopératives.</string>
-    <string name="audio_format_media_apps_need_restart">Vous devez redémarrer toutes les applications multimédia actives après avoir modifié ce paramètre pour reprendre le traitement audio.</string>
-    <string name="audio_format_summary">Encodage audio préféré, taille du tampon</string>
-    <string name="audio_format_summary_root">Mode hérité, traitement amélioré</string>
-    <string name="audio_format_summary_plugin">Optimisations de convolver</string>
     <string name="audio_format_encoding">Encodage Audio</string>
     <string name="audio_format_encoding_int16">PCM 16 bits entier</string>
     <string name="audio_format_encoding_float">PCM 32 bits flottant</string>
     <string name="audio_format_buffer_size">Taille du tampon</string>
     <string name="audio_format_buffer_size_unit">&#xa0;échantillons</string>
     <string name="audio_format_buffer_size_warning_low_value">Attention : Des tailles de tampon faibles peuvent causer des problèmes audio tels que le clipping!</string>
-    <string name="audio_format_optimization_header">Optimisations du module Convolver</string>
     <string name="audio_format_optimization_refresh">Actualiser les données de benchmarking</string>
     <string name="audio_format_optimization_benchmark">Utiliser des benchmarks pour optimiser les performances</string>
     <string name="audio_format_optimization_benchmark_summary">Augmente les performances des effets qui utilisent les modules convolver</string>
     <string name="audio_format_optimization_benchmark_ongoing">Benchmark en cours…</string>
     <string name="profiles_section_header">Profils</string>
-    <string name="profiles_summary">Profils par appareil, commutation automatique</string>
     <string name="profiles_enable">Profils par appareil</string>
     <string name="profiles_enable_summary_on">Profils par appareil activé</string>
     <string name="profiles_enable_summary_off">Profils par appareil désactivés</string>
@@ -310,13 +290,10 @@
     <string name="autostart_service_at_boot">Lancer après le démarrage</string>
     <string name="autostart_service_at_boot_off">Ne pas démarrer le service automatiquement après le démarrage</string>
     <string name="autostart_service_at_boot_on">Démarrer le service automatiquement après le démarrage</string>
-    <string name="powersave">Économie d\'énergie</string>
     <string name="powersave_suspend">Suspendre le pipeline audio en mode veille</string>
     <string name="powersave_suspend_off">Continuer à traiter même quand aucun contenu n\'est lu</string>
     <string name="powersave_suspend_on">Mettre en pause le pipeline audio pour économiser de l\'énergie</string>
     <string name="troubleshooting">Dépannage</string>
-    <string name="troubleshooting_summary">Options avancées, documentation, diagnostics</string>
-    <string name="troubleshooting_docs">Documentation</string>
     <string name="troubleshooting_actions">Actions diverses</string>
     <string name="troubleshooting_dump">Exporter le dump de session audio…</string>
     <string name="troubleshooting_dump_summary">Collecter et sauvegarder les données de dépannage</string>
@@ -328,15 +305,12 @@
     <string name="troubleshooting_repair_assets">Restaurer les IRS, DDC et scripts intégrés</string>
     <string name="troubleshooting_repair_assets_summary">Décompresser les actifs préchargés si vous les avez perdus</string>
     <string name="troubleshooting_repair_assets_success">Les assets groupées ont été restaurées</string>
-    <string name="misc_settings">Divers</string>
-    <string name="misc_settings_summary">Rapports de plantage, autres actions</string>
     <string name="misc_permission_skip_prompt">Ignorer la demande d\'autorisation de capture</string>
     <string name="misc_permission_auto_start">Démarrage automatique du moteur d\'effet audio au démarrage</string>
     <string name="misc_permission_restart_setup">Redémarrer l\'assistant de configuration</string>
     <string name="misc_permission_restart_setup_summary">Accorder les autorisations facultatives manquantes</string>
     <string name="misc_permission_header">Permissions optionnelles</string>
     <string name="assets">Assets</string>
-    <string name="network_services">Services réseaux</string>
     <string name="network_autoeq_api_url">URL du backend de l\'API AutoEQ</string>
     <string name="network_invalid_url">Format d\'URL invalide</string>
     <string name="network_autoeq_conntest_running">Test de la connexion au serveur…</string>
@@ -355,16 +329,12 @@
     <string name="credits_dsp">Bibliothèque d\'algorithmes JamesDSP développée par</string>
     <string name="credits_project_page">Visitez le site web du projet sur GitHub</string>
     <string name="credits_project_page_summary">Signaler des problèmes, vous tenir à jour sur le projet et lire le code source de celui-ci</string>
-    <string name="credits_project_play_page">Visitez RootlessJamesDSP sur Google Play</string>
-    <string name="credits_project_play_page_summary">Rechercher des nouvelles mises à jour</string>
     <string name="credits_project_check_update">Rechercher des nouvelles mises à jour…</string>
     <string name="credits_project_check_update_summary">Télécharger et installer les mises à jour si disponibles</string>
     <string name="credits_project_translate">Contribuer aux traductions</string>
     <string name="credits_project_translate_summary">Aidez-nous à traduire l\'application dans votre langue</string>
     <string name="credits_version">Version de l’application</string>
     <string name="credits_build_info">Date de Build</string>
-    <string name="appearance_section_header">Apparence</string>
-    <string name="appearance_summary">Thème de l\'application, mode noir pur (AMOLED)</string>
     <string name="appearance_title">Thème</string>
     <string name="appearance_theme_mode">Mode sombre</string>
     <string name="appearance_theme_mode_default">Utiliser le thème du système</string>
@@ -372,7 +342,6 @@
     <string name="appearance_theme_mode_dark">Marche</string>
     <string name="appearance_pure_black_mode">Mode noir pur (AMOLED)</string>
     <string name="appearance_app_theme">Thème de l\'application</string>
-    <string name="appearance_navigation_title">Navigation</string>
     <string name="appearance_nav_hide">Masquer la barre de navigation lors du défilement</string>
     <string name="appearance_show_icons">Afficher les icônes de catégorie</string>
     <string name="backup_settings">Sauvegarde et Restauration</string>
@@ -387,19 +356,9 @@
     <string name="backup_weekly">Hebdomadaire</string>
     <string name="backup_select_location">Veuillez créer et sélectionner un répertoire de sauvegarde…</string>
     <!-- Theme names -->
-    <string name="theme_default">Défaut</string>
-    <string name="theme_monet">Dynamique</string>
-    <string name="theme_greenapple">Pomme Verte</string>
-    <string name="theme_strawberrydaiquiri">Daiquiri à la fraise</string>
-    <string name="theme_honey">Miel</string>
-    <string name="theme_tealturquoise">Teal &amp; Turquoise</string>
-    <string name="theme_yinyang">Yin &amp; Yang</string>
-    <string name="theme_yotsuba">Yotsuba</string>
-    <string name="theme_tidalwave">Tidal Wave</string>
     <!-- File library preference -->
     <string name="action_import">Importer</string>
     <string name="filelibrary_hint_tap_and_hold">Appuyer et maintenir le doigt sur n\'importe quel élément pour plus d\'options</string>
-    <string name="filelibrary_context_load">Charger</string>
     <string name="filelibrary_context_edit">Éditer</string>
     <string name="filelibrary_context_overwrite">Écraser</string>
     <string name="filelibrary_context_rename">Renommer</string>
@@ -449,9 +408,6 @@
     <string name="geq_node_list">Liste de nœud</string>
     <string name="geq_no_nodes_defined">Pas de nœud défini</string>
     <string name="geq_delete_node">Supprimer le nœud</string>
-    <string name="geq_go_back_to_node_list">Retourner à la liste des nœuds</string>
-    <string name="geq_next_node">Nœud suivant</string>
-    <string name="geq_previous_node">Nœud précédent</string>
     <string name="geq_done_spaced">&#160;&#160;Terminé&#160;</string>
     <string name="geq_done">Terminé</string>
     <string name="geq_cancel_spaced">&#160;&#160;Abandonné&#160;</string>
@@ -520,9 +476,6 @@
     <string name="load_fail_arch_card_title">Module déjà installé?</string>
     <string name="load_fail_arch_card">Si vous avez déjà installé le module magisk, il se peut que vous ayez choisi les mauvais paramètres lors de l\'installation. Veuillez réinstaller et essayer d\'activer la compatibilité Huawei (même si votre téléphone ne provient pas de ce fabricant).</string>
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">Fonctionnalité non-disponible</string>
-    <string name="enhanced_processing_feature_unavailable_content">Cette fonctionnalité n\'est disponible que lorsque le \'traitement amélioré\' est activé dans les paramètres. Veuillez aller dans \'Paramètres &gt; Traitement audio &gt; Traitement amélioré\' et activer cette option pour accéder à ce menu.\n\nNote : \'Traitement amélioré\' ne peut pas être utilisé lorsque le mode hérité est activé.</string>
-    <string name="enhanced_processing_missing_perm">Le traitement amélioré a été désactivé en raison d\'une permission manquante. Veuillez la reconfigurer dans les paramètres.</string>
     <!-- App list -->
     <string name="app_list_loading">Loading apps…</string>
     <string name="app_list_search">Rechercher</string>
@@ -533,7 +486,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">Edit value</string>
     <string name="slider_dialog_format_error">Invalid number format. Changes not applied.</string>
-    <string name="slider_dialog_step_error">La valeur doit être un multiple de %1$d. Les changements ne sont pas appliqués.</string>
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">Êtes-vous sûr ?</string>
     <string name="revert_confirmation">Voulez-vous réinitialiser votre préréglage JamesDSP actuel aux valeurs par défaut?</string>
@@ -553,9 +505,6 @@
     <string name="translation_notice">Contribuer aux traductions</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">Échec de la mise à jour</string>
-    <string name="self_update_download_fail">Impossible de télécharger le package de mise à jour. Veuillez vérifier votre connexion Internet. Détails : %1$s</string>
-    <string name="self_update_install_fail">Échec de l\'installation. %1$s</string>
-    <string name="self_update_finished">Mise à jour installée. L\'application redémarre maintenant…</string>
     <string name="self_update_no_updates">Aucune nouvelle mise à jour disponible pour le moment</string>
     <string name="self_update_notice">Nouvelle mise à jour disponible (%1$s)</string>
     <string name="self_update_notice_summary">Appuyez ici pour télécharger et installer la mise à jour.</string>
@@ -563,7 +512,6 @@
     <string name="self_update_notice_dismiss_snooze">Me rappeler plus tard</string>
     <string name="self_update_notice_dismiss_skip">Ignorer cette mise à jour</string>
     <string name="self_update_state_downloading">Téléchargement…</string>
-    <string name="self_update_state_installing">Installation…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">Restauration de la sauvegarde</string>
     <string name="backup_restore_error">Échec de la restauration de la sauvegarde</string>
@@ -598,7 +546,4 @@
     <string name="device_profile_manage_copy_select">Sélectionnez le profil à copier</string>
     <string name="device_profile_manage_paste_select">Sélectionnez les profils à écraser</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">Le module Magisk JamesDSP nécessite une mise à jour</string>
-    <string name="version_mismatch_root_description">Le module Magisk JamesDSP installé sur votre appareil est obsolète et n\'est plus supporté par cette application.\n\nMerci de télécharger la dernière version du module et de l\'installer via Magisk.\nVeuillez noter que le module Magisk peut remplacer cette application par la version officiel de JamesDSP.\n\nVoulez-vous visitez le site de téléchargement maintenant ?</string>
-    <string name="version_mismatch_root_toast">Impossible de démarrer. Le module Magisk JamesDSP installé est trop ancien et n\'est plus pris en charge par cette application.</string>
 </resources>

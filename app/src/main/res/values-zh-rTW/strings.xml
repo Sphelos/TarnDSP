@@ -167,12 +167,9 @@
     <string name="onboarding_next">下一步</string>
     <string name="onboarding_finish">完成</string>
     <string name="onboarding_greeting">歡迎使用 RootlessJamesDSP！</string>
-    <string name="onboarding_caption">這個助理將幫助您設定此應用程式。</string>
     <string name="onboarding_warning">目前，此應用程式尚未完成且不穩定。請注意，由於使用未設計給第三方使用的 Android API，因此在某些裝置上可能無法如預期般運作。</string>
     <string name="onboarding_fix_permissions_title">需要使用者動作</string>
     <string name="onboarding_fix_permissions">您或系統撤銷了一個或多個權限。\n為了確保此應用程式正常運作，您需要再次授予這些權限。\n\n請重新執行安裝精靈，以重新授予這些權限。</string>
-    <string name="onboarding_limitations_title">限制</string>
-    <string name="onboarding_limitations_unstable">重要！在繼續之前請仔細閱讀注意事項。</string>
     <string name="onboarding_methods_title">選擇安裝方法</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -183,12 +180,6 @@
     <string name="onboarding_methods_rootless_adb">進階使用者適用\n\u25CF 需要電腦和 USB 連接線\n\u25CF 支援 Android 10+</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">推薦\n\u25CF 不需要外接電腦\n\u25CF 所有 Android 版本</string>
-    <string name="onboarding_methods_root_shizuku">推薦，若尚未設定 root 權限\n\u25CF 不需要外接電腦\n\u25CF 僅限 Android 11+</string>
-    <string name="onboarding_methods_root_adb">進階使用者適用\n\u25CF 需要電腦和 USB 連接線\n\u25CF 所有 Android 版本</string>
-    <string name="onboarding_root_shell_fail_title">沒有 root 權限</string>
-    <string name="onboarding_root_shell_fail">沒有可用的 root 權限。請改用其他設定方法。</string>
-    <string name="onboarding_root_shell_fail_unknown">無法透過 root 權限授予權限。請使用其他設定方法。</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">增強處理已設定完成</string>
     <string name="onboarding_adb_shizuku_title">Shizuku 設定</string>
     <string name="onboarding_adb_adb_title">ADB 設定</string>
     <string name="onboarding_adb_caption">此應用程式需要特殊權限來轉儲裝置的音訊政策。請依照以下說明操作。</string>
@@ -210,14 +201,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">請授予此應用程式 Shizuku 的存取權。如果您先前曾經拒絕且快顯視窗不再顯示，將需要開啟 Shizuku 的權限管理員並手動授權。</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">Shizuku 未能授予 ADB 權限</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">請稍待幾秒後再試一次，若問題持續出現，再嘗試替代方法。</string>
-    <string name="onboarding_adb_dump_not_granted_title">未允許權限</string>
-    <string name="onboarding_adb_dump_not_granted">未正確設定ADB存取權，請按照步驟再試一次。</string>
     <string name="onboarding_adb_manual_step1">前往開發人員設定並啟用USB偵錯。先前往設定中的「關於手機」，連續點擊版本號碼直到啟用開發人員設定頁面。</string>
     <string name="onboarding_adb_manual_step2">在電腦的瀏覽器中 (建議使用 Google Chrome) 開啟 https://app.webadb.com，並將裝置連接至電腦。</string>
     <string name="onboarding_adb_manual_step3">在網頁式ADB中新增並連接USB裝置</string>
     <string name="onboarding_adb_manual_step4">前往「Interactive Shell」並輸入以下指令：「pm grant %s android.permission.DUMP」</string>
     <string name="onboarding_adb_manual_step5">點擊此應用程式中的「繼續」進入下一步。</string>
-    <string name="onboarding_adb_manual_step5b">(選擇性) 您可以用此命令永久跳過音訊擷取權限：「appops set %s PROJECT_MEDIA allo」</string>
     <string name="onboarding_adb_manual_step5c">(選擇性) 除了上移步之外，您也可以透過此命令啟用自動啟動：「appops set %s SYSTEM_ALERT_WINDOW allow」</string>
     <string name="onboarding_adb_manual_step1_button">開啟開發人員設定</string>
     <string name="onboarding_perm_title">其他權限</string>
@@ -265,7 +253,6 @@
     <string name="session_loss_ignore_on">不採取任何動作 (可能造成音訊重複)</string>
     <string name="session_loss_ignore_warning">啟用此設定後，若另一個應用程式控制了音訊工作階段，將可能會導致重複的音訊。\n除非您遇到誤報的工作階段遺失事件，否則請將此設定維持停用。</string>
     <string name="audio_format_header">音訊處理</string>
-    <string name="audio_format_section_header">首選音訊格式</string>
     <string name="audio_format_processing_header">音訊處理選項</string>
     <string name="audio_format_processing_legacy">舊版模式</string>
     <string name="audio_format_processing_legacy_on">全域連接至工作階段 0 (已棄用)</string>
@@ -275,18 +262,12 @@
     <string name="audio_format_enhanced_processing_off">增強處理已停用</string>
     <string name="audio_format_enhanced_processing_info_title">什麼是增強處理？</string>
     <string name="audio_format_enhanced_processing_info">輕觸以檢視說明</string>
-    <string name="audio_format_enhanced_processing_info_content">增強處理啟用時，您可以選擇性的停用某些應用程式，使其不被 JamesDSP 處理。從底部右下角的按鈕，選擇「排除的應用程式」，以存取此功能。\n\n傳統模式停用時，JamesDSP 會從每個應用程式接收廣播的音效。與傳統模式相比，這讓每個應用程式有自己對應的音效引擎，從而進行更精細的控制。由於傳統模式是一個已棄用的功能，啟用時會讓所有應用程式共用一個相同的處理引擎，因此不建議使用。\n\n但並非所有的程式都能在傳統模式停用時正常運作，您可以啟用增強處理以解決此問題。JamesDSP將不使用系統廣播，改用自動掃描取得媒體階段，以支援這些程式。</string>
-    <string name="audio_format_media_apps_need_restart">更改此設定後，您將需要重新啟動執行中的所有媒體程式以繼續處理音訊。</string>
-    <string name="audio_format_summary">首選的音訊編碼，緩衝大小</string>
-    <string name="audio_format_summary_root">傳統模式，增強處理</string>
-    <string name="audio_format_summary_plugin">卷積器最佳化</string>
     <string name="audio_format_encoding">音訊編碼</string>
     <string name="audio_format_encoding_int16"></string>
     <string name="audio_format_encoding_float">32位元浮點數PCM</string>
     <string name="audio_format_buffer_size">緩衝區大小</string>
     <string name="audio_format_buffer_size_unit">&#xa0; 個樣本</string>
     <string name="audio_format_buffer_size_warning_low_value">警告：緩衝區太小可能會導致聲音斷斷續續！</string>
-    <string name="audio_format_optimization_header"></string>
     <string name="audio_format_optimization_refresh"></string>
     <string name="audio_format_optimization_benchmark">使用基准数据优化性能</string>
     <string name="audio_format_optimization_benchmark_summary">Increases performance of effects that use convolver modules</string>
@@ -295,7 +276,6 @@
     <string name="profiles_info">輕觸以檢視說明</string>
     <string name="backup_settings">備份與還原</string>
     <!-- Theme names -->
-    <string name="theme_default">預設</string>
     <!-- File library preference -->
     <!-- JamesDSP engine messages -->
     <!-- GraphicEQ editor -->

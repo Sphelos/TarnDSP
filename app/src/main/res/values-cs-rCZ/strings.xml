@@ -164,12 +164,9 @@
     <string name="onboarding_next">Další</string>
     <string name="onboarding_finish">Dokončit</string>
     <string name="onboarding_greeting">Vítejte v RootlessJamesDSP!</string>
-    <string name="onboarding_caption">Tento asistent vám pomůže nastavit tuto aplikaci.</string>
     <string name="onboarding_warning">Tato aplikace je v současné době nedokončená a nestabilní. Vezměte prosím na vědomí, že nemusí správně fungovat na některých zařízeních, protože používá Android API, která není navržena pro použití třetími stranami.</string>
     <string name="onboarding_fix_permissions_title">Vyžadována akce uživatele</string>
     <string name="onboarding_fix_permissions">Vámi nebo systémem bylo zrušeno jedno nebo více oprávnění.\nAby se zajistila funkčnost této aplikace musíte tato oprávnění znovu udělit.\n\nZnovu projděte průvodcem nastavení pro opětovné udělení těchto oprávnění.</string>
-    <string name="onboarding_limitations_title">Omezení</string>
-    <string name="onboarding_limitations_unstable">Důležité! Před pokračováním si prosím pečlivě přečtěte poznámky.</string>
     <string name="onboarding_methods_title">Vyberte způsob nastavení</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -180,12 +177,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF Pro pokročilé uživatele\n\u25CF Potřebný počítač a USB kabel\n\u25CF Podporován Android 10+</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF Doporučeno\n\u25CF Není vyžadován žádný externí počítač\n\u25CF pouze Android 11+</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF Doporučeno\n\u25CF Není vyžadován žádný externí počítač\n\u25CF pouze Android 11+</string>
-    <string name="onboarding_methods_root_adb">\u25CF Pro pokročilé uživatele\n\u25CF Potřeba počítač a USB kabel\n\u25CF Všechny verze Android</string>
-    <string name="onboarding_root_shell_fail_title">Žádný root přístup</string>
-    <string name="onboarding_root_shell_fail">Root přístup není k dispozici. Použijte prosím jinou metodu nastavení.</string>
-    <string name="onboarding_root_shell_fail_unknown">Nepodařilo se udělit oprávnění prostřednictvím rootu. Použijte prosím jinou metodu nastavení.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">Vylepšené zpracování bylo nastaveno</string>
     <string name="onboarding_adb_shizuku_title">Konfigurace Shizuku</string>
     <string name="onboarding_adb_adb_title">Konfigurace ADB</string>
     <string name="onboarding_adb_caption">Tato aplikace vyžaduje zvláštní oprávnění pro vymazání zvukových pravidel a omezení vašeho zařízení. Postupujte podle níže uvedených pokynů.</string>
@@ -207,14 +198,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">Prosím povolte aplikaci přístup k Shizuku. Možná budete muset otevřít správce oprávnění v Shizuku a udělit oprávnění ručně, pokud jste požadavek dříve zamítli a vyskakovací okno se již nezobrazuje.</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">Shizuku se nepodařilo udělit ADB oprávnění</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">Počkejte prosím několik sekund a zkuste to znovu. Pokud to stále nefunguje, zkuste alternativní metodu.</string>
-    <string name="onboarding_adb_dump_not_granted_title">Oprávnění ještě nebylo uděleno</string>
-    <string name="onboarding_adb_dump_not_granted">Nejprve prosím postupujte podle instrukcí a zkuste to znovu. Přístup ADB ještě není správně nastaven.</string>
     <string name="onboarding_adb_manual_step1">Jděte do skrytého nastavení pro vývojáře systému Android a povolte ladění USB. Tato nastavení musíte několikrát odemknout klepnutím na číslo sestavení v informacích o systému v systémovém nastavení.</string>
     <string name="onboarding_adb_manual_step2">Otevřete https://app.webadb.com v prohlížeči počítače (funguje nejlépe v Chrome) a připojte své zařízení pomocí USB k počítači.</string>
     <string name="onboarding_adb_manual_step3">Přidejte připojte USB zařízení v WebADB.</string>
     <string name="onboarding_adb_manual_step4">Přejděte do \'Interaktivního příkazového řádku\' a spusťte následující příkaz: \'pm grant %s android.permission.DUMP\'</string>
     <string name="onboarding_adb_manual_step5">Klepněte na \'Další\' v této aplikaci pro pokračování.</string>
-    <string name="onboarding_adb_manual_step5b">(Volitelné) Můžete trvale přeskočit výzvy k povolení pro zachycení zvuku spuštěním tohoto příkazu: \'appops set %s PROJECT_MEDIA allow\'</string>
     <string name="onboarding_adb_manual_step5c">(Volitelné) Kromě předchozího kroku můžete také povolit automatické spuštění provedením následujícího příkazu: „appops set %s SYSTEM_ALERT_WINDOW allow“</string>
     <string name="onboarding_adb_manual_step1_button">Otevřete nastavení pro vývojáře</string>
     <string name="onboarding_perm_title">Ostatní povolení</string>
@@ -262,7 +250,6 @@
     <string name="session_loss_ignore_on">Neprovádět žádnou akci (může způsobit duplicitní zvuk)</string>
     <string name="session_loss_ignore_warning">Povolení tohoto nastavení může způsobit duplicitní zvuk, když jiná aplikace pro zvukové efekty převezme kontrolu nad zvukovou relací.\nPonechte prosím toto nastavení vypnuto, pokud nezaznamenáte falešně pozitivní ztráty relace.</string>
     <string name="audio_format_header">Zpracování audia</string>
-    <string name="audio_format_section_header">Preferovaný formát zvuku</string>
     <string name="audio_format_processing_header">Možnosti zpracování zvuku</string>
     <string name="audio_format_processing_legacy">Režim kompatability</string>
     <string name="audio_format_processing_legacy_on">Připojit globálně k relaci 0 (zastaralé)</string>
@@ -272,24 +259,17 @@
     <string name="audio_format_enhanced_processing_off">Vylepšené zpracování vypnuto</string>
     <string name="audio_format_enhanced_processing_info_title">Co je vylepšené zpracování?</string>
     <string name="audio_format_enhanced_processing_info">Klepnutím zobrazíte dokumentaci</string>
-    <string name="audio_format_enhanced_processing_info_content">Pokud je povoleno rozšířené zpracování, můžete selektivně vyloučit některé aplikace ze zpracování JamesDSP. Použijte 3 bodové menu v pravém dolním rohu a vyberte \'Vyloučené aplikace\' pro přístup k této funkci.\n\nZatímco režim kompatability je zakázán, JamesDSP se spoléhá na aplikace médií a posílá systémové vysílání při startu přehrávání. Toto je výhoda oproti režimu kompatability, protože každá aplikace dostane vlastní JamesDSP modul pro efekty, což umožňuje jemnější ovládání. V opačném případě by se starším režimem zapnutým všechny aplikace sdílely jeden procesor, který Android zastaralý a již by neměl být používán.\n\nBohužel ne všechny aplikace médií to dělají správně, a proto by nefungovaly správně, když je zakázán režim kompatability. Pro vyřešení tohoto problému můžete povolit rozšířené zpracování. Namísto spoléhání se na systémové vysílání na nové relace médií, JamesDSP proaktivně prohledává relace médií a umožňuje řádnou podporu nekooperativním aplikacím médií.</string>
-    <string name="audio_format_media_apps_need_restart">Po změně tohoto nastavení je třeba restartovat všechny aktivní aplikace médií, abyste mohli obnovit zpracování zvuku.</string>
-    <string name="audio_format_summary">Upřednostňované audio kódování, velikost vyrovnávací paměti</string>
-    <string name="audio_format_summary_root">Režim kompatability, vylepšené zpracování</string>
-    <string name="audio_format_summary_plugin">Optimalizace Konvoluce</string>
     <string name="audio_format_encoding">Kódování zvuku</string>
     <string name="audio_format_encoding_int16">16-bit integer PCM</string>
     <string name="audio_format_encoding_float">32-bit float PCM</string>
     <string name="audio_format_buffer_size">Velikost vyrovnávací paměti</string>
     <string name="audio_format_buffer_size_unit">&#xa0;vzorků</string>
     <string name="audio_format_buffer_size_warning_low_value">Varování: Nízké velikosti vyrovnávací paměti mohou způsobit zkreslení zvuku, jako například „oříznutí“ nebo „přiškrcení“ zvuku!</string>
-    <string name="audio_format_optimization_header">Optimalizace modulu konvoluce</string>
     <string name="audio_format_optimization_refresh">Obnovit data porovnávacího testu</string>
     <string name="audio_format_optimization_benchmark">Použijte srovnávací test pro optimalizování výkonu</string>
     <string name="audio_format_optimization_benchmark_summary">Zvyšuje výkon efektů využívající konvoluci</string>
     <string name="audio_format_optimization_benchmark_ongoing">Srovnávací test probíhá…</string>
     <string name="profiles_section_header">Profily zařízení</string>
-    <string name="profiles_summary">Profily pro jednotlivá zařízení, automatické přepínání</string>
     <string name="profiles_enable">Profily pro jednotlivá zařízení</string>
     <string name="profiles_enable_summary_on">Profily pro jednotlivá zařízení zapnuty</string>
     <string name="profiles_enable_summary_off">Profily pro jednotlivá zařízení vypnuty</string>
@@ -307,13 +287,10 @@
     <string name="autostart_service_at_boot">Spustit po startu</string>
     <string name="autostart_service_at_boot_off">Po startu nespouštět službu automaticky</string>
     <string name="autostart_service_at_boot_on">Po startu spustit službu automaticky</string>
-    <string name="powersave">Úspora energie</string>
     <string name="powersave_suspend">Pozastavit zpracování zvuku v případě nečinnosti</string>
     <string name="powersave_suspend_off">Pokračovat ve zpracování i v případě, že nehraje žádný obsah</string>
     <string name="powersave_suspend_on">Pozastavit zpracování zvuku pro úsporu energie</string>
     <string name="troubleshooting">Řešení problémů</string>
-    <string name="troubleshooting_summary">Pokročilé možnosti, dokumentace, diagnostika</string>
-    <string name="troubleshooting_docs">Dokumentace</string>
     <string name="troubleshooting_actions">Ostatní nastavení</string>
     <string name="troubleshooting_dump">Exportovat záznam zvukové relace…</string>
     <string name="troubleshooting_dump_summary">Sbírat a ukládat data k řešení problémů</string>
@@ -325,15 +302,12 @@
     <string name="troubleshooting_repair_assets">Obnovit výchozí IRS, DDC a skripty</string>
     <string name="troubleshooting_repair_assets_summary">Rozbalit výchozí assety, pokud jste je ztratili</string>
     <string name="troubleshooting_repair_assets_success">Výchozí assety byly obnoveny</string>
-    <string name="misc_settings">Ostatní</string>
-    <string name="misc_settings_summary">Hlášení chyb, další akce</string>
     <string name="misc_permission_skip_prompt">Přeskočit výzvu k oprávnění k zachycování zvuku</string>
     <string name="misc_permission_auto_start">Automatické spuštění efektového modulu při startu</string>
     <string name="misc_permission_restart_setup">Znovu spustit průvodce nastavením</string>
     <string name="misc_permission_restart_setup_summary">Udělit chybějící volitelná oprávnění</string>
     <string name="misc_permission_header">Volitelná oprávnění</string>
     <string name="assets">Assety</string>
-    <string name="network_services">Síťové služby</string>
     <string name="network_autoeq_api_url">URL adresa backendu AutoEQ API</string>
     <string name="network_invalid_url">Neplatný formát URL</string>
     <string name="network_autoeq_conntest_running">Testování připojení k serveru…</string>
@@ -352,16 +326,12 @@
     <string name="credits_dsp">Vývojář jádra algorytmu JamesDSP</string>
     <string name="credits_project_page">Navštivte stránku projektu na GitHubu</string>
     <string name="credits_project_page_summary">Nahlašte chyby, Získejte další informace a přečtěte si zdrojový kód</string>
-    <string name="credits_project_play_page">Navštivte RootlessJamesDSP na Google Play</string>
-    <string name="credits_project_play_page_summary">Zkontrolujte dostupnost aktualizace</string>
     <string name="credits_project_check_update">Zkontrolovat nové aktualizace…</string>
     <string name="credits_project_check_update_summary">Stáhnout a nainstalovat aktualizace, pokud jsou k dispozici</string>
     <string name="credits_project_translate">Přispějte k překladům</string>
     <string name="credits_project_translate_summary">Pomozte nám přeložit tuto aplikaci do vašeho jazyka</string>
     <string name="credits_version">Verze aplikace</string>
     <string name="credits_build_info">Info o sestavení</string>
-    <string name="appearance_section_header">Vzhled</string>
-    <string name="appearance_summary">Motiv aplikace, čistý černý tmavý režim</string>
     <string name="appearance_title">Motiv</string>
     <string name="appearance_theme_mode">Tmavý režim</string>
     <string name="appearance_theme_mode_default">Sledovat motiv systému</string>
@@ -369,7 +339,6 @@
     <string name="appearance_theme_mode_dark">Zapnuto</string>
     <string name="appearance_pure_black_mode">Čistě černý tmavý režim</string>
     <string name="appearance_app_theme">Motiv aplikace</string>
-    <string name="appearance_navigation_title">Navigace</string>
     <string name="appearance_nav_hide">Skrýt navigační lištu při posouvání</string>
     <string name="appearance_show_icons">Zobrazovat ikony kategorií</string>
     <string name="backup_settings">Zálohování a obnovení</string>
@@ -384,19 +353,9 @@
     <string name="backup_weekly">Týdně</string>
     <string name="backup_select_location">Prosím vytvořte a vyberte umístění pro zálohy…</string>
     <!-- Theme names -->
-    <string name="theme_default">Výchozí</string>
-    <string name="theme_monet">Dynamický</string>
-    <string name="theme_greenapple">Zelené jablko</string>
-    <string name="theme_strawberrydaiquiri">Jahodový Daiquiri</string>
-    <string name="theme_honey">Med</string>
-    <string name="theme_tealturquoise">Teal &amp; Tyrkysová</string>
-    <string name="theme_yinyang">Yin &amp; Yang</string>
-    <string name="theme_yotsuba">Yotsuba</string>
-    <string name="theme_tidalwave">Nárazové zvlnění</string>
     <!-- File library preference -->
     <string name="action_import">Importovat</string>
     <string name="filelibrary_hint_tap_and_hold">Stiskněte a podržte jakoukoliv položku pro více možností</string>
-    <string name="filelibrary_context_load">Načíst</string>
     <string name="filelibrary_context_edit">Upravit</string>
     <string name="filelibrary_context_overwrite">Přepsat</string>
     <string name="filelibrary_context_rename">Přejmenovat</string>
@@ -446,9 +405,6 @@
     <string name="geq_node_list">Seznam uzlů</string>
     <string name="geq_no_nodes_defined">Žádn´uzly nedefinovány</string>
     <string name="geq_delete_node">Odstranit uzel</string>
-    <string name="geq_go_back_to_node_list">Přejít zpět do seznamu uzlů</string>
-    <string name="geq_next_node">Další uzel</string>
-    <string name="geq_previous_node">Předchozí uzel</string>
     <string name="geq_done_spaced">&#160;&#160;Dokončeno&#160;</string>
     <string name="geq_done">Dokončeno</string>
     <string name="geq_cancel_spaced">&#160;&#160;Zahodit&#160;</string>
@@ -517,9 +473,6 @@
     <string name="load_fail_arch_card_title">Modul je již nainstalován?</string>
     <string name="load_fail_arch_card">Pokud jste již nainstalovali modul magisk, je možné, že jste při instalaci zvolili nesprávné nastavení. Znovu jej nainstalujte a zkuste povolit kompatibilitu s Huawei (i když váš telefon není od tohoto výrobce).</string>
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">Funkce není k dispozici</string>
-    <string name="enhanced_processing_feature_unavailable_content">Tato funkce je dostupná pouze v případě, že je v nastavení povoleno „vylepšené zpracování“. Přejděte do „Nastavení &gt; zpracování zvuku &gt; Vylepšené zpracování“ a povolte tuto možnost pro přístup k tomuto menu.\n\nPoznámka: „Rozšířené zpracování“ nelze použít, když je povolen režim kompatability.</string>
-    <string name="enhanced_processing_missing_perm">Rozšířené zpracování bylo vypnuto z důvodu chybějícího oprávnění. Prosím nastavte jej znovu v nastavení.</string>
     <!-- App list -->
     <string name="app_list_loading">Načítání aplikací…</string>
     <string name="app_list_search">Hledat</string>
@@ -530,7 +483,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">Upravit hodnotu</string>
     <string name="slider_dialog_format_error">Neplatný formát čísla. Změny nejsou použity.</string>
-    <string name="slider_dialog_step_error">Hodnota musí být násobek %1$d. Změny nebyly použity.</string>
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">Jste si jisti?</string>
     <string name="revert_confirmation">Chcete resetovat aktuální předvolbu JamesDSP na výchozí hodnoty?</string>
@@ -550,9 +502,6 @@
     <string name="translation_notice">Přispějte k překladům</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">Aktualizace selhala</string>
-    <string name="self_update_download_fail">Nepodařilo se stáhnout balíček aktualizací. Prosím zkontrolujte připojení k internetu. Podrobnosti: %1$s</string>
-    <string name="self_update_install_fail">Instalace selhala. %1$s</string>
-    <string name="self_update_finished">Aktualizace nainstalována. Aplikace se nyní restartuje…</string>
     <string name="self_update_no_updates">V tuto chvíli nejsou k dispozici žádné nové aktualizace</string>
     <string name="self_update_notice">Nová aktualizace k dispozici (%1$s)</string>
     <string name="self_update_notice_summary">Klepněte zde pro stáhnutí a instalaci nové aktualizace.</string>
@@ -560,7 +509,6 @@
     <string name="self_update_notice_dismiss_snooze">Připomenout později</string>
     <string name="self_update_notice_dismiss_skip">Přeskočit tuto aktualizaci</string>
     <string name="self_update_state_downloading">Stahování…</string>
-    <string name="self_update_state_installing">Instalace…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">Obnovování zálohy</string>
     <string name="backup_restore_error">Obnovení zálohy selhalo</string>
@@ -595,7 +543,4 @@
     <string name="device_profile_manage_copy_select">Vyberte profil ke kopírování</string>
     <string name="device_profile_manage_paste_select">Vyberte profily k přepsání</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">Magisk balíček JamesDSP vyžaduje aktualizaci</string>
-    <string name="version_mismatch_root_description">Magisk JamesDSP balíček nainstalovaný na vašem zařízení je zastaralý a již není touto aplikací podporován.\n\nNainstalujte prosím nejnovější balíček Magisk JamesDSP ZIP přes Magisk.\nNutno poznamenat, že magisk balíček může nahradit tuto aplikaci oficiální aplikací JamesDSP.\n\nChcete nyní navštívit stránku pro stáhnutí magisk balíčku?</string>
-    <string name="version_mismatch_root_toast">Spuštění se nepodařilo. Nainstalovaný magisk balíček JamesDSP je zastaralý a touto aplikací již není podporován.</string>
 </resources>

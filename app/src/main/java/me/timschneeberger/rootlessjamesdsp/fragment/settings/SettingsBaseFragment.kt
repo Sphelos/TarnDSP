@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.transition.MaterialSharedAxis
 import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.utils.SettingsInfoHelper
+import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
@@ -24,10 +25,25 @@ abstract class SettingsBaseFragment : PreferenceFragmentCompat() {
     protected val prefsApp: Preferences.App by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        exitTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
-        reenterTransition = MaterialSharedAxis(MaterialSharedAxis.X, false)
-        enterTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
-        returnTransition = MaterialSharedAxis(MaterialSharedAxis.X, false)
+        // Prevent transparent settings lists from overlapping on top of each other during navigation
+        allowEnterTransitionOverlap = false
+        allowReturnTransitionOverlap = false
+        exitTransition = MaterialSharedAxis(MaterialSharedAxis.X, true).apply {
+            duration = 110L
+            interpolator = UiMotion.EASE_OUT
+        }
+        reenterTransition = MaterialSharedAxis(MaterialSharedAxis.X, false).apply {
+            duration = 170L
+            interpolator = UiMotion.EASE_OUT
+        }
+        enterTransition = MaterialSharedAxis(MaterialSharedAxis.X, true).apply {
+            duration = 170L
+            interpolator = UiMotion.EASE_OUT
+        }
+        returnTransition = MaterialSharedAxis(MaterialSharedAxis.X, false).apply {
+            duration = 110L
+            interpolator = UiMotion.EASE_OUT
+        }
         super.onCreate(savedInstanceState)
     }
 

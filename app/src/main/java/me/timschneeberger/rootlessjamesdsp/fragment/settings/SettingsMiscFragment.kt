@@ -20,7 +20,6 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sh
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showYesNoAlert
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions.hasProjectMediaAppOp
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
 import java.util.Locale
@@ -117,9 +116,9 @@ class SettingsMiscFragment : SettingsBaseFragment() {
 
         crashReports?.parent?.isVisible = true
         debugDatabase?.parent?.isVisible = BuildConfig.DEBUG
-        autoStartNotify?.isVisible = isRootless()
-        permRestartSetup?.parent?.isVisible = isRootless()
-        findPreference<Preference>(getString(R.string.key_troubleshooting))?.isVisible = isRootless()
+        autoStartNotify?.isVisible = true
+        permRestartSetup?.parent?.isVisible = true
+        findPreference<Preference>(getString(R.string.key_troubleshooting))?.isVisible = true
     }
 
     override fun onResume() {
@@ -128,9 +127,6 @@ class SettingsMiscFragment : SettingsBaseFragment() {
     }
 
     private fun updatePermissionStates() {
-        if(!isRootless())
-            return
-
         val allowSkipPrompt = context?.hasProjectMediaAppOp() == true
         val allowAutoStart = allowSkipPrompt && Settings.canDrawOverlays(context)
 

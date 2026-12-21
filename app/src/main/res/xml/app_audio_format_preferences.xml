@@ -56,6 +56,13 @@
             app:summaryOn="@string/powersave_suspend_on"
             app:iconSpaceReserved="false" />
 
+        <Preference
+            android:key="@string/key_audioformat_stability_tuner"
+            android:title="@string/stability_tuner_title"
+            android:summary="@string/stability_tuner_summary_idle"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
+
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
             android:key="@string/key_audioformat_optimization_benchmark"
             android:defaultValue="@bool/default_audioformat_optimization_benchmark"

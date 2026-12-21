@@ -44,8 +44,10 @@ object CrashReportManager {
 
     private val EMAIL_RE = Regex("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
     private val IPV4_RE = Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
-    private val PATH_RE = Regex("/(?:home|Users|storage/emulated/\\d+)/[^\\s:,)\"']+")
+    private val BT_MAC_RE = Regex("\\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\\b")
+    private val PATH_RE = Regex("/(?:home|Users|storage/emulated/\\d+|sdcard|data/(?:user/\\d+|data))/[^\\s:,)\"']+")
     private val SECRET_RE = Regex("(?i)\\b(?:bearer|token|secret|apikey|api_key|password)\\s*[:=]\\s*[^\\s,;\"']+")
+    private val TOKEN_RE = Regex("\\b(?:gh[po]|github_pat)_[A-Za-z0-9_]+\\b")
 
     @Volatile
     private var installed = false
@@ -347,8 +349,10 @@ object CrashReportManager {
         var s = raw.replace('\u0000', ' ').take(maxLen)
         s = EMAIL_RE.replace(s, "<redacted-email>")
         s = IPV4_RE.replace(s, "<redacted-ip>")
+        s = BT_MAC_RE.replace(s, "<redacted-mac>")
         s = PATH_RE.replace(s, "<redacted-path>")
         s = SECRET_RE.replace(s, "<redacted-secret>")
+        s = TOKEN_RE.replace(s, "<redacted-token>")
         return s.trim()
     }
 
@@ -426,6 +430,7 @@ object CrashReportManager {
                 requestMethod = "POST"
                 connectTimeout = 10_000
                 readTimeout = 10_000
+                instanceFollowRedirects = false
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("X-TarnDSP-Client", CLIENT_HEADER_VALUE)

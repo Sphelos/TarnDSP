@@ -19,9 +19,7 @@ import me.timschneeberger.rootlessjamesdsp.activity.MainActivity
 import me.timschneeberger.rootlessjamesdsp.model.IEffectSession
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppName
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppNameFromUid
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -130,23 +128,15 @@ object ServiceNotificationHelper: KoinComponent {
         sessions: Array<IEffectSession>,
     ): NotificationParts {
         val apps = sessions.distinct().joinToString(", ") {
-            if (isRootless()) {
-                context.getAppNameFromUid(it.uid) ?: it.packageName
-            } else {
-                context.getAppName(it.packageName)
-                    ?: context.getAppNameFromUid(it.uid)
-                    ?: it.packageName as CharSequence
-            }
+            context.getAppNameFromUid(it.uid) ?: it.packageName
         }
 
         val pinned = preferences.get<Boolean>(R.string.key_notif_keep_pinned)
         val showBypassAction = preferences.get<Boolean>(R.string.key_notif_show_bypass_action)
         val showActiveApp = preferences.get<Boolean>(R.string.key_notif_show_active_app)
-        val liveMonitor = isRootless() &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        val liveMonitor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             preferences.get<Boolean>(R.string.key_notif_live_monitor)
-        val bypassed = isRootless() &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        val bypassed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             RootlessAudioProcessorService.liveBypassed
 
         if (liveMonitor) {
@@ -216,7 +206,7 @@ object ServiceNotificationHelper: KoinComponent {
             )
         }
 
-        val enabled = (isRootless() && !bypassed) || (!isRootless() && preferences.get<Boolean>(R.string.key_powered_on))
+        val enabled = !bypassed
         val title = context.getString(
             when {
                 bypassed -> R.string.notification_bypassed_title
@@ -269,12 +259,10 @@ object ServiceNotificationHelper: KoinComponent {
                 if (!parts.subText.isNullOrBlank()) {
                     setSubText(parts.subText)
                 }
-                if (isRootless()) {
-                    if (parts.showBypassAction) {
-                        addAction(createBypassAction(context))
-                    }
-                    addAction(createStopAction(context))
+                if (parts.showBypassAction) {
+                    addAction(createBypassAction(context))
                 }
+                addAction(createStopAction(context))
             }
         val notif = builder.build()
         if (parts.pinned) {
@@ -367,7 +355,7 @@ object ServiceNotificationHelper: KoinComponent {
             context,
             if (bypassed) R.string.action_resume_dsp else R.string.action_bypass,
             R.drawable.ic_tune_vertical_variant_24dp,
-            if (SdkCheck.isQ && isRootless()) {
+            if (SdkCheck.isQ) {
                 Intent(context, RootlessAudioProcessorService::class.java).apply {
                     action = RootlessAudioProcessorService.ACTION_TOGGLE_BYPASS
                 }
@@ -381,7 +369,7 @@ object ServiceNotificationHelper: KoinComponent {
             context,
             R.string.action_stop,
             R.drawable.ic_close_24dp,
-            if (SdkCheck.isQ && isRootless()) {
+            if (SdkCheck.isQ) {
                 with(Intent(context, RootlessAudioProcessorService::class.java)) {
                     action = RootlessAudioProcessorService.ACTION_STOP
                     this
@@ -434,7 +422,7 @@ object ServiceNotificationHelper: KoinComponent {
     }
 
     fun createStopIntent(ctx: Context) =
-        if (SdkCheck.isQ && isRootless()) {
+        if (SdkCheck.isQ) {
             with(Intent(ctx, RootlessAudioProcessorService::class.java)) {
                 action = RootlessAudioProcessorService.ACTION_STOP
                 this
@@ -443,7 +431,7 @@ object ServiceNotificationHelper: KoinComponent {
         else throw IllegalStateException()
 
     fun createStartIntent(ctx: Context, mediaProjectionData: Intent? = null) =
-        if (SdkCheck.isQ && isRootless()) {
+        if (SdkCheck.isQ) {
             with(Intent(ctx, RootlessAudioProcessorService::class.java)) {
                 action = RootlessAudioProcessorService.ACTION_START
                 putExtra(RootlessAudioProcessorService.EXTRA_MEDIA_PROJECTION_DATA, mediaProjectionData)

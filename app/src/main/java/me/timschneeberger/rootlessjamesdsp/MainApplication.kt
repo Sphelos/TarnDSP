@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.StrictMode
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.work.Configuration
 import com.pluto.Pluto
 import com.pluto.plugins.exceptions.PlutoExceptions
 import com.pluto.plugins.exceptions.PlutoExceptionsPlugin
@@ -30,17 +31,13 @@ import me.timschneeberger.rootlessjamesdsp.flavor.UpdateManager
 import me.timschneeberger.rootlessjamesdsp.model.preference.ThemeMode
 import me.timschneeberger.rootlessjamesdsp.model.room.AppBlocklistDatabase
 import me.timschneeberger.rootlessjamesdsp.model.room.AppBlocklistRepository
-import me.timschneeberger.rootlessjamesdsp.service.RootAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.session.dump.DumpManager
-import me.timschneeberger.rootlessjamesdsp.session.root.RootSessionDatabase
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.CrashReportManager
 import me.timschneeberger.rootlessjamesdsp.utils.ProfileManager
 import me.timschneeberger.rootlessjamesdsp.utils.RoutingObserver
 import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
-import me.timschneeberger.rootlessjamesdsp.utils.isRoot
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.notifications.Notifications
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import me.timschneeberger.rootlessjamesdsp.utils.sdkAbove
@@ -59,7 +56,11 @@ import java.util.Date
 import java.util.Locale
 
 
-open class MainApplication : Application(), SharedPreferences.OnSharedPreferenceChangeListener {
+open class MainApplication : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
+    Configuration.Provider {
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().build()
+
     init {
         sdkAbove(Build.VERSION_CODES.P) {
             HiddenApiBypass.addHiddenApiExemptions("L")
@@ -69,7 +70,6 @@ open class MainApplication : Application(), SharedPreferences.OnSharedPreference
     private val prefs: Preferences.App by inject()
     lateinit var profileManager: ProfileManager
 
-    val rootSessionDatabase by lazy { RootSessionDatabase(this) }
     val isLegacyMode
         get() = prefs.get<Boolean>(R.string.key_audioformat_processing)
     val isEnhancedProcessing
@@ -94,10 +94,8 @@ open class MainApplication : Application(), SharedPreferences.OnSharedPreference
                         engineSampleRate = intent.getFloatExtra(Constants.EXTRA_SAMPLE_RATE, 0f)
                     }
                     Constants.ACTION_DISCARD_AUTHORIZATION -> {
-                        if(isRootless()) {
-                            Timber.i("mediaProjectionStartIntent discarded")
-                            mediaProjectionStartIntent = null
-                        }
+                        Timber.i("mediaProjectionStartIntent discarded")
+                        mediaProjectionStartIntent = null
                     }
                 }
             }
@@ -149,7 +147,9 @@ open class MainApplication : Application(), SharedPreferences.OnSharedPreference
         }
 
         startKoin {
-            androidLogger()
+            if (BuildConfig.DEBUG) {
+                androidLogger()
+            }
             androidContext(this@MainApplication)
             modules(appModule)
         }
@@ -213,19 +213,6 @@ open class MainApplication : Application(), SharedPreferences.OnSharedPreference
             addAction(Constants.ACTION_REPORT_SAMPLE_RATE)
             addAction(Constants.ACTION_DISCARD_AUTHORIZATION)
         })
-
-        try {
-            if (isRoot() && isLegacyMode)
-                RootAudioProcessorService.updateLegacyMode(applicationContext, true)
-        }
-        catch(ex: Exception) {
-            /* Throws ForegroundServiceStartNotAllowedException on Android 13 if
-             * the service cannot be started from this point and battery optimizations were not
-             * disabled. BootCompletedReceiver handles auto-start after boot.
-             */
-            Timber.e("Failed to launch service in legacy mode on startup")
-            Timber.i(ex)
-        }
         super.onCreate()
     }
 

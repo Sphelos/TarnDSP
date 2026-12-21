@@ -3,106 +3,111 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="16dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-        <ImageView
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_gravity="center"
-            android:layout_marginBottom="8dp"
-            android:alpha="0.8"
-            app:srcCompat="@drawable/ic_twotone_security_24dp"
-            app:tint="?attr/colorOnSurface"
-            android:importantForAccessibility="no" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_gravity="center"
-            android:text="@string/onboarding_perm_title"
-            android:textAppearance="?attr/textAppearanceHeadline4" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_margin="16dp"
-            android:text="@string/onboarding_perm_caption"
-            android:textAppearance="?attr/textAppearanceBody1" />
-
-    </LinearLayout>
+    android:orientation="vertical">
 
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="32dp"
+            android:paddingBottom="16dp">
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                app:cardBackgroundColor="?attr/colorPrimaryContainer"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <ImageView
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    app:srcCompat="@drawable/ic_twotone_security_24dp"
+                    app:tint="?attr/colorOnPrimaryContainer" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="@string/onboarding_perm_title"
+                android:textAppearance="?attr/textAppearanceHeadlineMedium"
+                android:textColor="?attr/colorOnSurface"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="16dp"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/onboarding_perm_caption"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
 
             <me.timschneeberger.rootlessjamesdsp.view.Card
                 android:id="@+id/privacy_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:titleText="@string/onboarding_perm_diag"
+                android:layout_marginBottom="10dp"
                 app:bodyText="@string/onboarding_perm_diag_caption"
+                app:checkboxVisible="true"
                 app:iconCentered="true"
                 app:iconSrc="@drawable/ic_twotone_privacy_tip_24dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:checkboxVisible="true"
-                app:cardMargin="8dp" />
+                app:iconTint="?attr/colorPrimary"
+                app:titleText="@string/onboarding_perm_diag" />
 
             <me.timschneeberger.rootlessjamesdsp.view.Card
                 android:id="@+id/privacy_device_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:titleText="@string/onboarding_perm_diag_device"
+                android:layout_marginBottom="10dp"
                 app:bodyText="@string/onboarding_perm_diag_device_caption"
+                app:checkboxVisible="true"
                 app:iconCentered="true"
                 app:iconSrc="@drawable/ic_twotone_info_24dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:checkboxVisible="true"
-                app:cardMargin="8dp" />
-
+                app:iconTint="?attr/colorPrimary"
+                app:titleText="@string/onboarding_perm_diag_device" />
 
             <me.timschneeberger.rootlessjamesdsp.view.Card
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:titleText="@string/onboarding_perm_microphone_title"
+                android:layout_marginBottom="10dp"
                 app:bodyText="@string/onboarding_perm_microphone_caption"
                 app:iconCentered="true"
                 app:iconSrc="@drawable/ic_twotone_mic_24dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:cardMargin="8dp" />
-
+                app:iconTint="?attr/colorPrimary"
+                app:titleText="@string/onboarding_perm_microphone_title" />
 
             <me.timschneeberger.rootlessjamesdsp.view.Card
                 android:id="@+id/onboarding_notification_permission"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:titleText="@string/onboarding_perm_notification_title"
+                android:layout_marginBottom="10dp"
                 app:bodyText="@string/onboarding_perm_notification_caption"
                 app:iconCentered="true"
                 app:iconSrc="@drawable/ic_twotone_notifications_24dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:cardMargin="8dp" />
+                app:iconTint="?attr/colorPrimary"
+                app:titleText="@string/onboarding_perm_notification_title" />
 
             <me.timschneeberger.rootlessjamesdsp.view.Card
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:titleText="@string/onboarding_perm_cast_title"
                 app:bodyText="@string/onboarding_perm_cast_caption"
                 app:iconCentered="true"
                 app:iconSrc="@drawable/ic_twotone_cast_24dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:cardMargin="8dp" />
-
+                app:iconTint="?attr/colorPrimary"
+                app:titleText="@string/onboarding_perm_cast_title" />
         </LinearLayout>
     </ScrollView>
-
 </LinearLayout>

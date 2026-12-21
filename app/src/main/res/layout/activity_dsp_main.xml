@@ -4,42 +4,30 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    app:statusBarBackground="@null"
     tools:context=".activity.MainActivity">
 
-    <com.google.android.material.appbar.AppBarLayout
-        android:id="@+id/appBarLayout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@android:color/transparent"
-        android:fitsSystemWindows="true"
-        app:elevation="0dp"
-        app:liftOnScroll="false">
-
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:background="@android:color/transparent"
-            app:titleCentered="true" />
-
-    </com.google.android.material.appbar.AppBarLayout>
-
-    <!-- Scrollable DSP deck flowing smoothly behind the bottom Liquid Glass dock -->
     <include
         android:id="@+id/content_main"
         layout="@layout/content_main" />
 
-    <!-- Bottom Floating Liquid Glass Dock (Settings · Power · More) -->
+    <!-- Subtle top status-bar vignette so clock & notifications stay crisp with zero hard edge -->
+    <View
+        android:id="@+id/top_status_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:layout_gravity="top"
+        android:importantForAccessibility="no" />
+
+    <!-- Matching floating Liquid Glass top capsule -->
     <me.timschneeberger.rootlessjamesdsp.view.LiquidGlassView
-        android:id="@+id/bottom_glass_dock"
-        android:layout_width="264dp"
-        android:layout_height="64dp"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="14dp"
+        android:id="@+id/top_glass_capsule"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginTop="8dp"
         android:clickable="true"
-        android:elevation="10dp"
+        android:elevation="6dp"
         android:focusable="true">
 
         <LinearLayout
@@ -47,49 +35,190 @@
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp">
-
-            <ImageButton
-                android:id="@+id/action_settings_btn"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/action_settings"
-                android:scaleType="centerInside"
-                app:srcCompat="@drawable/ic_twotone_settings_24dp" />
+            android:paddingHorizontal="14dp">
 
             <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
+                android:id="@+id/top_signal_dot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/shape_status_dot" />
 
-            <me.timschneeberger.rootlessjamesdsp.view.FloatingToggleButton
-                android:id="@+id/power_toggle"
+            <TextView
+                android:id="@+id/top_brand_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceTitleMedium"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="15sp"
+                tools:text="TarnDSP" />
+
+            <TextView
+                android:id="@+id/top_telemetry"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/power_button_alt"
-                android:hapticFeedbackEnabled="true"
-                app:borderWidth="0dp"
-                app:elevation="0dp"
-                app:fabCustomSize="48dp"
-                app:hoveredFocusedTranslationZ="0dp"
-                app:pressedTranslationZ="0dp"
-                app:srcCompat="@drawable/ic_twotone_power_settings_24dp" />
+                android:fontFamily="@font/turbo_mono"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="11sp"
+                tools:text="48 kHz · 7 ON" />
+        </LinearLayout>
+
+    </me.timschneeberger.rootlessjamesdsp.view.LiquidGlassView>
+
+    <me.timschneeberger.rootlessjamesdsp.view.LiquidGlassView
+        android:id="@+id/bottom_glass_dock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginBottom="10dp"
+        android:clickable="true"
+        android:elevation="8dp"
+        android:focusable="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="4dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/dock_cat_all"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/turbo_mono"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/dsp_seg_all"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/dock_cat_dynamics"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/turbo_mono"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/dsp_seg_dyn"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/dock_cat_tone"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/turbo_mono"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/dsp_seg_eq"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/dock_cat_space"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/turbo_mono"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/dsp_seg_spc"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/dock_cat_studio"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/turbo_mono"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/dsp_seg_lab"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <View
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_weight="1" />
+                android:layout_marginHorizontal="4dp"
+                android:background="?attr/colorOutlineVariant" />
 
-            <ImageButton
-                android:id="@+id/action_more_btn"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/action_more_options"
-                android:scaleType="centerInside"
-                app:srcCompat="@drawable/ic_more_vert_24dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
 
+                <ImageButton
+                    android:id="@+id/action_settings_btn"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_settings"
+                    android:scaleType="centerInside"
+                    app:srcCompat="@drawable/ic_twotone_settings_24dp" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <me.timschneeberger.rootlessjamesdsp.view.FloatingToggleButton
+                    android:id="@+id/power_toggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/power_button_alt"
+                    android:hapticFeedbackEnabled="true"
+                    app:borderWidth="0dp"
+                    app:elevation="0dp"
+                    app:fabCustomSize="48dp"
+                    app:hoveredFocusedTranslationZ="0dp"
+                    app:pressedTranslationZ="0dp"
+                    app:srcCompat="@drawable/ic_twotone_power_settings_24dp" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/action_more_btn"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_more_options"
+                    android:scaleType="centerInside"
+                    app:srcCompat="@drawable/ic_more_vert_24dp" />
+            </LinearLayout>
         </LinearLayout>
 
     </me.timschneeberger.rootlessjamesdsp.view.LiquidGlassView>

@@ -167,7 +167,6 @@
     <string name="onboarding_next">Nästa</string>
     <string name="onboarding_finish">Slutför</string>
     <string name="onboarding_greeting">Välkommen till RootlessJamesDSP!</string>
-    <string name="onboarding_caption">Denna assistent hjälper dig att konfigurera denna app.</string>
     <string name="onboarding_warning">För närvarande är denna applikation ofärdig och instabil. Observera att den kanske inte fungerar som förväntat på vissa enheter eftersom den använder Android-API:er inte avsedda för användning av tredje part.</string>
     <string name="onboarding_fix_permissions_title">Användaråtgärd krävs</string>
     <!-- Rootless flavor -->
@@ -176,7 +175,6 @@
     <string name="onboarding_adb_manual_step3">Lägg till och anslut USB-enheten i WebADB.</string>
     <string name="onboarding_adb_manual_step4">Navigera till \'Interactive Shell\' och kör följande kommando: \'pm grant %s android.permission.DUMP\'</string>
     <string name="onboarding_adb_manual_step5">Tryck på \"Nästa\" i appen för att fortsätta.</string>
-    <string name="onboarding_adb_manual_step5b">(Valfritt) Du kan alltid hoppa över inspelningsbehörighetsmeddelanden för ljudinspelning genom att köra detta kommando: \'appops set %s PROJECT_MEDIA allow\'</string>
     <string name="onboarding_adb_manual_step5c">(Valfritt) Förutom det föregående steget kan du också aktivera auto-start genom att köra följande kommando: \'appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
     <string name="onboarding_adb_manual_step1_button">Öppna utvecklingsinställningar</string>
     <string name="onboarding_perm_title">Andra behörigheter</string>
@@ -188,7 +186,6 @@
     <string name="title_activity_settings">Inställningar</string>
     <string name="backup_settings">Säkerhetskopiera och återställ</string>
     <!-- Theme names -->
-    <string name="theme_default">Förvald</string>
     <!-- File library preference -->
     <!-- JamesDSP engine messages -->
     <!-- GraphicEQ editor -->

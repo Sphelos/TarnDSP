@@ -882,9 +882,58 @@ int main(void) {
             if (st.peakL > maxPk) maxPk = st.peakL;
             if (st.peakR > maxPk) maxPk = st.peakR;
         }
-        int ok = (bad == 0 && maxPk <= 1.5);
-        printf("[%s] %-24s bad=%d maxPk=%.4f (denormals + extreme PEQ + 18 sweeps)\n",
-               ok ? "PASS" : "FAIL", "extreme_inputs_denormals", bad, maxPk);
+        // 22c. NaN / Inf recovery (must NOT latch Limiter, Modern FDN Reverb, or Binaural Externalization)
+        int nanRecoveryOk = 1;
+        {
+            JamesDSPLib njdsp;
+            JamesDSPInit(&njdsp, BLOCK, 48000.0f);
+            JLimiterSetCoefficients(&njdsp, -1.0, 20.0);
+
+            /* Prepare short poisoned block followed by clean 1 kHz sine blocks */
+            float poisonL[BLOCK], poisonR[BLOCK];
+            for (int i = 0; i < BLOCK; i++) {
+                poisonL[i] = (i % 4 == 0) ? (float)NAN : ((i % 4 == 1) ? (float)INFINITY : ((i % 4 == 2) ? -(float)INFINITY : 0.25f));
+                poisonR[i] = (i % 4 == 0) ? -(float)INFINITY : ((i % 4 == 1) ? (float)NAN : ((i % 4 == 2) ? (float)INFINITY : -0.25f));
+            }
+            gen_sine(inL, inR, TOTAL_FRAMES, 1000.0, 0.35);
+
+            /* Limiter (both true-peak and classic 0 ms modes) */
+            for (int tp = 0; tp <= 1; tp++) {
+                JLimiterSetTruePeak(&njdsp, tp);
+                njdsp.processFloatDeinterleaved(&njdsp, poisonL, poisonR, outL, outR, BLOCK);
+                run_dsp(&njdsp, inL, inR, outL, outR);
+                Stats stRec = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+                bad += stRec.nonFinite;
+                if (stRec.nonFinite != 0 || stRec.rmsL < 0.10 || stRec.rmsR < 0.10) nanRecoveryOk = 0;
+            }
+            JLimiterSetTruePeak(&njdsp, 1);
+
+            /* Modern FDN Reverb (preset 19 Hall) */
+            Reverb_SetParam(&njdsp, SF_REVERB_PRESET_MODERN_HALL);
+            ReverbEnable(&njdsp);
+            njdsp.processFloatDeinterleaved(&njdsp, poisonL, poisonR, outL, outR, BLOCK);
+            run_dsp(&njdsp, inL, inR, outL, outR);
+            Stats stMr = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+            bad += stMr.nonFinite;
+            if (stMr.nonFinite != 0 || stMr.rmsL < 0.08 || stMr.rmsR < 0.08) nanRecoveryOk = 0;
+            ReverbDisable(&njdsp);
+
+            /* Binaural Externalization (crossfeed mode 6) */
+            CrossfeedChangeMode(&njdsp, 6);
+            CrossfeedEnable(&njdsp, 1);
+            njdsp.processFloatDeinterleaved(&njdsp, poisonL, poisonR, outL, outR, BLOCK);
+            run_dsp(&njdsp, inL, inR, outL, outR);
+            Stats stBx = measure(outL, outR, TOTAL_FRAMES, BLOCK * 3);
+            bad += stBx.nonFinite;
+            if (stBx.nonFinite != 0 || stBx.rmsL < 0.08 || stBx.rmsR < 0.08) nanRecoveryOk = 0;
+            CrossfeedDisable(&njdsp);
+
+            JamesDSPFree(&njdsp);
+        }
+
+        int ok = (bad == 0 && maxPk <= 1.5 && nanRecoveryOk);
+        printf("[%s] %-24s bad=%d maxPk=%.4f nanRec=%d (denormals + NaN/Inf + PEQ + 18 sweeps)\n",
+               ok ? "PASS" : "FAIL", "extreme_inputs_denormals", bad, maxPk, nanRecoveryOk);
         if (!ok) failures++;
         JamesDSPFree(&ejdsp);
     }

@@ -110,7 +110,12 @@ class AudioStreamGuard(
 
         try {
             lastAuditMs = SystemClock.elapsedRealtime()
-            val dump = DumpUtils.dumpAll(context, "media.audio_flinger")
+            val dump = DumpUtils.dumpAll(
+                context,
+                "media.audio_flinger",
+                timeoutMs = DUMP_TIMEOUT_MS,
+                maxBytes = DUMP_MAX_BYTES,
+            )
             if (dump.isNullOrBlank()) return
 
             val parsed = parseAudioFlingerDump(dump, Process.myUid(), Process.myPid())
@@ -120,7 +125,12 @@ class AudioStreamGuard(
                 if (forceBypassCooldown) {
                     delay(1200L)
                     if (!isActiveCheck()) return
-                    val retryDump = DumpUtils.dumpAll(context, "media.audio_flinger")
+                    val retryDump = DumpUtils.dumpAll(
+                        context,
+                        "media.audio_flinger",
+                        timeoutMs = DUMP_TIMEOUT_MS,
+                        maxBytes = DUMP_MAX_BYTES,
+                    )
                     if (!retryDump.isNullOrBlank()) {
                         val retryParsed = parseAudioFlingerDump(retryDump, Process.myUid(), Process.myPid())
                         if (retryParsed.activeOtherTracks.isNotEmpty()) {
@@ -172,7 +182,12 @@ class AudioStreamGuard(
             if (healedAny) {
                 delay(850L)
                 if (!isActiveCheck()) return
-                val verifyDump = DumpUtils.dumpAll(context, "media.audio_flinger")
+                val verifyDump = DumpUtils.dumpAll(
+                    context,
+                    "media.audio_flinger",
+                    timeoutMs = DUMP_TIMEOUT_MS,
+                    maxBytes = DUMP_MAX_BYTES,
+                )
                 if (!verifyDump.isNullOrBlank()) {
                     val verified = parseAudioFlingerDump(verifyDump, Process.myUid(), Process.myPid())
                     evaluateAndPublishConflicts(verified)
@@ -367,6 +382,8 @@ class AudioStreamGuard(
 
     companion object {
         private const val MIN_AUDIT_COOLDOWN_MS = 3000L
+        private const val DUMP_TIMEOUT_MS = 2500L
+        private const val DUMP_MAX_BYTES = 512 * 1024
 
         // Matches active AudioFlinger mixer tracks, e.g.:
         //   1390    yes   18201/  10420    7097    1639 A  0x000 00000005 00000003  48000  3   1  0    -6 ... -6  false ... false  818.08 t

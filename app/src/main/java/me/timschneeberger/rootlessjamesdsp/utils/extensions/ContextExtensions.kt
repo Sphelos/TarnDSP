@@ -18,7 +18,6 @@ import android.os.Process
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
-import android.util.Base64
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
@@ -43,8 +42,6 @@ import me.timschneeberger.rootlessjamesdsp.databinding.DialogTextinputBinding
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getApplicationInfoCompat
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getPackageInfoCompat
-import me.timschneeberger.rootlessjamesdsp.utils.isPlugin
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import timber.log.Timber
 import java.io.File
 import kotlin.math.roundToInt
@@ -179,7 +176,6 @@ object ContextExtensions {
     private val APPNAME_REFS = setOf("TarnDSP", "TarnDSP Test", "JamesDSP")
     fun Context.check(): Int {
         val appName = getAppName()
-        if (isPlugin()) return 0
         if (packageName !in PKGNAME_REFS) return 1
         if (appName !in APPNAME_REFS) return 2
         if (!BuildConfig.DEBUG && packageName.contains("debug")) return 3

@@ -54,15 +54,17 @@
         <item name="fontFamily">@font/turbo_mono</item>
     </style>
 
+    <style name="ThemeOverlay.RootlessJamesDSP.HighClarity" parent="">
+        <item name="android:fontFamily">@font/atkinson_hyperlegible</item>
+        <item name="fontFamily">@font/atkinson_hyperlegible</item>
+        <item name="android:letterSpacing">0.025</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:lineSpacingMultiplier">1.12</item>
+    </style>
+
     <style name="AppTheme.AlertDialogTheme" parent="@style/ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="dialogCornerRadius">22dp</item>
         <item name="colorBackgroundFloating">?attr/colorSurface</item>
-    </style>
-
-    <style name="Theme.RootlessJamesDSP.SearchButton" parent="Widget.AppCompat.ImageButton">
-        <item name="android:minWidth" tools:ignore="PrivateResource">@dimen/mtrl_min_touch_target_size</item>
-        <item name="android:minHeight" tools:ignore="PrivateResource">@dimen/mtrl_min_touch_target_size</item>
-        <item name="android:background">?attr/actionBarItemBackground</item>
     </style>
 
     <style name="Theme.RootlessJamesDSP.CardView" parent="Widget.Material3.CardView.Outlined">

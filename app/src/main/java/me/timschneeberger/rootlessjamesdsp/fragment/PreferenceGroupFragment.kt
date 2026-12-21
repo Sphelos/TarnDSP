@@ -29,6 +29,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceScreen
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.MainApplication
@@ -67,18 +68,36 @@ import kotlin.math.roundToInt
 
 class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
     private val prefsApp: Preferences.App by inject()
-    private val eelParser = EelParser()
+    private val eelParser by lazy { EelParser() }
     private var recyclerView: RecyclerView? = null
     private var reportedProcessingSampleRate: Int? = null
     private var convolverStatusUpdater: (() -> Unit)? = null
     private var earSafetyStatusUpdater: (() -> Unit)? = null
+    private var earSafetyStatusPref: Preference? = null
+    private var earSafetyEnabledKey: String? = null
+    private var earSafetyResumed = false
+    private var earSafetySnapshotJob: Job? = null
     private val earSafetyHandler = Handler(Looper.getMainLooper())
     private val earSafetyTick = object : Runnable {
         override fun run() {
+            if (!isEarSafetyPollingAllowed()) return
             earSafetyStatusUpdater?.invoke()
-            if (earSafetyStatusUpdater != null) {
-                earSafetyHandler.postDelayed(this, 1000L)
-            }
+            earSafetyHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    private fun isEarSafetyPollingAllowed(): Boolean {
+        if (!isAdded || !earSafetyResumed || earSafetyStatusUpdater == null) return false
+        val key = earSafetyEnabledKey ?: return false
+        val enabled = preferenceManager.sharedPreferences?.getBoolean(key, false) == true
+        val expanded = earSafetyStatusPref?.isVisible == true
+        return enabled && expanded
+    }
+
+    private fun updateEarSafetyPolling() {
+        earSafetyHandler.removeCallbacks(earSafetyTick)
+        if (isEarSafetyPollingAllowed()) {
+            earSafetyHandler.postDelayed(earSafetyTick, 1000L)
         }
     }
 
@@ -197,9 +216,15 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
     }
 
     private val listener =
-        SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
             convolverStatusUpdater?.invoke()
+            if (earSafetyStatusUpdater != null) {
+                if (key == earSafetyEnabledKey) {
+                    earSafetyStatusUpdater?.invoke()
+                }
+                updateEarSafetyPolling()
+            }
         }
 
     private val listenerApp =
@@ -503,37 +528,47 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         val presetPref = findPreference<ListPreference>(getString(R.string.key_earsafety_headphone_preset))
         val maxSplPref = findPreference<MaterialSeekbarPreference>(getString(R.string.key_earsafety_max_spl))
         val resetPref = findPreference<Preference>(getString(R.string.key_earsafety_reset_dose))
+        earSafetyEnabledKey = getString(R.string.key_earsafety_enable)
+        earSafetyStatusPref = statusPref
 
         fun refreshStatus() {
             if (!isAdded || statusPref == null) return
-            val ctx = requireContext()
-            val snap = EarSafetyManager.getSnapshot(ctx)
-            val weekPct = snap.weeklyDosePercent.roundToInt()
-            val liveDba = RootlessAudioProcessorService.liveEarSafetyDba
-            val liveRed = RootlessAudioProcessorService.liveEarSafetyReductionDb
-            val active = RootlessAudioProcessorService.liveEarSafetyActive && !RootlessAudioProcessorService.liveIdleGated
-            val speakerPaused = RootlessAudioProcessorService.liveEarSafetySpeakerPaused
+            val key = earSafetyEnabledKey ?: return
+            val enabled = preferenceManager.sharedPreferences?.getBoolean(key, false) == true
+            if (!enabled || !statusPref.isVisible) return
+            val appCtx = context?.applicationContext ?: return
+            earSafetySnapshotJob?.cancel()
+            earSafetySnapshotJob = lifecycleScope.launch {
+                val snap = withContext(Dispatchers.IO) {
+                    EarSafetyManager.getSnapshot(appCtx)
+                }
+                if (!isAdded || view == null) return@launch
+                val weekPct = snap.weeklyDosePercent.roundToInt()
+                val liveDba = RootlessAudioProcessorService.liveEarSafetyDba
+                val liveRed = RootlessAudioProcessorService.liveEarSafetyReductionDb
+                val active = RootlessAudioProcessorService.liveEarSafetyActive && !RootlessAudioProcessorService.liveIdleGated
+                val speakerPaused = RootlessAudioProcessorService.liveEarSafetySpeakerPaused
 
-            statusPref.summary = when {
-                speakerPaused && active -> getString(R.string.earsafety_status_speaker, weekPct)
-                active && liveDba >= 30f && liveRed <= -0.5f -> getString(
-                    R.string.earsafety_status_live_guard,
-                    liveDba.roundToInt(),
-                    liveRed,
-                    weekPct,
-                )
-                active && liveDba >= 30f -> getString(
-                    R.string.earsafety_status_live,
-                    liveDba.roundToInt(),
-                    weekPct,
-                    snap.todayMinutes,
-                )
-                else -> getString(R.string.earsafety_status_idle, weekPct, snap.todayMinutes)
+                statusPref.summary = when {
+                    speakerPaused && active -> getString(R.string.earsafety_status_speaker, weekPct)
+                    active && liveDba >= 30f && liveRed <= -0.5f -> getString(
+                        R.string.earsafety_status_live_guard,
+                        liveDba.roundToInt(),
+                        liveRed,
+                        weekPct,
+                    )
+                    active && liveDba >= 30f -> getString(
+                        R.string.earsafety_status_live,
+                        liveDba.roundToInt(),
+                        weekPct,
+                        snap.todayMinutes,
+                    )
+                    else -> getString(R.string.earsafety_status_idle, weekPct, snap.todayMinutes)
+                }
             }
         }
 
         earSafetyStatusUpdater = ::refreshStatus
-        refreshStatus()
 
         presetPref?.setOnPreferenceChangeListener { _, newValue ->
             val spl = (newValue as? String)?.toFloatOrNull()
@@ -571,13 +606,15 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
     override fun onResume() {
         super.onResume()
-        if (earSafetyStatusUpdater != null) {
-            earSafetyHandler.removeCallbacks(earSafetyTick)
-            earSafetyHandler.post(earSafetyTick)
+        earSafetyResumed = true
+        if (isEarSafetyPollingAllowed()) {
+            earSafetyStatusUpdater?.invoke()
+            updateEarSafetyPolling()
         }
     }
 
     override fun onPause() {
+        earSafetyResumed = false
         earSafetyHandler.removeCallbacks(earSafetyTick)
         super.onPause()
     }
@@ -602,6 +639,9 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
     override fun onDestroy() {
         convolverStatusUpdater = null
         earSafetyStatusUpdater = null
+        earSafetyStatusPref = null
+        earSafetySnapshotJob?.cancel()
+        earSafetySnapshotJob = null
         earSafetyHandler.removeCallbacks(earSafetyTick)
         super.onDestroy()
         requireContext().unregisterLocalReceiver(receiver)

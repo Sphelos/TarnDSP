@@ -167,12 +167,9 @@
     <string name="onboarding_next">التالي</string>
     <string name="onboarding_finish">إنهاء</string>
     <string name="onboarding_greeting">مرحبا بك في RootlessJamesDSP!</string>
-    <string name="onboarding_caption">سيساعدك هذا المساعد في إعداد هذا التطبيق.</string>
     <string name="onboarding_warning">وهذا التطبيق غير مكتمل وغير مستقر في الوقت الحالي. يرجى ملاحظة أنه قد لا يعمل على بعض الأجهزة كما هو متوقع لأنه يستخدم أندرويد APIs غير مصممة للاستخدام من قبل أطراف ثالثة.</string>
     <string name="onboarding_fix_permissions_title">مطلوب إجراء من المستخدم</string>
     <string name="onboarding_fix_permissions">تم إلغاء واحد أو أكثر من الأذونات من قبلك أو من قبل النظام.\nللتأكد من أن هذا التطبيق يتصرف بشكل صحيح، تحتاج إلى منح هذه الأذونات مرة أخرى.\n\nالرجاء إعادة تشغيل معالج الإعداد لإعادة منح هذه الأذونات.</string>
-    <string name="onboarding_limitations_title">القيود</string>
-    <string name="onboarding_limitations_unstable">مهم! يرجى قراءة الملاحظات بعناية قبل المتابعة.</string>
     <string name="onboarding_methods_title">اختيار طريقة الإعداد</string>
     <string name="onboarding_methods_root_title">الجذر</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -183,12 +180,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF للمستخدمين المتقدمين\n\u25CF الكمبيوتر وكبل USB مطلوبين\n\u25CF أندرويد 10+ مدعومة</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF موصى به\n\u25CF لا يتطلب جهاز كمبيوتر خارجي\n\u25CF جميع إصدارات الأندرويد</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF موصى به، إذا لم يتم إعداد الجذر\n\u25CF لا يتطلب جهاز كمبيوتر خارجي\n\u25CF أندرويد 11+ فقط</string>
-    <string name="onboarding_methods_root_adb">\u25CF للمستخدمين المتقدمين\n\u25CF الكمبيوتر وكبل USB مطلوب\n\u25CFجميع إصدارات Android</string>
-    <string name="onboarding_root_shell_fail_title">لا توجد صلاحيات الجذر</string>
-    <string name="onboarding_root_shell_fail">لا تتوفر إمكانية الوصول إلى الجذر. الرجاء استخدام طريقة إعداد أخرى.</string>
-    <string name="onboarding_root_shell_fail_unknown">فشل في منح الإذن عن طريق الجذر. الرجاء استخدام طريقة إعداد أخرى.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">تم إعداد تحسين المعالجة</string>
     <string name="onboarding_adb_shizuku_title">الإعداد عبر Shizuku</string>
     <string name="onboarding_adb_adb_title">إعداد ADB</string>
     <string name="onboarding_adb_caption">يتطلب هذا التطبيق أذونات خاصة لإعداد سياسة الصوت في جهازك. يرجى اتباع التعليمات أدناه.</string>
@@ -210,14 +201,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">الرجاء منح هذا التطبيق حق الوصول إلى شيزوكو. قد تحتاج إلى فتح مدير إذن شيزوكو ومنح الإذن يدوياً إذا كنت قد رفضته مسبقاً ولم تعد تظهر النوافذ المنبثقة.</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">فشل Shizuku في منح أذونات ADB</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">الرجاء الانتظار بضع ثوان ثم حاول مرة أخرى. إذا كان لا يزال لا يعمل، حاول الطريقة البديلة.</string>
-    <string name="onboarding_adb_dump_not_granted_title">لم يتم بعد منح الإذن</string>
-    <string name="onboarding_adb_dump_not_granted">الرجاء اتباع الإرشادات أولاً وحاول مرة أخرى. لم يتم بعد إعداد الوصول إلى ADB بشكل صحيح.</string>
     <string name="onboarding_adb_manual_step1">انتقل إلى إعدادات التطوير المخفية للأندرويد وتمكين تصحيح أخطاء USB. تحتاج إلى فتح هذه الإعدادات عن طريق النقر على رقم البناء في إعدادات النظام عدة مرات.</string>
     <string name="onboarding_adb_manual_step2">افتح https://app.webadb.com في متصفح الكمبيوتر الخاص بك (يعمل بشكل أفضل في Chrome) واتصل جهازك باستخدام USB مع الكمبيوتر.</string>
     <string name="onboarding_adb_manual_step3">إضافة وتوصيل جهاز USB في WebADB.</string>
     <string name="onboarding_adb_manual_step4">انتقل إلى \'Interactive Shell\' وتنفيذ الأمر التالي في الطرفية: \'pm grant %s android.permission.DUMP\'</string>
     <string name="onboarding_adb_manual_step5">انقر فوق \'التالي\' في هذا التطبيق للمتابعة.</string>
-    <string name="onboarding_adb_manual_step5b">(اختياري) يمكنك تخطي طلبات السماح بالتقاط الصوت بشكل دائم عن طريق تنفيذ هذا الأمر: \'appops set %s PROJECT_MEDIA allow\'</string>
     <string name="onboarding_adb_manual_step5c">(اختياري) بالإضافة إلى الخطوة السابقة، يمكنك أيضا تمكين البدء التلقائي بتنفيذ الأمر التالي: \'appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
     <string name="onboarding_adb_manual_step1_button">فتح إعدادات التطوير</string>
     <string name="onboarding_perm_title">الأذونات الأخرى</string>
@@ -265,7 +253,6 @@
     <string name="session_loss_ignore_on">عدم اتخاذ أي إجراء (قد يتسبب في تكرار الصوت)</string>
     <string name="session_loss_ignore_warning">يمكن أن يؤدي تمكين هذا الإعداد إلى تكرار الصوت عندما يكون تطبيق آخر يؤثر على الصوت يتحكم في الجلسة صوتية.\nالرجاء إبقاء هذا الإعداد معطل ما لم تواجه أحداث فقدان الجلسة الموجبة الخاطئة.</string>
     <string name="audio_format_header">معالجة الصوت</string>
-    <string name="audio_format_section_header">تنسيق الصوت المفضل</string>
     <string name="audio_format_processing_header">خيارات معالجة الصوت</string>
     <string name="audio_format_processing_legacy">الوضع القديم</string>
     <string name="audio_format_processing_legacy_on">إرفاق الشامل إلى الجلسة 0 (مهملة)</string>
@@ -275,24 +262,17 @@
     <string name="audio_format_enhanced_processing_off">المعالجة المحسنة معطلة</string>
     <string name="audio_format_enhanced_processing_info_title">ما هو تحسين المعالجة؟</string>
     <string name="audio_format_enhanced_processing_info">انقر لعرض المستندات</string>
-    <string name="audio_format_enhanced_processing_info_content">عند تمكين المعالجة المعززة، يمكنك استبعاد بعض التطبيقات بشكل انتقائي من المعالجة من قبل JamesDSP. استخدم قائمة 3 نقاط في أسفل الزاوية اليمنى وحدد \'التطبيقات المستثناة\' للوصول إلى هذه الميزة.\n\nبينما يتم تعطيل الوضع القديم، يعتمد JamesDSP على تطبيقات الوسائط لإرسال بث النظام عند بدء التشغيل. هذه ميزة على الوضع القديم لأن كل تطبيق يحصل على محرك تأثير JamesDSP الخاص به والذي تم تعيينه له، والذي يسمح بتحكم أكثر دقة بالحبوب. وبخلاف ذلك، مع تشغيل الوضع القديم، ستشارك جميع التطبيقات محرك معالجة واحد، الذي يهمه أندرويد ولا ينبغي استخدامه بعد الآن.\n\nلسوء الحظ، ليست كل تطبيقات الوسائط تفعل ذلك بشكل صحيح، وبالتالي لن تعمل بشكل صحيح مع تعطيل الوضع القديم. لحل هذه المشكلة، يمكنك تمكين المعالجة المعززة. وبدلا من الاعتماد على البث الشبكي في جلسات الوسائط ااجديدة، سيقوم JamesDSP بالفحص الاستباقي لجلسات الوسائط بنفسه وسيسمح بالدعم المناسب للتطبيقات الاعلامية غير المتعاونة.</string>
-    <string name="audio_format_media_apps_need_restart">تحتاج إلى إعادة تشغيل جميع تطبيقات الوسائط النشطة بعد تغيير هذا الإعداد لاستئناف معالجة الصوت.</string>
-    <string name="audio_format_summary">الترميز الصوتي المفضل، حجم المخزن المؤقت</string>
-    <string name="audio_format_summary_root">الوضع القديم، المعالجة المحسنة</string>
-    <string name="audio_format_summary_plugin">تحسينات الدوران</string>
     <string name="audio_format_encoding">ترميز الصوت</string>
     <string name="audio_format_encoding_int16">عدد صحيح من PCM 16-بت</string>
     <string name="audio_format_encoding_float">32-بت PCM العائم</string>
     <string name="audio_format_buffer_size">حجم المخزن المؤقت</string>
     <string name="audio_format_buffer_size_unit">&#xa0;عينات</string>
     <string name="audio_format_buffer_size_warning_low_value">تحذير: حجم المخزن المؤقت المنخفض قد يسبب مشاكل صوتية مثل النقر!</string>
-    <string name="audio_format_optimization_header">تحسينات وحدة الدوران</string>
     <string name="audio_format_optimization_refresh">تحديث بيانات المعايير</string>
     <string name="audio_format_optimization_benchmark">استخدم المعايير لتحسين الأداء</string>
     <string name="audio_format_optimization_benchmark_summary">يزيد من أداء التأثيرات التي تستخدم وحدات الدواران</string>
     <string name="audio_format_optimization_benchmark_ongoing">المعيار القياسي قيد التقدم…</string>
     <string name="profiles_section_header">ملفات الجهاز</string>
-    <string name="profiles_summary">ملفات تعريف لكل جهاز، التبديل التلقائي</string>
     <string name="profiles_enable">ملفات تعريف للأجهزة</string>
     <string name="profiles_enable_summary_on">تمكين ملفات التعريف لكل جهاز</string>
     <string name="profiles_enable_summary_off">تم تعطيل ملفات التعريف لكل جهاز</string>
@@ -310,13 +290,10 @@
     <string name="autostart_service_at_boot">تشغيل التطبيق بعد الإقلاع</string>
     <string name="autostart_service_at_boot_off">لا تبدأ الخدمة تلقائياً بعد التشغيل</string>
     <string name="autostart_service_at_boot_on">بدء الخدمة تلقائياً بعد التشغيل</string>
-    <string name="powersave">توفير الطاقة</string>
     <string name="powersave_suspend">تعليق خط أنابيب الصوت أثناء الخمول</string>
     <string name="powersave_suspend_off">مواصلة المعالجة حتى عندما لا يتم تشغيل أي محتوى</string>
     <string name="powersave_suspend_on">إيقاف خط أنابيب الصوت لتوفير الطاقة</string>
     <string name="troubleshooting">استكشاف الأخطاء وإصلاحها</string>
-    <string name="troubleshooting_summary">الخيارات المتقدمة، المستندات، التشخيصات</string>
-    <string name="troubleshooting_docs">المستندات</string>
     <string name="troubleshooting_actions">إجراءات متنوعة</string>
     <string name="troubleshooting_dump">تصدير إغراق الجلسة الصوتية…</string>
     <string name="troubleshooting_dump_summary">جمع وحفظ بيانات استكشاف الأخطاء</string>
@@ -328,15 +305,12 @@
     <string name="troubleshooting_repair_assets">استعادة مجمعة IRS, DDC, والنصوص البرمجية</string>
     <string name="troubleshooting_repair_assets_summary">فك تحميل الأصول مسبقا إذا فقدتها</string>
     <string name="troubleshooting_repair_assets_success">تم استعادة الأصول المجمعة</string>
-    <string name="misc_settings">خيارات متنوعة</string>
-    <string name="misc_settings_summary">تقارير الأعطال والإجراءات الأخرى</string>
     <string name="misc_permission_skip_prompt">تخطي إذن التقاط الدعوة</string>
     <string name="misc_permission_auto_start">تشغيل محرك التأثير التلقائي عند التشغيل</string>
     <string name="misc_permission_restart_setup">إعادة تشغيل معالج الإعداد</string>
     <string name="misc_permission_restart_setup_summary">منح الأذونات الاختيارية المفقودة</string>
     <string name="misc_permission_header">الصلاحيات الاختيارية</string>
     <string name="assets">مصادر</string>
-    <string name="network_services">خدمات الشبكات</string>
     <string name="network_autoeq_api_url">عنوان خلفيةAutoEQ API التلقائي</string>
     <string name="network_invalid_url">تنسيق الرابط غير صالح</string>
     <string name="network_autoeq_conntest_running">اختبار الاتصال بالخادم…</string>
@@ -355,16 +329,12 @@
     <string name="credits_dsp">مكتبة الخوارزمية الأساسية JamesDSP التي طورتها</string>
     <string name="credits_project_page">زيارة موقع المشروع على GitHub</string>
     <string name="credits_project_page_summary">الإبلاغ عن المشكلات، الحفاظ على تحديثاتك، وقراءة رمز المصدر</string>
-    <string name="credits_project_play_page">زيارة RootlessJamesDSP على Google Play</string>
-    <string name="credits_project_play_page_summary">البحث عن تحديثات جديدة</string>
     <string name="credits_project_check_update">التحقق من وجود تحديثات جديدة…</string>
     <string name="credits_project_check_update_summary">تحميل وتثبيت التحديثات إذا كانت متاحة</string>
     <string name="credits_project_translate">ساهم في الترجمة</string>
     <string name="credits_project_translate_summary">ساعدنا في ترجمة هذا التطبيق إلى لغتك</string>
     <string name="credits_version">إصدار التطبيق</string>
     <string name="credits_build_info">معلومات البناء</string>
-    <string name="appearance_section_header">إعدادات المظهر</string>
-    <string name="appearance_summary">سمة التطبيق، الوضع المظلم الأسود النقي</string>
     <string name="appearance_title">السمة</string>
     <string name="appearance_theme_mode">الوضع المظلم</string>
     <string name="appearance_theme_mode_default">استخدام سمة النظام</string>
@@ -372,7 +342,6 @@
     <string name="appearance_theme_mode_dark">تشغيل</string>
     <string name="appearance_pure_black_mode">الوضع المظلم الأسود النقي</string>
     <string name="appearance_app_theme">سمة التطبيق</string>
-    <string name="appearance_navigation_title">التنقل</string>
     <string name="appearance_nav_hide">إخفاء شريط التنقل عند التمرير</string>
     <string name="appearance_show_icons">إظهار أيقونات الفئة</string>
     <string name="backup_settings">النسخ الاحتياطي والاستعادة</string>
@@ -387,19 +356,9 @@
     <string name="backup_weekly">إسبوعياً</string>
     <string name="backup_select_location">الرجاء إنشاء واختيار دليل النسخ الاحتياطي…</string>
     <!-- Theme names -->
-    <string name="theme_default">الافتراضي</string>
-    <string name="theme_monet">ديناميكي</string>
-    <string name="theme_greenapple">تفاحة خضراء</string>
-    <string name="theme_strawberrydaiquiri">الفراولة دايستوبي</string>
-    <string name="theme_honey">العسل</string>
-    <string name="theme_tealturquoise">Teal &amp; Turquoise</string>
-    <string name="theme_yinyang">Yin &amp; Yang</string>
-    <string name="theme_yotsuba">يوتسوبا</string>
-    <string name="theme_tidalwave">تاد ويف</string>
     <!-- File library preference -->
     <string name="action_import">استيراد</string>
     <string name="filelibrary_hint_tap_and_hold">اضغط مع الاستمرار على أي عنصر لمزيد من الخيارات</string>
-    <string name="filelibrary_context_load">تحميل</string>
     <string name="filelibrary_context_edit">تحرير</string>
     <string name="filelibrary_context_overwrite">الكتابة فوق الملف</string>
     <string name="filelibrary_context_rename">إعادة تسمية</string>
@@ -449,9 +408,6 @@
     <string name="geq_node_list">قائمة العقد</string>
     <string name="geq_no_nodes_defined">لا يوجد عقد محددة</string>
     <string name="geq_delete_node">حذف العقد</string>
-    <string name="geq_go_back_to_node_list">العودة إلى قائمة العقد</string>
-    <string name="geq_next_node">العقد التالية</string>
-    <string name="geq_previous_node">العقدة السابقة</string>
     <string name="geq_done_spaced">&#160;&#160;أنجزت&#160;</string>
     <string name="geq_done">أكتمل</string>
     <string name="geq_cancel_spaced">&#160;&#160;تجاهل&#160;</string>
@@ -520,9 +476,6 @@
     <string name="load_fail_arch_card_title">الوحدة مثبتة مسبقا؟</string>
     <string name="load_fail_arch_card">إذا قمت بالفعل بتثبيت وحدة Magisk، ربما اخترت الإعدادات الخاطئة أثناء التثبيت. الرجاء إعادة التثبيت ومحاولة تمكين توافق Huawei (حتى إذا لم يكن هاتفك من تلك الشركة المصنعة).</string>
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">الميزة غير متوفرة</string>
-    <string name="enhanced_processing_feature_unavailable_content">هذه الميزة متوفرة فقط عندما يتم تمكين \"المعالجة المحسنة\" في الإعدادات. الرجاء الذهاب إلى \'الإعدادات &gt; معالجة الصوت &gt; المعالجة المعززة\' وتمكين هذا الخيار للوصول إلى هذه القائمة.\n\nملاحظة: لا يمكن استخدام \'المعالجة المحسنة\' أثناء تمكين الوضع القديم.</string>
-    <string name="enhanced_processing_missing_perm">تم تعطيل المعالجة المحسنة بسبب عدم وجود إذن. يرجى إعادة إعدادها في الإعدادات.</string>
     <!-- App list -->
     <string name="app_list_loading">جارٍ تحميل التطبيقات…</string>
     <string name="app_list_search">بحث</string>
@@ -533,7 +486,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">تعديل القيمة</string>
     <string name="slider_dialog_format_error">تنسيق رقم غير صالح. التغييرات غير مطبقة.</string>
-    <string name="slider_dialog_step_error">يجب أن تكون القيمة مضاعفا من %1$d. التغييرات غير مطبقة.</string>
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">هل أنت متأكد؟</string>
     <string name="revert_confirmation">هل تريد إعادة تعيين الـ JamesDSP الحالي الخاص بك إلى القيم الافتراضية؟</string>
@@ -553,9 +505,6 @@
     <string name="translation_notice">ساهم في الترجمة</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">فشل التحديث</string>
-    <string name="self_update_download_fail">فشل تنزيل حزمة التحديث. الرجاء التحقق من اتصالك بالإنترنت. التفاصيل: %1$s</string>
-    <string name="self_update_install_fail">فشل التثبيت. %1$s</string>
-    <string name="self_update_finished">تم تثبيت التحديث. يتم الآن إعادة تشغيل التطبيق…</string>
     <string name="self_update_no_updates">لا توجد تحديثات جديدة متاحة في الوقت الحالي</string>
     <string name="self_update_notice">تحديث جديد متوفر (%1$s)</string>
     <string name="self_update_notice_summary">انقر هنا لتنزيل وتثبيت التحديث الجديد.</string>
@@ -563,7 +512,6 @@
     <string name="self_update_notice_dismiss_snooze">ذكرني لاحقاً</string>
     <string name="self_update_notice_dismiss_skip">تخطى هذا التحديث</string>
     <string name="self_update_state_downloading">جاري تحميل…</string>
-    <string name="self_update_state_installing">جار التثبيت…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">استعادة النسخة الاحتياطية</string>
     <string name="backup_restore_error">فشل استرجاع النسخ الاحتياطي</string>
@@ -598,7 +546,4 @@
     <string name="device_profile_manage_copy_select">حدد ملف التعريف لنسخه</string>
     <string name="device_profile_manage_paste_select">حدد ملفات التعريف للكتابة فوقها</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">حزمة JamesDSP Magisk تتطلب تحديثاً</string>
-    <string name="version_mismatch_root_description">حزمة JamesDSP المثبتة على جهازك قديمة وغير مدعومة من هذا التطبيق بعد ذلك.\n\nيرجى استرداد أحدث حزمة مضغوطة JamesDSP وتثبيتها عبر Magisk.\nلاحظ أن حزمة الـ Magisk قد تستبدل هذا التطبيق بتطبيق الـ JamesDSP الرسمي\n\nهل تريد زيارة موقع تنزيل حزم Magisk الآن؟</string>
-    <string name="version_mismatch_root_toast">فشل البدء. حزمة جايسك JamesDSP المثبتة قديمة جداً وغير مدعومة من هذا التطبيق بعد الآن.</string>
 </resources>

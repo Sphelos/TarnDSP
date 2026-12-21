@@ -1,7 +1,11 @@
 package me.timschneeberger.rootlessjamesdsp.fragment
 
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Handler
@@ -28,9 +32,12 @@ import me.timschneeberger.rootlessjamesdsp.activity.SettingsActivity
 import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
 import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
+import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.unregisterLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import timber.log.Timber
@@ -69,6 +76,19 @@ internal class LiveHudController(
     )
 
     private val hudHandler = Handler(Looper.getMainLooper())
+    private var started = false
+    private var listenersRegistered = false
+    private val hudEnableKey by lazy { liveTelemetryCard.context.getString(R.string.key_hud_enable) }
+    private val hudDisplayKeys by lazy {
+        val ctx = liveTelemetryCard.context
+        setOf(
+            ctx.getString(R.string.key_hud_show_meters),
+            ctx.getString(R.string.key_hud_show_format),
+            ctx.getString(R.string.key_hud_show_drops),
+            ctx.getString(R.string.key_hud_show_bypass_btn),
+        )
+    }
+
     private var lastHudStatus: String? = null
     private var lastHudMetrics: String? = null
     private var lastHudBypass: String? = null
@@ -90,12 +110,79 @@ internal class LiveHudController(
 
     private val hudTick = object : Runnable {
         override fun run() {
+            if (!started || !isAttached()) {
+                hudHandler.removeCallbacks(this)
+                return
+            }
             updateHud()
-            hudHandler.postDelayed(this, 180L)
+            when {
+                shouldRunFastHudLoop() -> hudHandler.postDelayed(this, HUD_POLL_INTERVAL_MS)
+                shouldWatchIdleGate() -> hudHandler.postDelayed(idleWatchTick, IDLE_WATCH_INTERVAL_MS)
+            }
+        }
+    }
+
+    // RootlessAudioProcessorService does not broadcast liveIdleGated transitions;
+    // when idle-gated, stop the 180 ms loop and check the volatile flag once per second.
+    private val idleWatchTick = object : Runnable {
+        override fun run() {
+            if (!started || !isAttached()) {
+                hudHandler.removeCallbacks(this)
+                return
+            }
+            if (!shouldWatchIdleGate()) {
+                syncPollingState()
+                return
+            }
+            hudHandler.postDelayed(this, IDLE_WATCH_INTERVAL_MS)
+        }
+    }
+
+    private val immediateUpdate = Runnable {
+        if (started) {
+            syncPollingState()
+        } else {
+            updateHud()
+        }
+    }
+
+    private val serviceReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Constants.ACTION_SERVICE_STARTED -> {
+                    if (started) syncPollingState()
+                }
+                Constants.ACTION_SERVICE_STOPPED -> {
+                    hudHandler.removeCallbacks(hudTick)
+                    hudHandler.removeCallbacks(idleWatchTick)
+                    if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        RootlessAudioProcessorService.liveHudActive = false
+                    }
+                    if (isAttached()) {
+                        liveTelemetryCard.isVisible = false
+                        audioConflictCard.isVisible = false
+                    }
+                }
+                Constants.ACTION_SESSION_CHANGED -> {
+                    if (started && !RootlessAudioProcessorService.liveIdleGated) {
+                        syncPollingState()
+                    }
+                }
+            }
+        }
+    }
+
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (!started) return@OnSharedPreferenceChangeListener
+        if (key == hudEnableKey) {
+            syncPollingState()
+        } else if (key in hudDisplayKeys) {
+            updateHud()
         }
     }
 
     init {
+        hudMetricsText.fontFeatureSettings = "tnum"
         audioConflictDismissBtn.setOnClickListener {
             dismissedConflictKey = lastConflictKey
             audioConflictCard.isVisible = false
@@ -106,23 +193,80 @@ internal class LiveHudController(
         }
     }
 
-    fun start() {
-        if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            RootlessAudioProcessorService.liveHudActive = true
-            hudHandler.removeCallbacks(hudTick)
-            hudHandler.post(hudTick)
+    private fun isServiceAndHudEligible(): Boolean =
+        isRootless() &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            BaseAudioProcessorService.activeServices > 0 &&
+            prefsApp.get<Boolean>(R.string.key_hud_enable)
+
+    private fun shouldRunFastHudLoop(): Boolean =
+        isServiceAndHudEligible() && !RootlessAudioProcessorService.liveIdleGated
+
+    private fun shouldWatchIdleGate(): Boolean =
+        isServiceAndHudEligible() && RootlessAudioProcessorService.liveIdleGated
+
+    private fun syncPollingState() {
+        hudHandler.removeCallbacks(hudTick)
+        hudHandler.removeCallbacks(idleWatchTick)
+        if (!started || !isAttached() || !isRootless() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                RootlessAudioProcessorService.liveHudActive = false
+            }
+            return
+        }
+        updateHud()
+        val eligible = isServiceAndHudEligible()
+        RootlessAudioProcessorService.liveHudActive = eligible
+        when {
+            eligible && !RootlessAudioProcessorService.liveIdleGated -> {
+                hudHandler.postDelayed(hudTick, HUD_POLL_INTERVAL_MS)
+            }
+            eligible -> {
+                hudHandler.postDelayed(idleWatchTick, IDLE_WATCH_INTERVAL_MS)
+            }
         }
     }
 
+    fun start() {
+        if (!isRootless() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        started = true
+        if (!listenersRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(Constants.ACTION_SERVICE_STARTED)
+                addAction(Constants.ACTION_SERVICE_STOPPED)
+                addAction(Constants.ACTION_SESSION_CHANGED)
+            }
+            liveTelemetryCard.context.registerLocalReceiver(serviceReceiver, filter)
+            prefsApp.registerOnSharedPreferenceChangeListener(prefListener)
+            listenersRegistered = true
+        }
+        syncPollingState()
+    }
+
     fun stop() {
-        hudHandler.removeCallbacks(hudTick)
+        started = false
+        hudHandler.removeCallbacksAndMessages(null)
+        if (listenersRegistered) {
+            try {
+                liveTelemetryCard.context.unregisterLocalReceiver(serviceReceiver)
+            } catch (_: Exception) {
+            }
+            prefsApp.unregisterOnSharedPreferenceChangeListener(prefListener)
+            listenersRegistered = false
+        }
         if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             RootlessAudioProcessorService.liveHudActive = false
         }
     }
 
     fun scheduleImmediateUpdate(delayMs: Long = 50L) {
-        hudHandler.postDelayed({ updateHud() }, delayMs)
+        hudHandler.removeCallbacks(immediateUpdate)
+        hudHandler.postDelayed(immediateUpdate, delayMs)
+    }
+
+    companion object {
+        private const val HUD_POLL_INTERVAL_MS = 180L
+        private const val IDLE_WATCH_INTERVAL_MS = 1000L
     }
 
     fun updateHud() {
