@@ -87,7 +87,7 @@ Matte mineral palettes, a live **Custom Studio** color builder (Android 11+), Pu
 | | Normal Mode (MediaProjection) | Shizuku Submix (`TEST`) |
 |---|---|---|
 | **Setup** | No root or Shizuku needed | Requires Shizuku running |
-| **Works with** | YouTube, YT Music, Apple Music, Poweramp, Deezer, Twitch | Unpatched Play Store Spotify, Chrome & capture-blocked apps |
+| **Works with** | YouTube, YT Music, Apple Music, Poweramp, Deezer, Twitch, and patched apps *(stock Spotify, Chrome & other capture-blocked apps need patching or Submix)* | Unpatched Play Store Spotify, Chrome & capture-blocked apps |
 | **Screen Share prompt / icon** | Yes *(Android 15+: enable "Disable screen share protection" in Dev Options if needed)* | None — no prompt and no status-bar casting icon |
 | **Volume, routing & calls** | Standard | Hardware volume, BT/USB/speaker switching, blocklist & calls work normally; falls back to Normal Mode after reboot |
 
