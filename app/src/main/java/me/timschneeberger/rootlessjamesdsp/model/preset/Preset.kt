@@ -11,6 +11,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
+import me.timschneeberger.rootlessjamesdsp.utils.storage.SharedPrefsXmlImporter
 import me.timschneeberger.rootlessjamesdsp.utils.storage.Tar
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -164,9 +165,14 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
                 if(!isKnownEntry(f.name))
                     return@next
 
-                val target = File(currentPath(ctx), f.name)
-                f.copyTo(target, overwrite = true)
-                Timber.d("Copying to ${target.absolutePath}")
+                if (f.name.startsWith("dsp_") && f.extension == "xml") {
+                    SharedPrefsXmlImporter.importXmlFile(ctx, f)
+                    Timber.d("Imported preset prefs into ${f.nameWithoutExtension}")
+                } else {
+                    val target = File(currentPath(ctx), f.name)
+                    f.copyTo(target, overwrite = true)
+                    Timber.d("Copying to ${target.absolutePath}")
+                }
             }
 
             if (files.any { it.name == FILE_LIVEPROG }) {

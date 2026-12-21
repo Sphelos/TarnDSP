@@ -764,6 +764,13 @@
     <string name="onboarding_font_standard">Standard</string>
     <string name="onboarding_font_clarity">High clarity</string>
     <string name="onboarding_font_mono">Mono</string>
+    <string name="onboarding_amoled_title">Pure black (AMOLED)</string>
+    <string name="onboarding_amoled_summary">True pitch-black background in dark mode</string>
+    <string name="onboarding_surface_title">Texture &amp; reading</string>
+    <string name="onboarding_surface_subtitle">Pick a subtle background canvas and the clearest typeface for your eyes.</string>
+    <string name="onboarding_pick_texture">Background texture</string>
+    <string name="onboarding_randomize_texture_title">Randomize pattern on open</string>
+    <string name="onboarding_randomize_texture_summary">Quietly rolls a fresh pattern variation each time you open TarnDSP</string>
     <string name="onboarding_mode_title">Choose your workspace</string>
     <string name="onboarding_mode_subtitle">Start calm with everyday essentials, or unlock every studio tool right away.</string>
     <string name="onboarding_mode_easy_title">Easy listening</string>
@@ -1009,6 +1016,13 @@
     <string name="backup_restore_mode_clean">Clean restore (delete all existing files)</string>
     <string name="backup_restore_mode_dirty">Dirty restore (overwrite only)</string>
     <string name="backup_in_progress">Backup already in progress</string>
+    <string name="backup_save_preset_prompt_title">Save current setup as a preset?</string>
+    <string name="backup_save_preset_prompt_body">You have active DSP effects, but no saved presets yet. Your active settings will still be backed up, and saving a named preset makes it easy to switch back to this tuning anytime.</string>
+    <string name="backup_save_preset_prompt_save">Save preset &amp; back up</string>
+    <string name="backup_save_preset_prompt_skip">Back up without preset</string>
+    <string name="backup_save_preset_dialog_title">Preset name</string>
+    <string name="backup_save_preset_name_hint">e.g. Daily Headphones</string>
+    <string name="backup_save_preset_saved">Saved preset “%1$s”</string>
 
     <!-- Multi-device profiles -->
     <string name="group_wired_headphones">Wired headphones</string>

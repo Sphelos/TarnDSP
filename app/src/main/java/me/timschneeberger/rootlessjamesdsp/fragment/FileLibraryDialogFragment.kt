@@ -248,12 +248,19 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                 return@registerForActivityResult
 
             result?.data?.data?.let { uri ->
-                val correctType = fileLibPreference.hasCorrectExtension(
-                    StorageUtils.queryName(
-                        requireContext(),
-                        uri
-                    ) ?: "INVALID"
-                )
+                val rawName = StorageUtils.queryName(requireContext(), uri) ?: "INVALID"
+                val lowerName = rawName.lowercase()
+                if (fileLibPreference.isPreset() &&
+                    (lowerName.endsWith(".tar.gz") || lowerName.endsWith(".tgz") || lowerName.contains(".tar.gz."))
+                ) {
+                    requireContext().showAlert(
+                        R.string.filelibrary_unsupported_format_title,
+                        R.string.filelibrary_is_backup_not_preset
+                    )
+                    return@let
+                }
+
+                val correctType = fileLibPreference.hasCorrectExtension(rawName)
                 if(!correctType)
                 {
                     requireContext().showAlert(R.string.filelibrary_unsupported_format_title,

@@ -19,6 +19,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
+import me.timschneeberger.rootlessjamesdsp.utils.storage.SharedPrefsXmlImporter
 import me.timschneeberger.rootlessjamesdsp.utils.storage.Tar
 import okio.buffer
 import okio.gzip
@@ -318,9 +319,9 @@ object LegacyImportManager : KoinComponent {
         try {
             if ("SECTION:shared_prefs" in selectedKeys) {
                 val src = File(tempDir, "shared_prefs")
-                val dst = File(context.applicationInfo.dataDir + "/shared_prefs")
                 if (src.exists()) {
-                    src.copyRecursively(dst, overwrite = true)
+                    src.listFiles { f -> f.isFile && f.name.startsWith("dsp_") && f.extension == "xml" }
+                        ?.forEach { xml -> SharedPrefsXmlImporter.importXmlFile(context, xml) }
                     imported++
                 }
             }

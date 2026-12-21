@@ -22,6 +22,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.transition.TransitionManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.transition.MaterialSharedAxis
@@ -30,8 +31,11 @@ import me.timschneeberger.hiddenapi_impl.UserHandle
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.MainActivity
 import me.timschneeberger.rootlessjamesdsp.activity.OnboardingActivity.Companion.EXTRA_ROOTLESS_REDO_ADB_SETUP
+import me.timschneeberger.rootlessjamesdsp.adapter.TexturesPreferenceAdapter
 import me.timschneeberger.rootlessjamesdsp.databinding.OnboardingFragmentBinding
+import me.timschneeberger.rootlessjamesdsp.model.preference.ThemeMode
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
+import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.isPackageInstalled
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.launchApp
@@ -56,6 +60,7 @@ class OnboardingFragment : Fragment() {
 
     private val pageMap = mutableMapOf(
         PAGE_WELCOME                to R.id.onboarding_page1,
+        PAGE_SURFACE                to R.id.onboarding_page_surface,
         PAGE_MODE_SELECT            to R.id.onboarding_page_mode,
         PAGE_LIMITATIONS            to R.id.onboarding_page2,
         PAGE_METHOD_SELECT          to R.id.onboarding_page3,
@@ -139,6 +144,7 @@ class OnboardingFragment : Fragment() {
 
         setupEdgeToEdgeInsets(view, controlsLayout)
         setupWelcomePaletteSwatches()
+        setupWelcomeAmoledAndTextures()
         setupWelcomeFontChips()
         setupExperienceModeCards()
         updateStepIndicator(currentPage)
@@ -490,7 +496,7 @@ class OnboardingFragment : Fragment() {
     }
 
     private fun setupWelcomeFontChips() {
-        val welcome = binding.welcomePage
+        val welcome = binding.surfacePage
         val selectedStroke = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
         val defaultStroke = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
         val selectedBg = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorSecondaryContainer)
@@ -540,6 +546,64 @@ class OnboardingFragment : Fragment() {
         welcome.fontStandardCard.setOnClickListener { applyFontChoice(highClarity = false, monoFont = false) }
         welcome.fontClarityCard.setOnClickListener { applyFontChoice(highClarity = true, monoFont = false) }
         welcome.fontMonoCard.setOnClickListener { applyFontChoice(highClarity = false, monoFont = true) }
+    }
+
+    private fun setupWelcomeAmoledAndTextures() {
+        val welcome = binding.welcomePage
+        val surface = binding.surfacePage
+
+        // Pure black (AMOLED) toggle — on Page 1 right under color palettes
+        val themeMode = prefsApp.get<String>(R.string.key_appearance_theme_mode)
+            .toIntOrNull()?.let(ThemeMode::fromInt) ?: ThemeMode.FollowSystem
+        welcome.welcomeAmoledCard.isVisible = themeMode != ThemeMode.Light
+        welcome.welcomeAmoledSwitch.setOnCheckedChangeListener(null)
+        welcome.welcomeAmoledSwitch.isChecked = prefsApp.get<Boolean>(R.string.key_appearance_pure_black)
+        welcome.welcomeAmoledSwitch.setOnCheckedChangeListener { _, checked ->
+            if (prefsApp.get<Boolean>(R.string.key_appearance_pure_black) != checked) {
+                prefsApp.set(R.string.key_appearance_pure_black, checked)
+            }
+        }
+        welcome.welcomeAmoledCard.setOnClickListener { welcome.welcomeAmoledSwitch.toggle() }
+        UiMotion.attachPressScale(welcome.welcomeAmoledCard)
+
+        // Background texture preview carousel — on Page 2 (Texture & Reading)
+        val styles = SurfaceTextureEngine.Style.values().toList()
+        var textureAdapter: TexturesPreferenceAdapter? = null
+        fun syncRandomizeVisibility(style: SurfaceTextureEngine.Style) {
+            surface.welcomeRandomizeTextureCard.isVisible = style != SurfaceTextureEngine.Style.NONE
+        }
+
+        textureAdapter = TexturesPreferenceAdapter(object : TexturesPreferenceAdapter.OnItemClickListener {
+            override fun onItemClick(position: Int) {
+                val chosen = styles.getOrNull(position) ?: return
+                if (SurfaceTextureEngine.currentStyle(prefsApp) != chosen) {
+                    prefsApp.set(R.string.key_appearance_bg_texture, chosen.prefValue)
+                }
+                syncRandomizeVisibility(chosen)
+                textureAdapter?.refreshPreviews()
+            }
+        }).apply {
+            setItems(styles)
+        }
+        surface.welcomeTextureRecycler.apply {
+            layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+            adapter = textureAdapter
+            val selectedIndex = styles.indexOf(SurfaceTextureEngine.currentStyle(prefsApp)).coerceAtLeast(0)
+            scrollToPosition(selectedIndex)
+        }
+
+        // Randomize texture pattern on open toggle
+        syncRandomizeVisibility(SurfaceTextureEngine.currentStyle(prefsApp))
+        surface.welcomeRandomizeTextureSwitch.setOnCheckedChangeListener(null)
+        surface.welcomeRandomizeTextureSwitch.isChecked =
+            prefsApp.get<Boolean>(R.string.key_appearance_bg_texture_randomize_on_open)
+        surface.welcomeRandomizeTextureSwitch.setOnCheckedChangeListener { _, checked ->
+            if (prefsApp.get<Boolean>(R.string.key_appearance_bg_texture_randomize_on_open) != checked) {
+                prefsApp.set(R.string.key_appearance_bg_texture_randomize_on_open, checked)
+            }
+        }
+        surface.welcomeRandomizeTextureCard.setOnClickListener { surface.welcomeRandomizeTextureSwitch.toggle() }
+        UiMotion.attachPressScale(surface.welcomeRandomizeTextureCard)
     }
 
     private fun setupExperienceModeCards() {
@@ -824,11 +888,12 @@ class OnboardingFragment : Fragment() {
         const val REQUEST_CODE_SHIZUKU_GRANT = 1
 
         const val PAGE_WELCOME = 1
-        const val PAGE_MODE_SELECT = 2
-        const val PAGE_LIMITATIONS = 3
-        const val PAGE_METHOD_SELECT = 4
-        const val PAGE_ADB_SETUP = 5
-        const val PAGE_RUNTIME_PERMISSIONS = 6
-        const val PAGE_READY = 7
+        const val PAGE_SURFACE = 2
+        const val PAGE_MODE_SELECT = 3
+        const val PAGE_LIMITATIONS = 4
+        const val PAGE_METHOD_SELECT = 5
+        const val PAGE_ADB_SETUP = 6
+        const val PAGE_RUNTIME_PERMISSIONS = 7
+        const val PAGE_READY = 8
     }
 }
