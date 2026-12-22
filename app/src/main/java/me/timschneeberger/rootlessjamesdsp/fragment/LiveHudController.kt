@@ -33,7 +33,6 @@ import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
@@ -44,6 +43,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import timber.log.Timber
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 /**
@@ -126,6 +126,7 @@ internal class LiveHudController(
     private var themeColorsCached = false
 
     private var activeQuickPresetName: String? = null
+    private val quickPresetSeq = AtomicLong(0L)
     private var lastPresetFileOrder: List<String> = emptyList()
     private var railScope: LifecycleCoroutineScope? = null
     private val railItems = mutableListOf<DockPresetItem>()
@@ -511,8 +512,10 @@ internal class LiveHudController(
         if (railInitialized) return
         railInitialized = true
         val ctx = c.dockPresetRecycler.context
+        val isTabletGrid = c.dockPresetRecycler.tag == "tablet_grid"
         val adapter = DockPresetAdapter(
             items = railItems,
+            isTabletGrid = isTabletGrid,
             isActive = { it.displayName == activeQuickPresetName },
             onPresetClick = { item ->
                 railScope?.let { scope ->
@@ -521,7 +524,11 @@ internal class LiveHudController(
             },
         )
         railAdapter = adapter
-        c.dockPresetRecycler.layoutManager = LinearLayoutManager(ctx, RecyclerView.HORIZONTAL, false)
+        c.dockPresetRecycler.layoutManager = if (isTabletGrid) {
+            androidx.recyclerview.widget.GridLayoutManager(ctx, 2)
+        } else {
+            LinearLayoutManager(ctx, RecyclerView.HORIZONTAL, false)
+        }
         c.dockPresetRecycler.adapter = adapter
     }
 
@@ -583,8 +590,10 @@ internal class LiveHudController(
 
     private fun loadQuickPreset(scope: LifecycleCoroutineScope, fileName: String, displayName: String) {
         val ctx = appCtx
+        val requestId = quickPresetSeq.incrementAndGet()
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) {
+            val loaded: Boolean? = withContext(Dispatchers.IO) {
+                if (requestId != quickPresetSeq.get()) return@withContext null
                 try {
                     Preset(fileName).load()
                     true
@@ -593,10 +602,9 @@ internal class LiveHudController(
                     false
                 }
             }
-            if (!isAttached()) return@launch
+            if (loaded == null || !isAttached() || requestId != quickPresetSeq.get()) return@launch
             if (loaded) {
                 activeQuickPresetName = displayName
-                ctx.broadcastPresetLoadEvent()
                 ctx.toast(ctx.getString(R.string.filelibrary_preset_loaded, displayName), false)
                 refreshQuickPresetStrip(scope, force = true)
             } else {
@@ -607,12 +615,21 @@ internal class LiveHudController(
 
     private class DockPresetAdapter(
         private val items: List<DockPresetItem>,
+        private val isTabletGrid: Boolean,
         private val isActive: (DockPresetItem) -> Boolean,
         private val onPresetClick: (DockPresetItem) -> Unit,
     ) : RecyclerView.Adapter<DockPresetAdapter.PresetViewHolder>() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PresetViewHolder {
             val view = LayoutInflater.from(parent.context).inflate(R.layout.item_dock_preset, parent, false)
+            if (isTabletGrid) {
+                val lp = (view.layoutParams as? ViewGroup.MarginLayoutParams)
+                    ?: ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                val pad = (3 * parent.resources.displayMetrics.density).toInt()
+                lp.setMargins(pad, pad, pad, pad)
+                view.layoutParams = lp
+            }
             return PresetViewHolder(view)
         }
 

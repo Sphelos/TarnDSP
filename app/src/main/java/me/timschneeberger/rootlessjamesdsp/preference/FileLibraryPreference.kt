@@ -203,7 +203,7 @@ class FileLibraryPreference(context: Context, attrs: AttributeSet?) :
             return types["DDC"]!!.any { ext -> it.endsWith(ext) }
         }
         fun hasPresetExtension(it: String): Boolean {
-            return types["Presets"]!!.any { ext -> it.endsWith(ext) }
+            return types["Presets"]!!.any { ext -> it.endsWith(ext, ignoreCase = true) }
         }
 
 

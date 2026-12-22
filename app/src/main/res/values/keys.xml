@@ -83,6 +83,7 @@
     <string name="key_appearance_active_first_sort" translatable="false">appearance_active_first_sort</string>
     <string name="key_appearance_advanced_mode" translatable="false">appearance_advanced_mode</string>
     <string name="key_appearance_hidden_cards" translatable="false">appearance_hidden_cards</string>
+    <string name="key_tablet_controls_right" translatable="false">tablet_controls_right</string>
 
     <!-- In-App Live HUD & Notification Monitor -->
     <string name="key_hud_enable" translatable="false">hud_enable</string>

@@ -622,6 +622,7 @@
     <string name="dsp_profiles_sort_hint">Hold &amp; drag to sort</string>
     <string name="dock_preset_empty">No presets yet</string>
     <string name="dock_preset_add">Manage presets</string>
+    <string name="tablet_switch_rail_side">Switch control rail side</string>
     <string name="hud_meter_left">L</string>
     <string name="hud_meter_right">R</string>
     <string name="hud_state_stby">STBY</string>

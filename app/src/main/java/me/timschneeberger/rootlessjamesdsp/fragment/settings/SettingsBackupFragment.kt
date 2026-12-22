@@ -26,6 +26,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dp
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showAlert
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
+import me.timschneeberger.rootlessjamesdsp.utils.storage.StorageUtils
 import org.koin.android.ext.android.inject
 import timber.log.Timber
 import java.io.File
@@ -165,9 +166,15 @@ class SettingsBackupFragment : SettingsBaseFragment() {
             .setView(wrap)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val raw = input.text?.toString()?.trim().orEmpty()
-                val safe = raw.replace(Regex("[^a-zA-Z0-9._ -]"), "_").trim()
+                val replaced = raw.replace(Regex("[^a-zA-Z0-9._ -]"), "_").trim()
+                val withoutExt = if (replaced.endsWith(".tar", ignoreCase = true)) {
+                    replaced.dropLast(4)
+                } else {
+                    replaced
+                }
+                val safe = StorageUtils.sanitizeFileName(withoutExt).orEmpty()
                 if (safe.isNotEmpty()) {
-                    val fileName = if (safe.endsWith(".tar", ignoreCase = true)) safe else "$safe.tar"
+                    val fileName = "$safe.tar"
                     if (Preset(fileName).save()) {
                         ctx.toast(ctx.getString(R.string.backup_save_preset_saved, safe))
                     }

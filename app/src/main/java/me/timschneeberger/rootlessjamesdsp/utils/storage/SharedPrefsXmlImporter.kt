@@ -2,6 +2,7 @@ package me.timschneeberger.rootlessjamesdsp.utils.storage
 
 import android.annotation.SuppressLint
 import android.content.Context
+import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import timber.log.Timber
@@ -92,13 +93,31 @@ object SharedPrefsXmlImporter {
         }
     }
 
+    private val knownDspNamespaces = setOf(
+        Constants.PREF_BASS,
+        Constants.PREF_COMPANDER,
+        Constants.PREF_CONVOLVER,
+        Constants.PREF_CROSSFEED,
+        Constants.PREF_DDC,
+        Constants.PREF_EQ,
+        Constants.PREF_GEQ,
+        Constants.PREF_PEQ,
+        Constants.PREF_LIVEPROG,
+        Constants.PREF_LOUDNESS,
+        Constants.PREF_EAR_SAFETY,
+        Constants.PREF_OUTPUT,
+        Constants.PREF_REVERB,
+        Constants.PREF_STEREOWIDE,
+        Constants.PREF_TUBE,
+    )
+
     @SuppressLint("ApplySharedPref")
     fun clearDspPrefs(context: Context) {
         val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
-        val names = prefsDir.listFiles { f -> f.isFile && f.name.startsWith("dsp_") && f.extension == "xml" }
+        val diskNames = prefsDir.listFiles { f -> f.isFile && f.name.startsWith("dsp_") && f.extension == "xml" }
             ?.map { it.nameWithoutExtension }
             .orEmpty()
-        names.forEach { name ->
+        (knownDspNamespaces + diskNames).forEach { name ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         }
     }

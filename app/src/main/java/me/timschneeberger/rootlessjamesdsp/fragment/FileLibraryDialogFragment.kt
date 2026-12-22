@@ -34,6 +34,7 @@ import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.activity.LiveprogEditorActivity
+import me.timschneeberger.rootlessjamesdsp.activity.MainActivity
 import me.timschneeberger.rootlessjamesdsp.databinding.DialogFilelibraryBinding
 import me.timschneeberger.rootlessjamesdsp.interop.JdspImpResToolbox
 import me.timschneeberger.rootlessjamesdsp.liveprog.EelParser
@@ -90,7 +91,7 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                                     allowOverwrite = true
                                 ) { file ->
                                     val overwritten = file.exists()
-                                    val success = Preset(file.name).save()
+                                    val success = Preset(file.name, file.parentFile?.takeIf { it.isAbsolute }).save()
                                     if(overwritten && success)
                                         requireContext().toast(getString(R.string.filelibrary_preset_overwritten, file.nameWithoutExtension))
                                     else if(!overwritten && success)
@@ -99,6 +100,9 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                                         requireContext().toast(getString(R.string.filelibrary_preset_save_failed))
 
                                     refresh()
+                                    if (success) {
+                                        (activity as? MainActivity)?.refreshQuickPresets()
+                                    }
                                 }
                             }
                         }
@@ -166,12 +170,18 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                     }
                     R.id.overwrite_selection -> {
                         if(fileLibPreference.isPreset()) {
-                            if(Preset(selectedFile.name).save())
+                            val success = Preset(selectedFile.name, selectedFile.parentFile?.takeIf { it.isAbsolute }).save()
+                            if(success)
                                 requireContext().toast(getString(R.string.filelibrary_preset_overwritten, name))
                             else
                                 requireContext().toast(getString(R.string.filelibrary_preset_save_failed))
+                            refresh()
+                            if (success) {
+                                (activity as? MainActivity)?.refreshQuickPresets()
+                            }
+                        } else {
+                            refresh()
                         }
-                        refresh()
                     }
                     R.id.edit_selection -> {
                         if(fileLibPreference.isLiveprog()) {
@@ -188,18 +198,29 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                             autofill = true,
                             allowOverwrite = false
                         ) {
-                            selectedFile.renameTo(it)
-                            requireContext().toast(getString(R.string.filelibrary_renamed, it.nameWithoutExtension))
+                            if (selectedFile.renameTo(it)) {
+                                requireContext().toast(getString(R.string.filelibrary_renamed, it.nameWithoutExtension))
+                                if (fileLibPreference.isPreset()) {
+                                    (activity as? MainActivity)?.refreshQuickPresets()
+                                }
+                            } else {
+                                requireContext().toast(getString(R.string.filelibrary_preset_save_failed))
+                            }
                             refresh()
                         }
                     }
                     R.id.delete_selection -> {
+                        val deletedMatchesValue =
+                            fileLibPreference.value.equals(item.value.toString(), ignoreCase = false)
                         selectedFile.delete()
                         requireContext().toast(getString(R.string.filelibrary_deleted, name))
                         refresh()
+                        if (fileLibPreference.isPreset()) {
+                            (activity as? MainActivity)?.refreshQuickPresets()
+                        }
 
                         // If this file was active, we need to reset the selection to null
-                        if (fileLibPreference.callChangeListener("")) {
+                        if (deletedMatchesValue && fileLibPreference.callChangeListener("")) {
                             fileLibPreference.value = ""
                         }
                     }
@@ -210,8 +231,15 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                             autofill = true,
                             allowOverwrite = false
                         ) {
-                            selectedFile.copyTo(it)
+                            runCatching { selectedFile.copyTo(it) }
+                                .onFailure { ex ->
+                                    Timber.e(ex, "Failed duplicating '${selectedFile.name}' to '${it.name}'")
+                                    requireContext().toast(getString(R.string.filelibrary_preset_save_failed))
+                                }
                             refresh()
+                            if (fileLibPreference.isPreset()) {
+                                (activity as? MainActivity)?.refreshQuickPresets()
+                            }
                         }
                     }
                     R.id.share_selection -> {
@@ -289,6 +317,9 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                     delay(150L)
                     if (isAdded && ::dialog.isInitialized) {
                         refresh()
+                        if (fileLibPreference.isPreset()) {
+                            (activity as? MainActivity)?.refreshQuickPresets()
+                        }
                     }
                 }
             }
@@ -330,8 +361,24 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
             null
         ) {
             if (it != null) {
-                val newFile =
-                    File(selectedFile.absoluteFile.parentFile!!.absolutePath + File.separator + it + "." + selectedFile.extension)
+                val parentDir = selectedFile.absoluteFile.parentFile?.canonicalFile ?: return@showInputAlert
+                val extSuffix = ".${selectedFile.extension}"
+                val trimmed = it.trim()
+                val withoutExt = if (selectedFile.extension.isNotEmpty() && trimmed.endsWith(extSuffix, ignoreCase = true)) {
+                    trimmed.dropLast(extSuffix.length)
+                } else {
+                    trimmed
+                }
+                val safeStem = StorageUtils.sanitizeFileName(withoutExt)
+                if (safeStem.isNullOrEmpty()) {
+                    requireContext().toast(getString(R.string.filelibrary_preset_save_failed))
+                    return@showInputAlert
+                }
+                val newFile = File(parentDir, "$safeStem$extSuffix").canonicalFile
+                if (newFile.parentFile != parentDir) {
+                    requireContext().toast(getString(R.string.filelibrary_preset_save_failed))
+                    return@showInputAlert
+                }
                 if (newFile.exists() && !allowOverwrite) {
                     requireContext().toast(getString(R.string.filelibrary_file_exists))
                     return@showInputAlert
@@ -474,12 +521,15 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
 
             if(fileLibPreference.isPreset()) {
                 try {
-                    Preset(File(value.toString()).name).load()
+                    val presetFile = File(FileLibraryPreference.createFullPathCompat(requireContext(), value.toString()))
+                    Preset(presetFile.name, presetFile.parentFile?.takeIf { it.isAbsolute }).load()
                     requireContext().toast(getString(R.string.filelibrary_preset_loaded, name))
                 }
                 catch (ex: Exception) {
+                    Timber.e(ex, "Failed to load preset '$name' ($value) from library dialog")
                     requireContext().showAlert(getString(R.string.filelibrary_corrupted_title),
                         ex.localizedMessage ?: getString(R.string.filelibrary_preset_load_failed, name))
+                    return@setAdapter
                 }
             }
 

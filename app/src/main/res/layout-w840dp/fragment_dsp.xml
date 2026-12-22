@@ -1,191 +1,134 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive Landscape & Tablet Supporting-Pane Layout (w600dp+) -->
+<!-- Side-by-Side Tablet DSP Card Deck (w600dp+): zero overlay insets, notices mount in Control Rail -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:baselineAligned="false"
-    android:orientation="horizontal"
-    android:paddingHorizontal="16dp"
+    android:orientation="vertical"
     tools:context=".fragment.DspFragment">
 
-    <!-- Left Pinned Studio Control Rail: Conflict Alerts & Notices -->
-    <androidx.core.widget.NestedScrollView
-        android:id="@+id/dsp_left_rail"
-        android:layout_width="296dp"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingTop="68dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="176dp"
-        android:scrollbars="none"
-        tools:ignore="SpeakableTextPresentCheck">
+    <!-- Reparented by DspFragment into MainActivity's tablet_rail_notices_slot -->
+    <LinearLayout
+        android:id="@+id/tablet_notice_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp">
 
-        <LinearLayout
+        <!-- Audio Routing / Duplicate Effect Conflict Alert (auto-hidden when clean) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/audio_conflict_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_marginBottom="10dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="?attr/colorSurface"
+            app:cardCornerRadius="@dimen/corner_radius"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorError"
+            app:strokeWidth="1dp">
 
-            <!-- Audio Routing / Duplicate Effect Conflict Alert (auto-hidden when clean) -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/audio_conflict_card"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="@dimen/corner_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorError"
-                app:strokeWidth="1dp">
+                android:orientation="vertical"
+                android:padding="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/audio_conflict_title"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:textAppearance="?attr/textAppearanceLabelLarge"
-                            android:textColor="?attr/colorError"
-                            tools:text="Duplicate audio effect" />
-
-                        <ImageButton
-                            android:id="@+id/audio_conflict_dismiss_btn"
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:background="@drawable/ripple_control_4dp"
-                            android:contentDescription="@string/action_dismiss"
-                            android:scaleType="centerInside"
-                            app:srcCompat="@drawable/ic_close_24dp"
-                            app:tint="?attr/colorOnSurfaceVariant" />
-                    </LinearLayout>
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <TextView
-                        android:id="@+id/audio_conflict_body"
-                        android:layout_width="match_parent"
+                        android:id="@+id/audio_conflict_title"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textAppearance="?attr/textAppearanceBodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        tools:text="Namida has Loudness Enhancer active." />
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceLabelLarge"
+                        android:textColor="?attr/colorError"
+                        tools:text="Duplicate audio effect" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/audio_conflict_action_btn"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minHeight="32dp"
-                        android:paddingVertical="4dp"
-                        android:text="@string/conflict_open_audio_settings"
-                        android:textSize="11.5sp"
-                        app:cornerRadius="@dimen/control_corner_radius" />
+                    <ImageButton
+                        android:id="@+id/audio_conflict_dismiss_btn"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:background="@drawable/ripple_control_4dp"
+                        android:contentDescription="@string/action_dismiss"
+                        android:scaleType="centerInside"
+                        app:srcCompat="@drawable/ic_close_24dp"
+                        app:tint="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <me.timschneeberger.rootlessjamesdsp.view.Card
-                android:id="@+id/translation_notice"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:clickable="true"
-                app:bodyText="@string/translation_notice_summary"
-                app:cardBackground="?attr/colorSecondaryContainer"
-                app:cardMargin="0dp"
-                app:closeButtonVisible="true"
-                app:iconSrc="@drawable/ic_twotone_translate_24dp"
-                app:iconTint="?attr/colorOnSecondaryContainer"
-                app:titleText="@string/translation_notice" />
-
-            <me.timschneeberger.rootlessjamesdsp.view.Card
-                android:id="@+id/update_notice"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:clickable="true"
-                app:bodyText="@string/self_update_notice_summary"
-                app:cardBackground="?attr/colorSecondaryContainer"
-                app:cardMargin="0dp"
-                app:closeButtonVisible="true"
-                app:iconSrc="@drawable/ic_baseline_download_24dp"
-                app:iconTint="?attr/colorOnSecondaryContainer"
-                app:titleText="@string/self_update_notice" />
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/easy_mode_footer_card"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
+                <TextView
+                    android:id="@+id/audio_conflict_body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="12dp">
+                    android:layout_marginTop="4dp"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    tools:text="Namida has Loudness Enhancer active." />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/easy_mode_footer_text"
-                        android:textAppearance="?attr/textAppearanceBodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/audio_conflict_action_btn"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="32dp"
+                    android:paddingVertical="4dp"
+                    android:text="@string/conflict_open_audio_settings"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="@dimen/control_corner_radius" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/easy_mode_show_all_btn"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="end"
-                        android:layout_marginTop="4dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minHeight="34dp"
-                        android:paddingVertical="4dp"
-                        android:text="@string/easy_mode_footer_action"
-                        app:cornerRadius="@dimen/control_corner_radius" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-        </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
+        <me.timschneeberger.rootlessjamesdsp.view.Card
+            android:id="@+id/translation_notice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:clickable="true"
+            app:bodyText="@string/translation_notice_summary"
+            app:cardBackground="?attr/colorSecondaryContainer"
+            app:cardMargin="0dp"
+            app:closeButtonVisible="true"
+            app:iconSrc="@drawable/ic_twotone_translate_24dp"
+            app:iconTint="?attr/colorOnSecondaryContainer"
+            app:titleText="@string/translation_notice" />
 
-    <!-- Open breathing gap between panes (no thin vertical divider clashing with textures) -->
+        <me.timschneeberger.rootlessjamesdsp.view.Card
+            android:id="@+id/update_notice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:clickable="true"
+            app:bodyText="@string/self_update_notice_summary"
+            app:cardBackground="?attr/colorSecondaryContainer"
+            app:cardMargin="0dp"
+            app:closeButtonVisible="true"
+            app:iconSrc="@drawable/ic_baseline_download_24dp"
+            app:iconTint="?attr/colorOnSecondaryContainer"
+            app:titleText="@string/self_update_notice" />
+    </LinearLayout>
 
-    <!-- Right Scrollable DSP Deck -->
+    <!-- Full-height scrollable DSP Card Deck with zero top/bottom capsule overlay inset -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/dsp_scrollview"
-        android:clipToPadding="false"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:paddingTop="68dp"
-        android:paddingBottom="176dp"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
+        android:clipToPadding="false"
         tools:ignore="SpeakableTextPresentCheck">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="10dp"
+            android:paddingBottom="12dp">
 
             <LinearLayout
                 android:id="@+id/card_container"
@@ -197,7 +140,7 @@
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintWidth_max="720dp">
+                app:layout_constraintWidth_max="760dp">
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
@@ -422,6 +365,50 @@
                         android:layout_height="wrap_content" />
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/easy_mode_footer_card"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="?attr/colorSurface"
+                app:cardElevation="0dp"
+                app:layout_constraintEnd_toEndOf="@id/card_container"
+                app:layout_constraintStart_toStartOf="@id/card_container"
+                app:layout_constraintTop_toBottomOf="@id/card_container"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="8dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/easy_mode_footer_text"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/easy_mode_show_all_btn"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="34dp"
+                        android:paddingVertical="4dp"
+                        android:text="@string/easy_mode_footer_action"
+                        app:cornerRadius="@dimen/control_corner_radius" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.core.widget.NestedScrollView>

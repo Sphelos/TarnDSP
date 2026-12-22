@@ -4,6 +4,19 @@ A fast, battery-friendly, Android 10–17–ready fork of [ThePBone/RootlessJame
 
 ---
 
+## v0.7.1 — [CRITICAL] Preset Overwrite & Legacy Preset Switch Fix + Side-by-Side Tablet UI
+
+### Critical Regression Fix (Slipped into v0.7.0 — Sorry :3)
+- **Fixed preset overwrite failures:** `Preset.save()` previously deleted the existing `.tar` file before composing the new archive, shared a single `metadata` temp file, and failed on scoped/FUSE storage renames or missing embedded Liveprog paths. Overwriting presets now stages atomically to a `.tmp` archive with a safe in-place copy fallback, uses unique temp metadata files, and treats missing Liveprog scripts as non-fatal so your preset is never lost or corrupted.
+- **Fixed switching to older / imported presets:** Switching from a `v0.7.0` preset to an older preset (`v1.6.x` or earlier, missing newer `dsp_loudness.xml` / `dsp_ear_safety.xml` / `dsp_parametriceq.xml` files) previously left newer effects stuck ON, could collide on a shared `cacheDir/preset` folder during rapid dock taps, or failed outright when merging incompatible embedded Liveprog scripts. `Preset.load()` now isolates each extraction in a unique temp directory, clears stale DSP stores before importing, and logs embedded Liveprog warnings without aborting the preset switch.
+- **Added automated preset regression tests (`PresetTest`, 64/64 JVM tests):** Locked in automated tests for atomic preset creation, repeated overwrites, preserving existing presets on failed writes, and 16-way concurrent temp-directory isolation.
+
+### Responsive Side-by-Side Tablet Studio UI (`w840dp+`)
+- **Side-by-side split layout on wide tablets:** On landscape and wide tablets (`≥ 840 dp`), the Top Glass Capsule, Active Monitor, Notices, and Bottom Glass Dock now sit cleanly in a compact stationary Control Rail (`~316 dp`) beside the full-height scrolling DSP Card Deck with zero floating overlap. Smaller or portrait tablets (`< 840 dp`) automatically fall back to the floating over-the-top layout so cards never feel cramped.
+- **1-tap Left ↔ Right flip:** Added a swap button (`⇄`) right on the tablet Control Rail to flip controls between the Left and Right side immediately with a smooth animation (saved across sessions, zero restart).
+
+---
+
 ## v0.7.0 — Rectangular Glass Home, Personal Sound Tools, Custom Fonts & Transparent Privacy
 
 ### New Sound & Headphone Tools

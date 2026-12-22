@@ -158,6 +158,16 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         super.onPause()
     }
 
+    override fun onDestroyView() {
+        if (::binding.isInitialized) {
+            binding.tabletNoticeGroup?.let { noticeGroup ->
+                (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)
+                    ?.detachNoticesFromTabletRail(noticeGroup)
+            }
+        }
+        super.onDestroyView()
+    }
+
     override fun onDestroy() {
         hudController?.stop()
         deckRefreshHandler.removeCallbacks(deckRefresh)
@@ -206,6 +216,9 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             .map(binding.cardContainer::getChildAt)
 
         val chromeViews = (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)?.getHomeChromeViews()
+        binding.tabletNoticeGroup?.let { noticeGroup ->
+            (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)?.attachNoticesToTabletRail(noticeGroup)
+        }
         hudController = LiveHudController(
             prefsApp = prefsApp,
             chrome = chromeViews,
@@ -215,7 +228,6 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             audioConflictActionBtn = binding.audioConflictActionBtn,
             audioConflictDismissBtn = binding.audioConflictDismissBtn,
             isAttached = { ::binding.isInitialized && isAdded },
-            onConflictVisibilityChanged = ::syncTabletLeftRailVisibility,
         )
 
         binding.translationNotice.isVisible = false
@@ -231,7 +243,6 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         }
 
         binding.updateNotice.isVisible = false
-        syncTabletLeftRailVisibility()
 
         val transition = LayoutTransition().apply {
             UiMotion.configureLayoutTransition(this)
@@ -306,7 +317,8 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         applyDeckVisibility(resort = true)
 
         val rootForSnackbar = activity?.findViewById<View>(android.R.id.content) ?: binding.root
-        val anchor = activity?.findViewById<View>(R.id.bottom_glass_dock)?.takeIf { it.isShown }
+        val anchor = if (activity?.findViewById<View>(R.id.tablet_split_root) != null) null
+        else activity?.findViewById<View>(R.id.bottom_glass_dock)?.takeIf { it.isShown }
         val label = getString(titleRes)
         val snackbar = Snackbar.make(rootForSnackbar, getString(R.string.hide_effects_swiped_hidden, label), Snackbar.LENGTH_LONG)
             .apply { if (anchor != null) setAnchorView(anchor) }
@@ -634,7 +646,6 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         (binding.cardDeviceProfiles.parent as? View)?.isVisible =
             deviceProfilesEnabled && category == DspCategory.ALL
         binding.easyModeFooterCard.isVisible = !showAdvancedPref && category != DspCategory.STUDIO
-        syncTabletLeftRailVisibility()
 
         updateTopCapsuleActiveCountOnly()
 
@@ -827,14 +838,6 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             binding.dspScrollview.paddingRight,
             binding.dspScrollview.paddingBottom,
         )
-        binding.dspLeftRail?.let { rail ->
-            rail.setPadding(
-                rail.paddingLeft,
-                topPx,
-                rail.paddingRight,
-                rail.paddingBottom,
-            )
-        }
     }
 
     private fun applyBottomOverlayInset() {
@@ -845,31 +848,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             binding.dspScrollview.paddingRight,
             bottomPx,
         )
-        binding.dspLeftRail?.let { rail ->
-            rail.setPadding(
-                rail.paddingLeft,
-                rail.paddingTop,
-                rail.paddingRight,
-                bottomPx,
-            )
-        }
-    }
-
-    private fun syncTabletLeftRailVisibility() {
-        if (!::binding.isInitialized) return
-        val rail = binding.dspLeftRail ?: return
-        val hasContent = binding.audioConflictCard.isVisible ||
-            binding.translationNotice.isVisible ||
-            binding.updateNotice.isVisible ||
-            binding.easyModeFooterCard.isVisible
-        if (rail.isVisible != hasContent) {
-            rail.isVisible = hasContent
-        }
     }
 
     fun setUpdateCardVisible(visible: Boolean) {
         binding.updateNotice.isVisible = visible
-        syncTabletLeftRailVisibility()
     }
 
     fun setUpdateCardTitle(title: String) {

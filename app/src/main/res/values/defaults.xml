@@ -72,6 +72,7 @@
     <bool name="default_appearance_active_first_sort" translatable="false">true</bool>
     <bool name="default_appearance_advanced_mode" translatable="false">false</bool>
     <string name="default_appearance_hidden_cards" translatable="false" tools:keep="@string/default_appearance_hidden_cards" />
+    <bool name="default_tablet_controls_right" translatable="false" tools:keep="@bool/default_tablet_controls_right">false</bool>
 
     <!-- In-App Live HUD & Notification Monitor -->
     <bool name="default_hud_enable" translatable="false" tools:keep="@bool/default_hud_enable">true</bool>

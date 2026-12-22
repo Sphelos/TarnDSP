@@ -47,7 +47,7 @@ class BackupManager(private val context: Context): KoinComponent {
                         dir = dir.createDirectory("automatic")
 
                         // Delete older backups
-                        val numberOfBackups = preferences.get<String>(R.string.key_backup_maximum).toIntOrNull() ?: 2
+                        val numberOfBackups = (preferences.get<String>(R.string.key_backup_maximum).toIntOrNull() ?: 2).coerceAtLeast(1)
                         val backupRegex = Regex("""jamesdsp_backup_\d+-\d+-\d+_\d+-\d+.tar.gz""")
                         dir.listFiles { _, filename -> backupRegex.matches(filename) }
                             .orEmpty()
@@ -85,6 +85,7 @@ class BackupManager(private val context: Context): KoinComponent {
                     File(context.applicationInfo.dataDir + "/files/profiles").let { root ->
                         root
                             .walkTopDown()
+                            .filter { it.isFile }
                             .forEach { c.add(it, "profiles/${it.toRelativeString(root)}") }
                     }
                 }
@@ -121,6 +122,11 @@ class BackupManager(private val context: Context): KoinComponent {
 
                     if(BuildConfig.VERSION_CODE < (metadata[META_MIN_VERSION_CODE]?.toIntOrNull() ?: 0)) {
                         throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_version_too_new))
+                    }
+
+                    // Guard against empty or wrong-format archives wiping existing user data on clean restore.
+                    if (targetFolder.listFiles().isNullOrEmpty()) {
+                        throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_format))
                     }
 
                     // Clean restore
@@ -174,7 +180,10 @@ class BackupManager(private val context: Context): KoinComponent {
         private const val META_HAS_DEVICE_PROFILES = "has_device_profiles"
         const val META_IS_BACKUP = "is_backup"
 
-        private fun isKnownFile(name: String): Boolean {
+        internal fun isKnownFile(name: String): Boolean {
+            if (name.contains("..") || name.startsWith("/") || name.startsWith("\\") || name.contains("\\")) {
+                return false
+            }
             return (name.startsWith("shared_prefs/dsp_") && name.endsWith(".xml")) ||
                     name.startsWith("profiles/") ||
                     FileLibraryPreference.types.any { name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) } }

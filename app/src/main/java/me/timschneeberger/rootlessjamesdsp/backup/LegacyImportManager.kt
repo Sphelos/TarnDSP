@@ -252,7 +252,10 @@ object LegacyImportManager : KoinComponent {
                 rawInput.use { input ->
                     input.source().gzip().buffer().inputStream().use { stream ->
                         val metadata = Tar.Reader(stream) { name ->
-                            (name.contains("dsp_") && name.endsWith(".xml")) ||
+                            if (name.contains("..") || name.startsWith("/") || name.startsWith("\\") || name.contains("\\")) {
+                                return@Reader false
+                            }
+                            (name.startsWith("shared_prefs/dsp_") && name.endsWith(".xml")) ||
                                 name.startsWith("profiles/") ||
                                 FileLibraryPreference.types.any {
                                     name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) }
@@ -355,12 +358,20 @@ object LegacyImportManager : KoinComponent {
 
             val extRoot = context.getExternalFilesDir(null)
             if (extRoot != null) {
+                val tempCanonical = tempDir.canonicalFile
+                val tempPrefix = tempCanonical.path + File.separator
+                val extCanonical = extRoot.canonicalFile
+                val extPrefix = extCanonical.path + File.separator
                 selectedKeys
                     .filter { it.startsWith("FILE:") }
                     .forEach { key ->
                         val rel = key.removePrefix("FILE:")
-                        val src = File(tempDir, rel)
-                        val dst = File(extRoot, rel)
+                        val src = File(tempCanonical, rel).canonicalFile
+                        val dst = File(extCanonical, rel).canonicalFile
+                        if (!src.path.startsWith(tempPrefix) || !dst.path.startsWith(extPrefix)) {
+                            Timber.w("Blocked out-of-bounds selective import entry: $rel")
+                            return@forEach
+                        }
                         if (src.exists() && src.isFile) {
                             dst.parentFile?.mkdirs()
                             src.copyTo(dst, overwrite = true)
