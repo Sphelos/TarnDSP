@@ -34,6 +34,8 @@ import me.timschneeberger.rootlessjamesdsp.activity.OnboardingActivity.Companion
 import me.timschneeberger.rootlessjamesdsp.adapter.TexturesPreferenceAdapter
 import me.timschneeberger.rootlessjamesdsp.databinding.OnboardingFragmentBinding
 import me.timschneeberger.rootlessjamesdsp.model.preference.ThemeMode
+import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
+import me.timschneeberger.rootlessjamesdsp.utils.HyperOsSoundHelper
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
 import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
@@ -146,6 +148,7 @@ class OnboardingFragment : Fragment() {
         setupWelcomePaletteSwatches()
         setupWelcomeAmoledAndTextures()
         setupWelcomeFontChips()
+        setupHyperOsMiSoundChip()
         setupExperienceModeCards()
         updateStepIndicator(currentPage)
 
@@ -506,11 +509,12 @@ class OnboardingFragment : Fragment() {
         val defaultLabelFg = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorOnSurfaceVariant)
         val dp = resources.displayMetrics.density
 
-        val isHighClarity = prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)
-        val isMonoFont = !isHighClarity && prefsApp.get<Boolean>(R.string.key_appearance_mono_font)
+        val hasCustomFont = prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)
+        val isHighClarity = !hasCustomFont && prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)
+        val isMonoFont = !hasCustomFont && !isHighClarity && prefsApp.get<Boolean>(R.string.key_appearance_mono_font)
 
         val chips = listOf(
-            Triple(welcome.fontStandardCard, welcome.fontStandardPreview to welcome.fontStandardLabel, !isHighClarity && !isMonoFont),
+            Triple(welcome.fontStandardCard, welcome.fontStandardPreview to welcome.fontStandardLabel, !hasCustomFont && !isHighClarity && !isMonoFont),
             Triple(welcome.fontClarityCard, welcome.fontClarityPreview to welcome.fontClarityLabel, isHighClarity),
             Triple(welcome.fontMonoCard, welcome.fontMonoPreview to welcome.fontMonoLabel, isMonoFont),
         )
@@ -526,9 +530,13 @@ class OnboardingFragment : Fragment() {
         }
 
         fun applyFontChoice(highClarity: Boolean, monoFont: Boolean) {
+            val currentCustom = prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)
             val currentClarity = prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)
             val currentMono = prefsApp.get<Boolean>(R.string.key_appearance_mono_font)
-            if (currentClarity == highClarity && currentMono == monoFont) return
+            if (!currentCustom && currentClarity == highClarity && currentMono == monoFont) return
+            if (currentCustom) {
+                CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+            }
             if (!highClarity && currentClarity) {
                 prefsApp.set(R.string.key_appearance_high_clarity, false)
             }
@@ -546,6 +554,18 @@ class OnboardingFragment : Fragment() {
         welcome.fontStandardCard.setOnClickListener { applyFontChoice(highClarity = false, monoFont = false) }
         welcome.fontClarityCard.setOnClickListener { applyFontChoice(highClarity = true, monoFont = false) }
         welcome.fontMonoCard.setOnClickListener { applyFontChoice(highClarity = false, monoFont = true) }
+    }
+
+    private fun setupHyperOsMiSoundChip() {
+        val surface = binding.surfacePage
+        val available = HyperOsSoundHelper.isMiSoundAvailable(requireContext())
+        surface.welcomeMisoundCard.isVisible = available
+        if (available) {
+            UiMotion.attachPressScale(surface.welcomeMisoundCard)
+            surface.welcomeMisoundCard.setOnClickListener {
+                HyperOsSoundHelper.openMiSoundSettings(requireContext())
+            }
+        }
     }
 
     private fun setupWelcomeAmoledAndTextures() {

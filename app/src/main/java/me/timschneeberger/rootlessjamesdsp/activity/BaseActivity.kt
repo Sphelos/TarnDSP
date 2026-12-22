@@ -2,18 +2,25 @@ package me.timschneeberger.rootlessjamesdsp.activity
 
 import android.app.ActivityManager
 import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.util.AttributeSet
+import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.getSystemService
+import androidx.core.view.LayoutInflaterCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -21,6 +28,7 @@ import me.timschneeberger.rootlessjamesdsp.MainApplication
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.delegates.ThemingDelegate
 import me.timschneeberger.rootlessjamesdsp.delegates.ThemingDelegateImpl
+import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
 import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 import me.timschneeberger.rootlessjamesdsp.utils.UiLabBridge
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
@@ -40,6 +48,7 @@ abstract class BaseActivity :
     protected open val disableAppTheme = false
     protected open val applyDeadSpaceTexture = true
     protected open val edgeToEdgeTopBar = false
+    protected open val allowCustomFont = true
 
     protected val app
         get() = application as MainApplication
@@ -47,13 +56,36 @@ abstract class BaseActivity :
     private var uiLabReceiver: BroadcastReceiver? = null
     private var backdropJob: Job? = null
     private var lastExcludeFromRecents: Boolean? = null
+    private var activeCustomTypeface: Typeface? = null
+    private var fontFragmentCallbacks: FragmentManager.FragmentLifecycleCallbacks? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (!disableAppTheme) {
             applyAppTheme(this)
+            if (allowCustomFont) {
+                val customTf = CustomFontManager.getTypeface(this, prefsApp)
+                activeCustomTypeface = customTf
+                if (customTf != null) {
+                    installCustomFontFactory(customTf)
+                }
+            }
         }
         prefsApp.registerOnSharedPreferenceChangeListener(this)
         super.onCreate(savedInstanceState)
+        activeCustomTypeface?.let { customTf ->
+            val callbacks = object : FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewCreated(
+                    fm: FragmentManager,
+                    f: Fragment,
+                    v: View,
+                    savedInstanceState: Bundle?,
+                ) {
+                    CustomFontManager.applyToViewTree(v, customTf)
+                }
+            }
+            fontFragmentCallbacks = callbacks
+            supportFragmentManager.registerFragmentLifecycleCallbacks(callbacks, true)
+        }
         if (!disableAppTheme && applyDeadSpaceTexture) {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -106,8 +138,36 @@ abstract class BaseActivity :
 
     protected open fun onWindowBackdropReady() {}
 
+    private fun installCustomFontFactory(customTf: Typeface) {
+        if (layoutInflater.factory2 != null) return
+        LayoutInflaterCompat.setFactory2(
+            layoutInflater,
+            object : LayoutInflater.Factory2 {
+                override fun onCreateView(
+                    parent: View?,
+                    name: String,
+                    context: Context,
+                    attrs: AttributeSet,
+                ): View? {
+                    val view = delegate.createView(parent, name, context, attrs)
+                    if (view != null) {
+                        CustomFontManager.applyToInflatedView(view, customTf, attrs)
+                    }
+                    return view
+                }
+
+                override fun onCreateView(
+                    name: String,
+                    context: Context,
+                    attrs: AttributeSet,
+                ): View? = onCreateView(null, name, context, attrs)
+            },
+        )
+    }
+
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
+        activeCustomTypeface?.let { CustomFontManager.applyToViewTree(window.decorView, it) }
         if (!disableAppTheme && applyDeadSpaceTexture) {
             val content = findViewById<View>(android.R.id.content)
             if (content != null) {
@@ -149,6 +209,8 @@ abstract class BaseActivity :
     override fun onDestroy() {
         backdropJob?.cancel()
         backdropJob = null
+        fontFragmentCallbacks?.let { supportFragmentManager.unregisterFragmentLifecycleCallbacks(it) }
+        fontFragmentCallbacks = null
         prefsApp.unregisterOnSharedPreferenceChangeListener(this)
         super.onDestroy()
     }
@@ -172,6 +234,8 @@ abstract class BaseActivity :
             key == getString(R.string.key_appearance_app_theme) ||
             key == getString(R.string.key_appearance_mono_font) ||
             key == getString(R.string.key_appearance_high_clarity) ||
+            key == getString(R.string.key_appearance_custom_font_enabled) ||
+            key == getString(R.string.key_appearance_custom_font_name) ||
             key == getString(R.string.key_custom_theme_accent) ||
             key == getString(R.string.key_custom_theme_secondary) ||
             key == getString(R.string.key_custom_theme_canvas)

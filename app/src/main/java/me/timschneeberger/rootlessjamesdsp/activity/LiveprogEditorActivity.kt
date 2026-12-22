@@ -51,6 +51,8 @@ import java.util.regex.Pattern
 
 class LiveprogEditorActivity : BaseActivity() {
 
+    override val allowCustomFont = false
+
     private lateinit var binding: ActivityLiveprogEditorBinding
 
     private lateinit var codeView: CodeView

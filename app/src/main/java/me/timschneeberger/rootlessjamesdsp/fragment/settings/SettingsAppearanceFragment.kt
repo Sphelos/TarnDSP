@@ -2,19 +2,26 @@ package me.timschneeberger.rootlessjamesdsp.fragment.settings
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.TwoStatePreference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.model.preference.AppTheme
 import me.timschneeberger.rootlessjamesdsp.model.preference.ThemeMode
 import me.timschneeberger.rootlessjamesdsp.preference.TexturesPreference
 import me.timschneeberger.rootlessjamesdsp.preference.ThemesPreference
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
 import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeDialog
 import me.timschneeberger.rootlessjamesdsp.utils.CustomThemeEngine
 import me.timschneeberger.rootlessjamesdsp.utils.SurfaceTextureEngine
 import me.timschneeberger.rootlessjamesdsp.utils.TextureSeedDialog
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 
 class SettingsAppearanceFragment : SettingsBaseFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
@@ -24,11 +31,35 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
     private val appTheme by lazy { findPreference<ThemesPreference>(getString(R.string.key_appearance_app_theme)) }
     private val highClarity by lazy { findPreference<Preference>(getString(R.string.key_appearance_high_clarity)) }
     private val monoFont by lazy { findPreference<Preference>(getString(R.string.key_appearance_mono_font)) }
+    private val customFontImport by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_font_import)) }
+    private val customFontReset by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_font_reset)) }
     private val customEdit by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_edit)) }
     private val bgTexture by lazy { findPreference<TexturesPreference>(getString(R.string.key_appearance_bg_texture)) }
     private val bgTextureIntensity by lazy { findPreference<ListPreference>(getString(R.string.key_appearance_bg_texture_intensity)) }
     private val bgTextureSeedAction by lazy { findPreference<Preference>(getString(R.string.key_appearance_bg_texture_seed_action)) }
     private val bgTextureRandomizeOpen by lazy { findPreference<Preference>(getString(R.string.key_appearance_bg_texture_randomize_on_open)) }
+
+    private val customFontPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ctx = context?.applicationContext ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                CustomFontManager.importFromUri(ctx, prefsApp, uri)
+            }
+            if (!isAdded) return@launch
+            when (result) {
+                is CustomFontManager.ImportResult.Success -> {
+                    ctx.toast(getString(R.string.custom_font_imported_toast, result.displayName), false)
+                    updateCustomFontUi()
+                }
+                is CustomFontManager.ImportResult.Error -> {
+                    ctx.toast(result.messageRes, false)
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,14 +79,30 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
             if (prefsApp.get<Boolean>(R.string.key_appearance_mono_font)) {
                 prefsApp.set(R.string.key_appearance_mono_font, false)
             }
+            if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
+                CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+            }
             (monoFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+            updateCustomFontUi()
         } else if (key == getString(R.string.key_appearance_mono_font) &&
             prefsApp.get<Boolean>(R.string.key_appearance_mono_font)
         ) {
             if (prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)) {
                 prefsApp.set(R.string.key_appearance_high_clarity, false)
             }
+            if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
+                CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+            }
             (highClarity as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+            updateCustomFontUi()
+        } else if (key == getString(R.string.key_appearance_custom_font_enabled) ||
+            key == getString(R.string.key_appearance_custom_font_name)
+        ) {
+            if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
+                (highClarity as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+                (monoFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+            }
+            updateCustomFontUi()
         }
         if (key == getString(R.string.key_custom_theme_saved_presets) ||
             key == getString(R.string.key_custom_theme_accent) ||
@@ -113,15 +160,40 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
             true
         }
         highClarity?.setOnPreferenceChangeListener { _, newValue ->
-            if (newValue == true) prefsApp.set(R.string.key_appearance_mono_font, false)
+            if (newValue == true) {
+                prefsApp.set(R.string.key_appearance_mono_font, false)
+                if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
+                    CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+                }
+            }
             true
         }
         monoFont?.setOnPreferenceChangeListener { _, newValue ->
-            if (newValue == true) prefsApp.set(R.string.key_appearance_high_clarity, false)
+            if (newValue == true) {
+                prefsApp.set(R.string.key_appearance_high_clarity, false)
+                if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
+                    CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+                }
+            }
+            true
+        }
+        customFontImport?.setOnPreferenceClickListener {
+            customFontPickerLauncher.launch(arrayOf("*/*"))
+            true
+        }
+        customFontReset?.setOnPreferenceClickListener {
+            CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+            prefsApp.set(R.string.key_appearance_high_clarity, false)
+            prefsApp.set(R.string.key_appearance_mono_font, false)
+            (highClarity as? TwoStatePreference)?.isChecked = false
+            (monoFont as? TwoStatePreference)?.isChecked = false
+            updateCustomFontUi()
+            context?.toast(R.string.custom_font_reset_toast, false)
             true
         }
 
         updateViewStates()
+        updateCustomFontUi()
         updateCustomPaletteSummary()
         updateTextureIntensityVisibility(bgTexture?.value)
         updateTextureSeedSummary()
@@ -144,6 +216,18 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
 
     private fun updateViewStates() {
         amoledMode?.isVisible = themeMode?.value?.toIntOrNull()?.let { ThemeMode.fromInt(it) } != ThemeMode.Light
+    }
+
+    private fun updateCustomFontUi() {
+        val ctx = context ?: return
+        val active = CustomFontManager.hasActiveCustomFont(ctx, prefsApp)
+        if (active) {
+            val name = CustomFontManager.getDisplayName(prefsApp).ifBlank { getString(R.string.appearance_custom_font_active_fallback) }
+            customFontImport?.summary = getString(R.string.appearance_custom_font_summary_active, name)
+        } else {
+            customFontImport?.summary = getString(R.string.appearance_custom_font_summary_idle)
+        }
+        customFontReset?.isVisible = active
     }
 
     private fun updateTextureIntensityVisibility(styleVal: String?) {

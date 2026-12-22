@@ -173,7 +173,7 @@
                         android:id="@+id/font_standard_preview"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/liberation_sans"
+                        android:fontFamily="sans-serif"
                         android:importantForAccessibility="no"
                         android:text="Aa"
                         android:textColor="?attr/colorOnSurface"
@@ -186,7 +186,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
-                        android:fontFamily="@font/liberation_sans"
+                        android:fontFamily="sans-serif"
                         android:maxLines="1"
                         android:text="@string/onboarding_font_standard"
                         android:textAppearance="?attr/textAppearanceLabelSmall"
@@ -271,9 +271,10 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/turbo_mono"
                         android:importantForAccessibility="no"
+                        android:letterSpacing="-0.04"
                         android:text="Aa"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="16sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -283,6 +284,7 @@
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:fontFamily="@font/turbo_mono"
+                        android:letterSpacing="-0.04"
                         android:maxLines="1"
                         android:text="@string/onboarding_font_mono"
                         android:textAppearance="?attr/textAppearanceLabelSmall"
@@ -290,6 +292,58 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
+
+        <!-- Compact HyperOS MiSound / Dolby shortcut (only visible when MiSound is installed) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/welcome_misound_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone"
+            app:cardBackgroundColor="?attr/colorSurface"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="8dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="8dp"
+                    android:importantForAccessibility="no"
+                    app:srcCompat="@drawable/ic_twotone_headphones_24dp"
+                    app:tint="?attr/colorPrimary" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/hyperos_misound_onboarding_chip"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/open"
+                    android:textAppearance="?attr/textAppearanceLabelMedium"
+                    android:textColor="?attr/colorPrimary"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <View
             android:layout_width="match_parent"

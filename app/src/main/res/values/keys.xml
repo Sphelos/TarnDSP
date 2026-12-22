@@ -49,6 +49,7 @@
     <string name="key_audioformat_enhanced_processing" translatable="false">audioformat_enhanced_processing</string>
     <string name="key_audioformat_optimization_benchmark" translatable="false">audioformat_optimization_benchmark</string>
     <string name="key_audioformat_stability_tuner" translatable="false">audioformat_stability_tuner</string>
+    <string name="key_audioformat_misound_shortcut" translatable="false">audioformat_misound_shortcut</string>
 
     <!-- Device profiles -->
     <string name="key_device_profiles_enable" translatable="false">device_profiles_enable</string>
@@ -72,6 +73,10 @@
     <string name="key_appearance_show_icons" translatable="false">appearance_show_icons</string>
     <string name="key_appearance_mono_font" translatable="false">appearance_mono_font</string>
     <string name="key_appearance_high_clarity" translatable="false">appearance_high_clarity</string>
+    <string name="key_appearance_custom_font_enabled" translatable="false">appearance_custom_font_enabled</string>
+    <string name="key_appearance_custom_font_name" translatable="false">appearance_custom_font_name</string>
+    <string name="key_appearance_custom_font_import" translatable="false">appearance_custom_font_import</string>
+    <string name="key_appearance_custom_font_reset" translatable="false">appearance_custom_font_reset</string>
     <string name="key_appearance_active_first_sort" translatable="false">appearance_active_first_sort</string>
     <string name="key_appearance_advanced_mode" translatable="false">appearance_advanced_mode</string>
     <string name="key_appearance_hidden_cards" translatable="false">appearance_hidden_cards</string>

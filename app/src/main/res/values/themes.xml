@@ -7,8 +7,8 @@
         <item name="android:divider">@color/divider_default</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
 
-        <item name="android:fontFamily">@font/liberation_sans</item>
-        <item name="fontFamily">@font/liberation_sans</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="fontFamily">sans-serif</item>
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
         <item name="alertDialogTheme">@style/AppTheme.AlertDialogTheme</item>
         <item name="materialCardViewStyle">@style/Theme.RootlessJamesDSP.CardView</item>
@@ -52,6 +52,67 @@
     <style name="ThemeOverlay.RootlessJamesDSP.MonoFont" parent="">
         <item name="android:fontFamily">@font/turbo_mono</item>
         <item name="fontFamily">@font/turbo_mono</item>
+        <item name="android:letterSpacing">-0.04</item>
+        <item name="android:lineSpacingMultiplier">1.04</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.TarnDSP.Mono.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.TarnDSP.Mono.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.TarnDSP.Mono.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.TarnDSP.Mono.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.TarnDSP.Mono.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.TarnDSP.Mono.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.TarnDSP.Mono.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.TarnDSP.Mono.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.TarnDSP.Mono.LabelSmall</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.Base" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">@font/turbo_mono</item>
+        <item name="fontFamily">@font/turbo_mono</item>
+        <item name="android:letterSpacing">-0.04</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.TitleLarge" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">19sp</item>
+        <item name="android:lineSpacingMultiplier">1.04</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.TitleMedium" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingMultiplier">1.04</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.TitleSmall" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:lineSpacingMultiplier">1.04</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.BodyLarge" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingMultiplier">1.06</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.BodyMedium" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:lineSpacingMultiplier">1.06</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.BodySmall" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">11sp</item>
+        <item name="android:lineSpacingMultiplier">1.05</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.LabelLarge" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">12.5sp</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.LabelMedium" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.LabelSmall" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">10sp</item>
     </style>
 
     <style name="ThemeOverlay.RootlessJamesDSP.HighClarity" parent="">

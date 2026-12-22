@@ -43,6 +43,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.AudioStabilityAdvisor.UsageScen
 import me.timschneeberger.rootlessjamesdsp.utils.AudioStabilityAdvisor.VerdictSeverity
 import me.timschneeberger.rootlessjamesdsp.utils.AudioStabilityMonitor
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.HyperOsSoundHelper
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getResourceColor
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
@@ -194,6 +195,15 @@ class SettingsAudioFormatFragment : SettingsBaseFragment() {
         refreshStabilitySummaryFromMonitor()
         stabilityTuner?.setOnPreferenceClickListener {
             openStabilityTunerDialog()
+            true
+        }
+
+        val miSoundPref = findPreference<Preference>(getString(R.string.key_audioformat_misound_shortcut))
+        val miSoundAvailable = HyperOsSoundHelper.isMiSoundAvailable(requireContext())
+        miSoundPref?.isVisible = miSoundAvailable
+        miSoundPref?.parent?.isVisible = miSoundAvailable
+        miSoundPref?.setOnPreferenceClickListener {
+            HyperOsSoundHelper.openMiSoundSettings(requireContext())
             true
         }
 

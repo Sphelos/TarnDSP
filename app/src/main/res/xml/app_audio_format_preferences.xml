@@ -106,6 +106,20 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:key="cat_hyperos_sound"
+        app:title="@string/hyperos_misound_category"
+        app:isPreferenceVisible="false"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="@string/key_audioformat_misound_shortcut"
+            android:title="@string/hyperos_misound_title"
+            android:summary="@string/hyperos_misound_summary"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:key="cat_experimental_audio"
         app:title="@string/settings_experimental_header"
         app:allowDividerAbove="true"

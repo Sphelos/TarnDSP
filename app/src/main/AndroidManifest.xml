@@ -29,6 +29,7 @@
         <package android:name="me.timschneeberger.rootlessjamesdsp.debug" />
         <package android:name="james.dsp" />
         <package android:name="com.sphelos.tarndsp.test" />
+        <package android:name="com.miui.misound" />
     </queries>
 
     <application
