@@ -205,6 +205,20 @@ class JamesDspLocalEngine(context: Context, callbacks: JamesDspWrapper.JamesDspC
         return JamesDspWrapper.setBassBoost(handle, enable, maxGain)
     }
 
+    override fun setVirtualBass(enable: Boolean, strength: Float, cutoffHz: Float): Boolean
+    {
+        val h = handle
+        if (h == 0L) return false
+        return JamesDspWrapper.setVirtualBass(h, enable, strength, cutoffHz)
+    }
+
+    override fun setHearingMatch(enable: Boolean, strength: Float, leftDb: FloatArray, rightDb: FloatArray): Boolean
+    {
+        val h = handle
+        if (h == 0L) return false
+        return JamesDspWrapper.setHearingMatch(h, enable, strength, leftDb, rightDb)
+    }
+
     override fun setStereoEnhancement(enable: Boolean, level: Float): Boolean
     {
         return JamesDspWrapper.setStereoEnhancement(handle, enable, level)

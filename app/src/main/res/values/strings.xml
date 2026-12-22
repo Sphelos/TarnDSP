@@ -790,12 +790,54 @@
     <string name="convolver_autoeq_generating">Synthesizing 48 kHz minimum-phase impulse…</string>
     <string name="convolver_autoeq_applied">Loaded AutoEQ impulse: %1$s</string>
     <string name="convolver_autoeq_failed">Could not generate impulse response from AutoEQ profile</string>
-    <string name="convolver_autoeq_tune_title">Tune %1$s</string>
-    <string name="convolver_autoeq_tune_subtitle">Optional warmth &amp; air baked directly into one clean impulse file with automatic headroom.</string>
-    <string name="convolver_autoeq_tune_warmth">Warmth (105 Hz bass shelf)</string>
-    <string name="convolver_autoeq_tune_air">Air (8 kHz treble shelf)</string>
-    <string name="convolver_autoeq_tune_apply">Generate &amp; load</string>
+    <string name="convolver_autoeq_tune_pref_title">Target blend &amp; treble smoothing</string>
+    <string name="convolver_autoeq_tune_pref_empty">Pick an AutoEQ headphone first to tune tilt, bass, and treble smoothing</string>
+    <string name="convolver_autoeq_tune_pref_summary">%1$s · Tilt %2$+.2f dB/oct · Bass %3$+.1f dB · Smooth %4$d%%</string>
+    <string name="convolver_autoeq_tune_title">Blend %1$s</string>
+    <string name="convolver_autoeq_tune_subtitle">Shape preference tilt, warmth, and upper-treble smoothing directly in one clean minimum-phase impulse — 0% extra playback CPU.</string>
+    <string name="convolver_autoeq_tune_preset_harman">Harman Default</string>
+    <string name="convolver_autoeq_tune_preset_warm">Warm &amp; Relaxed</string>
+    <string name="convolver_autoeq_tune_preset_studio">Studio Flat</string>
+    <string name="convolver_autoeq_tune_preset_silky">Silky Treble</string>
+    <string name="convolver_autoeq_tune_tilt">Preference tilt (pivot 1 kHz)</string>
+    <string name="convolver_autoeq_tune_warmth">Bass shelf (105 Hz)</string>
+    <string name="convolver_autoeq_tune_air">Treble shelf (8 kHz)</string>
+    <string name="convolver_autoeq_tune_smooth">Treble smoothing (&gt;4 kHz)</string>
+    <string name="convolver_autoeq_tune_loudness_match">Match mid-band loudness (never exceeds −0.3 dBFS)</string>
+    <string name="convolver_autoeq_tune_apply">Apply &amp; listen</string>
     <string name="convolver_autoeq_tune_flat">Stock target</string>
+
+    <!-- Virtual Bass (3B) -->
+    <string name="bass_virtual_enable">Sub-bass illusion (Virtual Bass)</string>
+    <string name="bass_virtual_summary">Adds clean 2nd &amp; 3rd harmonics from deep sub-bass so small drivers feel fuller — works even at 0 dB Bass Boost</string>
+    <string name="bass_virtual_strength">Illusion strength</string>
+    <string name="bass_virtual_cutoff">Sub-bass cutoff</string>
+
+    <!-- Per-Ear Hearing Match (3C) -->
+    <string name="hearing_match_enable">Per-ear hearing match</string>
+    <string name="hearing_match_summary">Independent L/R comfort curve (runs beside your own PEQ bands without overwriting them)</string>
+    <string name="hearing_match_strength">Match strength</string>
+    <string name="hearing_match_calibrate_title">Run 2-minute ear match…</string>
+    <string name="hearing_match_not_calibrated">Not calibrated yet</string>
+    <string name="hearing_match_summary_calibrated">L: %1$s  ·  R: %2$s</string>
+    <string name="hearing_match_dialog_title">Per-ear hearing match</string>
+    <string name="hearing_match_intro_body">Personal listening comfort match (not a medical hearing test). Find a quiet spot, put on your headphones, and set your phone to a comfortable normal listening volume.\n\nWe\'ll play gentle, pulsing tones in one ear at a time (250 Hz to 8 kHz), starting ultra-quiet (−72 dBFS) and strictly capped at −18 dBFS.</string>
+    <string name="hearing_match_start">Start check</string>
+    <string name="hearing_match_ear_left">Left ear</string>
+    <string name="hearing_match_ear_right">Right ear</string>
+    <string name="hearing_match_step_header">%1$s · %2$d of %3$d · %4$s</string>
+    <string name="hearing_match_step_hint">Adjust until you can just barely hear the gentle pulse, then tap continue.</string>
+    <string name="hearing_match_softer">Softer (−3 dB)</string>
+    <string name="hearing_match_louder">Louder (+3 dB)</string>
+    <string name="hearing_match_heard">I can barely hear it →</string>
+    <string name="hearing_match_skip">Skip</string>
+    <string name="hearing_match_result_title">Your comfort curve</string>
+    <string name="hearing_match_result_hint">Offsets are gently capped at +8 dB with automatic negative headroom so audio never clips.</string>
+    <string name="hearing_match_result_empty">No tones were recorded, so nothing changed. Try again in a quieter room whenever you like.</string>
+    <string name="hearing_match_save_apply">Save &amp; apply</string>
+    <string name="hearing_match_retry">Run again</string>
+    <string name="hearing_match_applied">Per-ear hearing match saved &amp; enabled</string>
+    <string name="hearing_match_audio_unavailable">Could not start tone playback on this device</string>
 
     <!-- File library preference -->
     <string name="action_import">Import</string>
@@ -869,6 +911,9 @@
     <string name="autoeq_enter_model">Enter your headphone model…</string>
     <string name="autoeq_partial_results_warning">Showing the first %1$d results. Please fine-tune your search to get more relevant results.</string>
     <string name="autoeq_no_results">No results found</string>
+    <string name="autoeq_sort_best_rig">Best rig</string>
+    <string name="autoeq_sort_az">A–Z</string>
+    <string name="autoeq_sort_toggle_desc">Switch AutoEQ result sort order</string>
 
     <!-- Customizable liveprog script parameters -->
     <string name="title_activity_liveprog_params">Customizable script parameters</string>

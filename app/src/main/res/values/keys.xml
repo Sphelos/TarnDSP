@@ -138,6 +138,9 @@
 
     <string name="key_bass_enable" translatable="false">bass_enable</string>
     <string name="key_bass_max_gain" translatable="false">bass_max_gain</string>
+    <string name="key_bass_virtual_enable" translatable="false">bass_virtual_enable</string>
+    <string name="key_bass_virtual_strength" translatable="false">bass_virtual_strength</string>
+    <string name="key_bass_virtual_cutoff" translatable="false">bass_virtual_cutoff</string>
 
     <string name="key_eq_enable" translatable="false">eq_enable</string>
     <string name="key_eq_bands" translatable="false">eq_bands</string>
@@ -150,6 +153,11 @@
     <string name="key_peq_enable" translatable="false">peq_enable</string>
     <string name="key_peq_bands" translatable="false">peq_bands</string>
     <string name="key_peq_preamp" translatable="false">peq_preamp</string>
+    <string name="key_hearing_match_enable" translatable="false">hearing_match_enable</string>
+    <string name="key_hearing_match_strength" translatable="false">hearing_match_strength</string>
+    <string name="key_hearing_match_left_db" translatable="false">hearing_match_left_db</string>
+    <string name="key_hearing_match_right_db" translatable="false">hearing_match_right_db</string>
+    <string name="key_hearing_match_calibrate" translatable="false">hearing_match_calibrate</string>
 
     <string name="key_reverb_enable" translatable="false">reverb_enable</string>
     <string name="key_reverb_preset" translatable="false">reverb_preset</string>
@@ -163,6 +171,15 @@
     <string name="key_convolver_enable" translatable="false">convolver_enable</string>
     <string name="key_convolver_file" translatable="false">convolver_file</string>
     <string name="key_convolver_autoeq" translatable="false">convolver_autoeq</string>
+    <string name="key_convolver_autoeq_tune" translatable="false">convolver_autoeq_tune</string>
+    <string name="key_convolver_autoeq_last_profile" translatable="false">convolver_autoeq_last_profile</string>
+    <string name="key_convolver_autoeq_last_name" translatable="false">convolver_autoeq_last_name</string>
+    <string name="key_convolver_autoeq_last_source" translatable="false">convolver_autoeq_last_source</string>
+    <string name="key_convolver_autoeq_tilt" translatable="false">convolver_autoeq_tilt</string>
+    <string name="key_convolver_autoeq_bass" translatable="false">convolver_autoeq_bass</string>
+    <string name="key_convolver_autoeq_treble" translatable="false">convolver_autoeq_treble</string>
+    <string name="key_convolver_autoeq_smooth" translatable="false">convolver_autoeq_smooth</string>
+    <string name="key_convolver_autoeq_loudness_match" translatable="false">convolver_autoeq_loudness_match</string>
     <string name="key_convolver_sample_rate_files" translatable="false">convolver_sample_rate_files</string>
     <string name="key_convolver_processing_rate" translatable="false">convolver_processing_rate</string>
     <string name="key_convolver_mode" translatable="false">convolver_mode</string>

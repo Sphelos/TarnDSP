@@ -21,6 +21,11 @@
             android:summary="@string/convolver_autoeq_summary"
             app:iconSpaceReserved="false" />
         <Preference
+            android:key="@string/key_convolver_autoeq_tune"
+            android:title="@string/convolver_autoeq_tune_pref_title"
+            android:summary="@string/convolver_autoeq_tune_pref_empty"
+            app:iconSpaceReserved="false" />
+        <Preference
             android:key="@string/key_convolver_sample_rate_files"
             android:title="@string/convolver_sample_rate_files"
             android:summary="@string/convolver_sample_rate_files_summary"

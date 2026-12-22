@@ -15,6 +15,8 @@ import me.timschneeberger.rootlessjamesdsp.api.AutoEqClient
 import me.timschneeberger.rootlessjamesdsp.contract.AutoEqSelectorContract
 import me.timschneeberger.rootlessjamesdsp.databinding.ActivityAeqSelectorBinding
 import me.timschneeberger.rootlessjamesdsp.model.api.AeqSearchResult
+import me.timschneeberger.rootlessjamesdsp.utils.AutoEqResultSorter
+import me.timschneeberger.rootlessjamesdsp.utils.AutoEqSortMode
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getSerializableAs
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.hideKeyboardFrom
 
@@ -24,6 +26,8 @@ class AeqSelectorActivity : BaseActivity() {
     private lateinit var autoEqClient: AutoEqClient
 
     private var isLoading = false
+    private var rawResults: Array<AeqSearchResult> = arrayOf()
+    private var sortMode: AutoEqSortMode = AutoEqSortMode.BEST_RIG
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,6 +81,10 @@ class AeqSelectorActivity : BaseActivity() {
         val initialResults = savedInstanceState
             ?.getSerializableAs<Array<AeqSearchResult>>(STATE_RESULTS)
             ?: arrayOf()
+        rawResults = initialResults
+        sortMode = savedInstanceState?.getString(STATE_SORT_MODE)
+            ?.let { runCatching { AutoEqSortMode.valueOf(it) }.getOrNull() }
+            ?: AutoEqSortMode.BEST_RIG
 
         val isLoadingOld = savedInstanceState?.getBoolean(STATE_IS_LOADING, false) ?: false
         val isPartialOld = savedInstanceState?.getBoolean(STATE_IS_PARTIAL, false) ?: false
@@ -87,7 +95,7 @@ class AeqSelectorActivity : BaseActivity() {
             hideKeyboard()
         }
 
-        val adapter = AutoEqResultAdapter(initialResults)
+        val adapter = AutoEqResultAdapter(AutoEqResultSorter.sort(rawResults, sortMode))
         adapter.onClickListener = ret@ {
             if(it.id == null)
                 return@ret
@@ -110,6 +118,16 @@ class AeqSelectorActivity : BaseActivity() {
         }
 
         binding.profileList.adapter = adapter
+        updateSortChipLabel()
+        binding.sortToggleChip.setOnClickListener {
+            sortMode = if (sortMode == AutoEqSortMode.BEST_RIG) {
+                AutoEqSortMode.ALPHABETICAL
+            } else {
+                AutoEqSortMode.BEST_RIG
+            }
+            updateSortChipLabel()
+            applySort(scrollToTop = true)
+        }
 
         if(isLoadingOld) {
             triggerQuery(binding.searchView.query.toString())
@@ -119,16 +137,32 @@ class AeqSelectorActivity : BaseActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        val adapter = binding.profileList.adapter as AutoEqResultAdapter
         super.onSaveInstanceState(outState.apply
         {
-            putSerializable(STATE_RESULTS, adapter.results)
+            putSerializable(STATE_RESULTS, rawResults)
+            putString(STATE_SORT_MODE, sortMode.name)
             putBoolean(STATE_IS_LOADING, isLoading)
             putBoolean(STATE_IS_PARTIAL, binding.partialResultsCard.isVisible)
         })
     }
 
     @SuppressLint("NotifyDataSetChanged")
+    private fun applySort(scrollToTop: Boolean) {
+        val adapter = binding.profileList.adapter as AutoEqResultAdapter
+        adapter.results = AutoEqResultSorter.sort(rawResults, sortMode)
+        adapter.notifyDataSetChanged()
+        if (scrollToTop && adapter.results.isNotEmpty()) {
+            binding.profileList.scrollToPosition(0)
+        }
+    }
+
+    private fun updateSortChipLabel() {
+        binding.sortToggleChip.setText(
+            if (sortMode == AutoEqSortMode.BEST_RIG) R.string.autoeq_sort_best_rig
+            else R.string.autoeq_sort_az
+        )
+    }
+
     private fun triggerQuery(query: String) {
         isLoading = true
         updateViewStates()
@@ -139,9 +173,8 @@ class AeqSelectorActivity : BaseActivity() {
                 binding.partialResultsCard.bodyText = getString(R.string.autoeq_partial_results_warning, results.size)
                 binding.partialResultsCard.isVisible = isPartial
 
-                val adapter = binding.profileList.adapter as AutoEqResultAdapter
-                adapter.results = results
-                adapter.notifyDataSetChanged()
+                rawResults = results
+                applySort(scrollToTop = true)
 
                 // Replace hint text in empty view
                 binding.emptyViewText.text = getString(R.string.autoeq_no_results)
@@ -176,6 +209,7 @@ class AeqSelectorActivity : BaseActivity() {
 
     companion object {
         private const val STATE_RESULTS = "results"
+        private const val STATE_SORT_MODE = "sortMode"
         private const val STATE_IS_LOADING = "isLoading"
         private const val STATE_IS_PARTIAL = "isPartial"
     }

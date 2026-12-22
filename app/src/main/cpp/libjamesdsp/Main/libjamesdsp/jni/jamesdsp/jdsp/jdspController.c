@@ -424,6 +424,9 @@ void JamesDSPProcess(JamesDSPLib *jdsp, size_t n)
 	// IIR bass boost
 	if (jdsp->bassBoostEnabled)
 		BassBoostProcess(jdsp, n);
+	// Psychoacoustic Virtual Bass (missing-fundamental harmonic synthesis)
+	if (jdsp->virtualBassEnabled)
+		VirtualBassProcess(jdsp, n);
 	// Equalizer
 	if (jdsp->equalizerEnabled)
 		MultimodalEqualizerProcess(jdsp, n);
@@ -433,6 +436,9 @@ void JamesDSPProcess(JamesDSPLib *jdsp, size_t n)
 	// Native 64-bit biquad Parametric EQ
 	if (jdsp->peqEnabled)
 		ParametricEqProcess(jdsp, n);
+	// Independent per-ear Hearing Match (asymmetric 5-band Vicanek PEQ)
+	if (jdsp->hearingMatchEnabled)
+		HearingMatchProcess(jdsp, n);
 	// Convolver
 	if (jdsp->convolverEnabled)
 		if (jdsp->conv.process)
@@ -1174,6 +1180,7 @@ void JamesDSPInit(JamesDSPLib *jdsp, int n, float sample_rate)
 	CompressorDisable(jdsp);
 	BassBoostConstructor(jdsp);
 	BassBoostDisable(jdsp);
+	VirtualBassConstructor(jdsp);
 	ReverbDisable(jdsp);
 	StereoEnhancementConstructor(jdsp);
 	StereoEnhancementDisable(jdsp);
@@ -1189,6 +1196,7 @@ void JamesDSPInit(JamesDSPLib *jdsp, int n, float sample_rate)
 	MultimodalEqualizerConstructor(jdsp);
 	MultimodalEqualizerDisable(jdsp);
 	ParametricEqConstructor(jdsp);
+	HearingMatchConstructor(jdsp);
 	DynamicLoudnessConstructor(jdsp);
 	EarSafetyConstructor(jdsp);
 	// Init binary blobs, random number generator
@@ -1293,6 +1301,8 @@ void JamesDSPSetSampleRate(JamesDSPLib *jdsp, float new_sample_rate, int forceRe
 		JamesDSPRefreshBlob(jdsp, jdsp->fs);
 	JLimiterSetCoefficients(jdsp, jdsp->limiter.thresholdDb, jdsp->limiter.releaseMs);
 	EarSafetyRefresh(jdsp);
+	VirtualBassRefresh(jdsp);
+	HearingMatchRefresh(jdsp);
 	if (forceRefresh)
 	{
 		BassBoostSetParam(jdsp, jdsp->dbb.maxGain);

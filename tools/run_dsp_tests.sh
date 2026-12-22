@@ -143,6 +143,12 @@ int main() {
     VacuumTubeEnable(&jdsp);
     BassBoostSetParam(&jdsp, 4.0f);
     BassBoostEnable(&jdsp);
+    VirtualBassSetParams(&jdsp, 0.5f, 85.0f);
+    VirtualBassEnable(&jdsp);
+    float hmL[HEARING_MATCH_BANDS] = {0.0f, 1.5f, 2.0f, 4.5f, 1.0f};
+    float hmR[HEARING_MATCH_BANDS] = {0.5f, 0.0f, 1.0f, 0.0f, 2.5f};
+    HearingMatchSetParams(&jdsp, 0.75f, hmL, hmR);
+    HearingMatchEnable(&jdsp);
     EarSafetySetParams(&jdsp, 1, 1, 100.0, 82.0);
     EarSafetyEnable(&jdsp);
 

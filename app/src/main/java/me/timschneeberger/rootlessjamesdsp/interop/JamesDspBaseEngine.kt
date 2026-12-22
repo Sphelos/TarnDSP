@@ -89,6 +89,9 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             cache.select(Constants.PREF_BASS)
             val bassEnabled = cache.get(R.string.key_bass_enable, false)
             val bassMaxGain = cache.get(R.string.key_bass_max_gain, 5f)
+            val virtualBassEnabled = cache.get(R.string.key_bass_virtual_enable, false)
+            val virtualBassStrength = cache.get(R.string.key_bass_virtual_strength, 25f)
+            val virtualBassCutoff = cache.get(R.string.key_bass_virtual_cutoff, 85f)
 
             cache.select(Constants.PREF_EQ)
             val eqEnabled = cache.get(R.string.key_eq_enable, false)
@@ -104,6 +107,10 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             val peqEnabled = cache.get(R.string.key_peq_enable, false)
             val peqBandsStr = cache.get(R.string.key_peq_bands, Constants.DEFAULT_PEQ)
             val peqPreamp = cache.get(R.string.key_peq_preamp, 0f)
+            val hmEnabled = cache.get(R.string.key_hearing_match_enable, false)
+            val hmStrength = cache.get(R.string.key_hearing_match_strength, 50f)
+            val hmLeftStr = cache.get(R.string.key_hearing_match_left_db, "0,0,0,0,0")
+            val hmRightStr = cache.get(R.string.key_hearing_match_right_db, "0,0,0,0,0")
 
             cache.select(Constants.PREF_REVERB)
             val reverbEnabled = cache.get(R.string.key_reverb_enable, false)
@@ -151,17 +158,34 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                         earSafetyCeilingDba,
                     )
                     Constants.PREF_COMPANDER -> setCompander(compEnabled, compTimeConst, compGranularity, compTfTransforms, compResponse)
-                    Constants.PREF_BASS -> setBassBoost(bassEnabled, bassMaxGain)
+                    Constants.PREF_BASS -> {
+                        val classicOk = setBassBoost(bassEnabled && bassMaxGain > 0.05f, bassMaxGain)
+                        val vbOk = setVirtualBass(
+                            bassEnabled && virtualBassEnabled,
+                            (virtualBassStrength / 100f).coerceIn(0f, 1f),
+                            virtualBassCutoff.coerceIn(60f, 110f),
+                        )
+                        classicOk and vbOk
+                    }
                     Constants.PREF_EQ -> setMultiEqualizer(eqEnabled, eqFilterType, eqInterpolationMode, eqBands)
                     Constants.PREF_GEQ -> if (supportsNativeParametricEq()) {
                         setGraphicEq(geqEnabled, geqBands)
                     } else {
                         setGraphicEqCombined(geqEnabled, geqBands, peqEnabled, peqBandsStr, peqPreamp)
                     }
-                    Constants.PREF_PEQ -> if (supportsNativeParametricEq()) {
-                        setParametricEq(peqEnabled, peqBandsStr, peqPreamp)
-                    } else {
-                        setGraphicEqCombined(geqEnabled, geqBands, peqEnabled, peqBandsStr, peqPreamp)
+                    Constants.PREF_PEQ -> {
+                        val peqOk = if (supportsNativeParametricEq()) {
+                            setParametricEq(peqEnabled, peqBandsStr, peqPreamp)
+                        } else {
+                            setGraphicEqCombined(geqEnabled, geqBands, peqEnabled, peqBandsStr, peqPreamp)
+                        }
+                        val hmOk = setHearingMatch(
+                            peqEnabled && hmEnabled,
+                            (hmStrength / 100f).coerceIn(0f, 1f),
+                            parseHearingMatchOffsets(hmLeftStr),
+                            parseHearingMatchOffsets(hmRightStr),
+                        )
+                        peqOk and hmOk
                     }
                     Constants.PREF_REVERB -> setReverb(reverbEnabled, reverbPreset)
                     Constants.PREF_STEREOWIDE -> setStereoEnhancement(swEnabled, swMode)
@@ -473,6 +497,8 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
     abstract fun setCrossfeed(enable: Boolean, mode: Int): Boolean
     abstract fun setCrossfeedCustom(enable: Boolean, fcut: Int, feed: Int): Boolean
     abstract fun setBassBoost(enable: Boolean, maxGain: Float): Boolean
+    open fun setVirtualBass(enable: Boolean, strength: Float, cutoffHz: Float): Boolean = true
+    open fun setHearingMatch(enable: Boolean, strength: Float, leftDb: FloatArray, rightDb: FloatArray): Boolean = true
     abstract fun setStereoEnhancement(enable: Boolean, level: Float): Boolean
     abstract fun setVacuumTube(enable: Boolean, level: Float): Boolean
 
@@ -520,5 +546,17 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
     companion object {
         private val dfMergeFreq = java.text.DecimalFormat("0.00", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ENGLISH))
         private val dfMergeGain = java.text.DecimalFormat("0.000000", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ENGLISH))
+
+        fun parseHearingMatchOffsets(raw: String?): FloatArray {
+            val out = FloatArray(5)
+            if (raw.isNullOrBlank()) return out
+            raw.split(',').forEachIndexed { idx, token ->
+                if (idx < out.size) {
+                    val v = token.trim().toFloatOrNull() ?: 0f
+                    out[idx] = if (v.isFinite()) v.coerceIn(0f, 8f) else 0f
+                }
+            }
+            return out
+        }
     }
 }

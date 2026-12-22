@@ -17,6 +17,8 @@
  *  22.   Extreme inputs, subnormals/denormals (1e-38f), extreme PEQ gains/Qs & rapid SR/parameter sweeps
  *  23.   Modern 8-line Hadamard FDN Reverb (presets 19 & 20 across 44.1/48/96 kHz + lazy alloc/switch)
  *  24.   Binaural Externalization (crossfeed mode 6 across 44.1/48/96 kHz + diffuse tail + mode 0..6 switch)
+ *  25.   Psychoacoustic Virtual Bass (40 Hz -> 80/120 Hz ADAA-1 harmonics, 0% bit-exact passthrough, NaN recovery)
+ *  26.   Per-Ear Hearing Match (asymmetric L/R +6 dB @ 4 kHz, 0% unity, >8 dB clamp + makeup headroom)
  */
 
 #include <math.h>
@@ -1123,10 +1125,146 @@ int main(void) {
         if (!ok) failures++;
     }
 
+    /* 25. Psychoacoustic Virtual Bass (40 Hz -> 80/120 Hz harmonics, 0% passthrough, NaN recovery) */
+    {
+        JamesDSPLib *vjdspPtr = (JamesDSPLib *)calloc(1, sizeof(JamesDSPLib));
+        JamesDSPInit(vjdspPtr, BLOCK, (float)SR);
+        JLimiterSetTruePeak(vjdspPtr, 0);
+        JLimiterSetCoefficients(vjdspPtr, 0.0, 40.0);
+
+        gen_sine(inL, inR, TOTAL_FRAMES, 40.0, 0.5);
+
+        // 25a. 0% strength must be bit-identical passthrough
+        VirtualBassSetParams(vjdspPtr, 0.0f, 85.0f);
+        VirtualBassEnable(vjdspPtr);
+        run_dsp(vjdspPtr, inL, inR, outL, outR);
+        double maxPassthroughDiff = 0.0;
+        for (int i = 0; i < TOTAL_FRAMES; i++) {
+            double dL = fabs((double)outL[i] - (double)inL[i]);
+            double dR = fabs((double)outR[i] - (double)inR[i]);
+            if (dL > maxPassthroughDiff) maxPassthroughDiff = dL;
+            if (dR > maxPassthroughDiff) maxPassthroughDiff = dR;
+        }
+
+        // 25b. 50% strength @ 85 Hz cutoff generates clean 80 Hz & 120 Hz harmonics
+        VirtualBassSetParams(vjdspPtr, 0.5f, 85.0f);
+        VirtualBassEnable(vjdspPtr);
+        run_dsp(vjdspPtr, inL, inR, outL, outR);
+        Stats stVb = measure(outL, outR, TOTAL_FRAMES, BLOCK * 4);
+        double h2Dry = goertzel_mag(inL, BLOCK * 4, BLOCK * 6, 80.0);
+        double h3Dry = goertzel_mag(inL, BLOCK * 4, BLOCK * 6, 120.0);
+        double h2Wet = goertzel_mag(outL, BLOCK * 4, BLOCK * 6, 80.0);
+        double h3Wet = goertzel_mag(outL, BLOCK * 4, BLOCK * 6, 120.0);
+
+        // 25c. NaN / Inf poison recovery
+        float poisonL[BLOCK], poisonR[BLOCK];
+        for (int i = 0; i < BLOCK; i++) {
+            poisonL[i] = (i % 3 == 0) ? (float)NAN : ((i % 3 == 1) ? (float)INFINITY : 0.3f);
+            poisonR[i] = (i % 3 == 0) ? -(float)INFINITY : ((i % 3 == 1) ? (float)NAN : -0.3f);
+        }
+        vjdspPtr->processFloatDeinterleaved(vjdspPtr, poisonL, poisonR, outL, outR, BLOCK);
+        run_dsp(vjdspPtr, inL, inR, outL, outR);
+        Stats stRec = measure(outL, outR, TOTAL_FRAMES, BLOCK * 3);
+
+        // 25d. Silent passage stays silent (noise gate floor -55 dBFS)
+        memset(inL, 0, TOTAL_FRAMES * sizeof(float));
+        memset(inR, 0, TOTAL_FRAMES * sizeof(float));
+        for (int i = 0; i < TOTAL_FRAMES; i++) {
+            inL[i] = 1e-4f * (float)sin(2.0 * M_PI * 40.0 * (double)i / (double)SR);
+            inR[i] = inL[i];
+        }
+        run_dsp(vjdspPtr, inL, inR, outL, outR);
+        run_dsp(vjdspPtr, inL, inR, outL, outR);
+        double h2Quiet = goertzel_mag(outL, BLOCK * 4, BLOCK * 6, 80.0);
+
+        VirtualBassDisable(vjdspPtr);
+        JamesDSPFree(vjdspPtr);
+        free(vjdspPtr);
+
+        int ok = (maxPassthroughDiff == 0.0 &&
+                  stVb.nonFinite == 0 && stVb.peakL <= 1.0 && stVb.peakR <= 1.0 &&
+                  h2Wet > h2Dry + 0.01 && h3Wet > h3Dry + 0.003 &&
+                  stRec.nonFinite == 0 && stRec.rmsL > 0.25 &&
+                  h2Quiet < 1e-5);
+        printf("[%s] %-24s pass=%.1e h2=%.4f(dry %.4f) h3=%.4f(dry %.4f) pk=%.3f nanRec=%d quietH2=%.1e\n",
+               ok ? "PASS" : "FAIL", "virtual_bass_harmonics",
+               maxPassthroughDiff, h2Wet, h2Dry, h3Wet, h3Dry, stVb.peakL,
+               (stRec.nonFinite == 0 && stRec.rmsL > 0.25), h2Quiet);
+        if (!ok) failures++;
+    }
+
+    /* 26. Per-Ear Hearing Match (asymmetric L/R +6 dB @ 4 kHz, 0% unity, >8 dB clamp + makeup) */
+    {
+        JamesDSPLib *hjdspPtr = (JamesDSPLib *)calloc(1, sizeof(JamesDSPLib));
+        JamesDSPInit(hjdspPtr, BLOCK, (float)SR);
+        JLimiterSetTruePeak(hjdspPtr, 0);
+        JLimiterSetCoefficients(hjdspPtr, 0.0, 40.0);
+
+        float leftDb[HEARING_MATCH_BANDS] = {0.0f, 0.0f, 0.0f, 6.0f, 0.0f};
+        float rightDb[HEARING_MATCH_BANDS] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+
+        // 26a. 0% strength must be bit-identical passthrough
+        gen_sine(inL, inR, TOTAL_FRAMES, 4000.0, 0.5);
+        HearingMatchSetParams(hjdspPtr, 0.0f, leftDb, rightDb);
+        HearingMatchEnable(hjdspPtr);
+        run_dsp(hjdspPtr, inL, inR, outL, outR);
+        double maxUnityDiff = 0.0;
+        for (int i = 0; i < TOTAL_FRAMES; i++) {
+            double dL = fabs((double)outL[i] - (double)inL[i]);
+            double dR = fabs((double)outR[i] - (double)inR[i]);
+            if (dL > maxUnityDiff) maxUnityDiff = dL;
+            if (dR > maxUnityDiff) maxUnityDiff = dR;
+        }
+
+        // 26b. L-only +6 dB @ 4 kHz boosts L relative to R by ~6 dB with makeup headroom
+        HearingMatchSetParams(hjdspPtr, 1.0f, leftDb, rightDb);
+        double makeup6 = hjdspPtr->hearingMatch.makeupGain;
+        run_dsp(hjdspPtr, inL, inR, outL, outR);
+        Stats st4k = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+        double diff4kDb = 20.0 * log10((st4k.rmsL + 1e-12) / (st4k.rmsR + 1e-12));
+        double expectedMakeup = pow(10.0, -6.0 / 20.0);
+
+        // 26c. Clamping >8 dB safely (20 dB request -> strictly clamped to 8 dB + -8 dB makeup)
+        float hotL[HEARING_MATCH_BANDS] = {0.0f, 0.0f, 0.0f, 20.0f, 0.0f};
+        HearingMatchSetParams(hjdspPtr, 1.0f, hotL, rightDb);
+        double makeup8 = hjdspPtr->hearingMatch.makeupGain;
+        run_dsp(hjdspPtr, inL, inR, outL, outR);
+        Stats stClamp = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+        double diffClampDb = 20.0 * log10((stClamp.rmsL + 1e-12) / (stClamp.rmsR + 1e-12));
+        double expectedClampMakeup = pow(10.0, -8.0 / 20.0);
+
+        // 26d. NaN / Inf poison recovery
+        float poisonL[BLOCK], poisonR[BLOCK];
+        for (int i = 0; i < BLOCK; i++) {
+            poisonL[i] = (i & 1) ? (float)NAN : (float)INFINITY;
+            poisonR[i] = (i & 1) ? -(float)INFINITY : (float)NAN;
+        }
+        hjdspPtr->processFloatDeinterleaved(hjdspPtr, poisonL, poisonR, outL, outR, BLOCK);
+        run_dsp(hjdspPtr, inL, inR, outL, outR);
+        Stats stRec = measure(outL, outR, TOTAL_FRAMES, BLOCK * 2);
+
+        HearingMatchDisable(hjdspPtr);
+        JamesDSPFree(hjdspPtr);
+        free(hjdspPtr);
+
+        int ok = (maxUnityDiff == 0.0 &&
+                  st4k.nonFinite == 0 && st4k.peakL <= 0.55 && st4k.peakR <= 0.30 &&
+                  fabs(diff4kDb - 6.0) < 0.3 &&
+                  fabs(makeup6 - expectedMakeup) < 1e-4 &&
+                  stClamp.nonFinite == 0 && fabs(diffClampDb - 8.0) < 0.3 &&
+                  fabs(makeup8 - expectedClampMakeup) < 1e-4 &&
+                  stRec.nonFinite == 0 && stRec.rmsL > 0.20);
+        printf("[%s] %-24s unity=%.1e d4k=%.2fdB clamp=%.2fdB pkL=%.3f pkR=%.3f nanRec=%d\n",
+               ok ? "PASS" : "FAIL", "hearing_match_asymmetric",
+               maxUnityDiff, diff4kDb, diffClampDb, st4k.peakL, st4k.peakR,
+               (stRec.nonFinite == 0 && stRec.rmsL > 0.20));
+        if (!ok) failures++;
+    }
+
     free(ir);
     JamesDSPFree(&jdsp);
     JamesDSPGlobalMemoryDeallocation();
     free(inL); free(inR); free(outL); free(outR);
-    printf("DSP regression summary: %d failures (24 tests)\n", failures);
+    printf("DSP regression summary: %d failures (26 tests)\n", failures);
     return failures ? 1 : 0;
 }

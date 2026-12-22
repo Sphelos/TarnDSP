@@ -13,5 +13,30 @@
             android:dialogTitle="@string/peq_bands"
             android:title="@string/peq_bands"
             app:iconSpaceReserved="false"/>
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_hearing_match_enable"
+            android:title="@string/hearing_match_enable"
+            android:summary="@string/hearing_match_summary"
+            android:defaultValue="false"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
+            android:key="@string/key_hearing_match_strength"
+            android:title="@string/hearing_match_strength"
+            android:defaultValue="50"
+            app:minValue="0"
+            app:maxValue="100"
+            app:precision="0"
+            app:unit="%"
+            app:allowDividerAbove="false"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"/>
+        <Preference
+            android:key="@string/key_hearing_match_calibrate"
+            android:title="@string/hearing_match_calibrate_title"
+            android:summary="@string/hearing_match_not_calibrated"
+            app:allowDividerAbove="false"
+            app:iconSpaceReserved="false" />
     </me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup>
 </PreferenceScreen>
