@@ -27,6 +27,9 @@ object SharedPrefsXmlImporter {
             try {
                 setFeature("http://xml.org/sax/features/external-parameter-entities", false)
             } catch (_: Exception) {}
+            try {
+                setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+            } catch (_: Exception) {}
             isXIncludeAware = false
             isExpandEntityReferences = false
         }

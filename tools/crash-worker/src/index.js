@@ -61,10 +61,12 @@ const FEEDBACK_CATEGORIES = new Set([
 
 const PII_PATTERNS = [
   [/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "<redacted-email>"],
-  [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "<redacted-ip>"],
   [/\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g, "<redacted-mac>"],
+  [/(?<![A-Za-z0-9_:])(?:(?:(?:[0-9A-Fa-f]{1,4}:){1,4}:|::(?:[fF]{4}(?::0{1,4})?:)?)(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,5}(?::[0-9A-Fa-f]{1,4}){1,2}|(?:[0-9A-Fa-f]{1,4}:){1,4}(?::[0-9A-Fa-f]{1,4}){1,3}|(?:[0-9A-Fa-f]{1,4}:){1,3}(?::[0-9A-Fa-f]{1,4}){1,4}|(?:[0-9A-Fa-f]{1,4}:){1,2}(?::[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(?::[0-9A-Fa-f]{1,4}){1,6}|:(?::[0-9A-Fa-f]{1,4}){1,7}|(?:[0-9A-Fa-f]{1,4}:){1,7}:)(?![A-Za-z0-9_:])/g, "<redacted-ip>"],
+  [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "<redacted-ip>"],
   [/\/(?:home|Users|storage\/emulated\/\d+|sdcard|data\/(?:user\/\d+|data))\/[^\s:,)"']+/g, "<redacted-path>"],
   [/\b(?:bearer|token|secret|apikey|api_key|password)\s*[:=]\s*[^\s,;"']+/gi, "<redacted-secret>"],
+  [/\bBearer\s+[A-Za-z0-9._\-~+/]+=*/gi, "<redacted-secret>"],
   [/\b(?:gh[po]|github_pat)_[A-Za-z0-9_]+\b/g, "<redacted-token>"],
 ];
 

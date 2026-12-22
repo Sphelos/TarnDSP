@@ -17,6 +17,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.un
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ensureIsDirectory
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ensureIsFile
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
+import me.timschneeberger.rootlessjamesdsp.utils.storage.SharedPrefsXmlImporter
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
@@ -214,11 +215,8 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
 
         store(profile)
 
-        // Clear old current files
-        getPrefsDirectory().listFiles()
-            ?.filter { it.name.startsWith("dsp_") }
-            ?.filter { it.extension == "xml" }
-            ?.forEach { it.delete() }
+        // Clear old current files and in-memory SharedPreferences cache
+        SharedPrefsXmlImporter.clearDspPrefs(context)
     }
 
     private fun store(profile: Profile) {
@@ -248,10 +246,6 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
 
     private fun getProfileDirectory(id: String?): File {
         return File(context.applicationInfo.dataDir + "/files/profiles", (id ?: ""))
-    }
-
-    private fun getPrefsDirectory(): File {
-        return File(context.applicationInfo.dataDir, "shared_prefs")
     }
 
     override fun onReceive(context: Context?, intent: Intent?) {

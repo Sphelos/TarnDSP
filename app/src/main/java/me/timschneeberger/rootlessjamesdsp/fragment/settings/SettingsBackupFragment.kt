@@ -128,9 +128,11 @@ class SettingsBackupFragment : SettingsBaseFragment() {
         val checks = listOf(
             Constants.PREF_CONVOLVER to R.string.key_convolver_enable,
             Constants.PREF_PEQ to R.string.key_peq_enable,
+            Constants.PREF_PEQ to R.string.key_hearing_match_enable,
             Constants.PREF_LOUDNESS to R.string.key_loudness_enable,
             Constants.PREF_EAR_SAFETY to R.string.key_earsafety_enable,
             Constants.PREF_BASS to R.string.key_bass_enable,
+            Constants.PREF_BASS to R.string.key_bass_virtual_enable,
             Constants.PREF_REVERB to R.string.key_reverb_enable,
             Constants.PREF_CROSSFEED to R.string.key_crossfeed_enable,
             Constants.PREF_EQ to R.string.key_eq_enable,

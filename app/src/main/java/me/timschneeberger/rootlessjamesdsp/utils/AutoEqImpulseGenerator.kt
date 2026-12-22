@@ -2,6 +2,7 @@ package me.timschneeberger.rootlessjamesdsp.utils
 
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -335,7 +336,17 @@ object AutoEqImpulseGenerator {
             .take(80)
 
         val outFile = File(convolverDir, "$safeName.wav")
-        writeFloat32MonoWav(outFile, ir, sampleRate)
+        val tmpFile = File(convolverDir, "$safeName.wav.tmp")
+        try {
+            writeFloat32MonoWav(tmpFile, ir, sampleRate)
+            if (!tmpFile.renameTo(outFile)) {
+                throw IOException("Failed to move temporary WAV into place: ${outFile.name}")
+            }
+        } finally {
+            if (tmpFile.exists()) {
+                tmpFile.delete()
+            }
+        }
         return outFile
     }
 

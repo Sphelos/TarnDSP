@@ -916,6 +916,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         }
     }
 
+    private fun setLiveIdleGated(gated: Boolean) {
+        if (liveIdleGated != gated) {
+            liveIdleGated = gated
+            sendLocalBroadcast(Intent(Constants.ACTION_IDLE_STATE_CHANGED))
+        }
+    }
+
     private fun signalAudioThread() {
         idleLock.withLock {
             idleCondition.signalAll()
@@ -1054,7 +1061,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         activeRecorder = recorder
                         silentFramesAccum = 0
                         silenceGated = false
-                        liveIdleGated = recorder == null
+                        setLiveIdleGated(recorder == null)
                         Timber.d("Recorder recreated (active=${recorder != null})")
                     }
 
@@ -1067,7 +1074,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                             track.flush()
                             track.stop()
                         }
-                        liveIdleGated = true
+                        setLiveIdleGated(true)
                         livePeakLeftDb = -96f
                         livePeakRightDb = -96f
                         liveClipping = false
@@ -1098,7 +1105,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         silentFramesAccum = 0
                         silenceGated = false
                         val wasActive = !liveIdleGated
-                        liveIdleGated = true
+                        setLiveIdleGated(true)
                         livePeakLeftDb = -96f
                         livePeakRightDb = -96f
                         liveClipping = false
@@ -1157,7 +1164,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         if (silentFramesAccum >= silenceGateFramesThreshold) {
                             if (!silenceGated) {
                                 silenceGated = true
-                                liveIdleGated = true
+                                setLiveIdleGated(true)
                                 livePeakLeftDb = -96f
                                 livePeakRightDb = -96f
                                 liveClipping = false
@@ -1177,7 +1184,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         val wasIdle = liveIdleGated
                         silentFramesAccum = 0
                         silenceGated = false
-                        liveIdleGated = false
+                        setLiveIdleGated(false)
                         if (wasIdle) {
                             frameProcessor.requestFadeIn()
                             if (notifLiveMonitor && isScreenInteractive) {
@@ -1223,12 +1230,16 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 Timber.e(e)
                 stopSelf()
             } finally {
-                liveIdleGated = true
-                livePeakLeftDb = -96f
-                livePeakRightDb = -96f
-                liveClipping = false
-                activeRecorder = null
-                activeTrack = null
+                val self = Thread.currentThread()
+                val isCurrentThread = recorderThread === self
+                if (isCurrentThread) {
+                    setLiveIdleGated(true)
+                    livePeakLeftDb = -96f
+                    livePeakRightDb = -96f
+                    liveClipping = false
+                    activeRecorder = null
+                    activeTrack = null
+                }
                 // Clean up recorder and track
                 try {
                     if(recorder != null && recorder!!.state != AudioRecord.STATE_UNINITIALIZED) {
@@ -1244,10 +1255,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 try { track.removeOnRoutingChangedListener(mediaProjectionRoutingListener) } catch (_: Exception) {}
                 try { recorder?.release() } catch (_: Exception) {}
                 track.release()
-                if (!isProcessorDisposing) {
+                if (!isProcessorDisposing && recorderThread === self) {
                     recorderThread = null
                     mainHandler.post {
-                        if (!isServiceDisposing) stopSelf()
+                        if (!isServiceDisposing && recorderThread == null) stopSelf()
                     }
                 }
             }
@@ -1409,9 +1420,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             fun releasePipe() {
                 try { inStream?.close() } catch (_: Exception) {}
                 try { readFd?.close() } catch (_: Exception) {}
+                if (activeSubmixReadFd === readFd) {
+                    activeSubmixReadFd = null
+                }
                 inStream = null
                 readFd = null
-                activeSubmixReadFd = null
             }
 
             try {
@@ -1473,7 +1486,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                                 track.pause()
                                 track.flush()
                             }
-                            liveIdleGated = true
+                            setLiveIdleGated(true)
                         }
                         try { Thread.sleep(250) } catch (_: InterruptedException) { break }
                         continue
@@ -1489,7 +1502,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                             track.pause()
                             track.flush()
                         }
-                        liveIdleGated = true
+                        setLiveIdleGated(true)
                         livePeakLeftDb = -96f
                         livePeakRightDb = -96f
                         liveLimiterGrDb = 0f
@@ -1543,7 +1556,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                                 track.pause()
                                 track.flush()
                             }
-                            liveIdleGated = true
+                            setLiveIdleGated(true)
                             livePeakLeftDb = -96f
                             livePeakRightDb = -96f
                             liveLimiterGrDb = 0f
@@ -1643,7 +1656,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         if (silentFramesAccum >= silenceGateFramesThreshold) {
                             if (!silenceGated) {
                                 silenceGated = true
-                                liveIdleGated = true
+                                setLiveIdleGated(true)
                                 livePeakLeftDb = -96f
                                 livePeakRightDb = -96f
                                 liveLimiterGrDb = 0f
@@ -1669,7 +1682,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         val wasIdle = liveIdleGated
                         silentFramesAccum = 0
                         silenceGated = false
-                        liveIdleGated = false
+                        setLiveIdleGated(false)
                         if (wasIdle) {
                             frameProcessor.requestFadeIn()
                             if (notifLiveMonitor && isScreenInteractive) {
@@ -1710,24 +1723,28 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 Timber.e(e, "Exception in Submix recorderThread")
                 mainHandler.post { stopSelf() }
             } finally {
-                liveIdleGated = true
-                livePeakLeftDb = -96f
-                livePeakRightDb = -96f
-                liveLimiterGrDb = 0f
-                liveClipping = false
+                val self = Thread.currentThread()
+                val isCurrentThread = recorderThread === self
                 releasePipe()
-                submixClient?.stopCapture()
-                activeTrack = null
+                if (isCurrentThread) {
+                    setLiveIdleGated(true)
+                    livePeakLeftDb = -96f
+                    livePeakRightDb = -96f
+                    liveLimiterGrDb = 0f
+                    liveClipping = false
+                    submixClient?.stopCapture()
+                    activeTrack = null
+                }
                 track?.let { t ->
                     try {
                         if (t.state != AudioTrack.STATE_UNINITIALIZED) t.stop()
                     } catch (_: Exception) {}
                     try { t.release() } catch (_: Exception) {}
                 }
-                if (!isProcessorDisposing) {
+                if (!isProcessorDisposing && recorderThread === self) {
                     recorderThread = null
                     mainHandler.post {
-                        if (!isServiceDisposing) stopSelf()
+                        if (!isServiceDisposing && recorderThread == null) stopSelf()
                     }
                 }
             }

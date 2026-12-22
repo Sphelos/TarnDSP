@@ -29,6 +29,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.se
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import timber.log.Timber
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -51,7 +52,10 @@ class HearingMatchDialogFragment : DialogFragment() {
     private lateinit var contentContainer: LinearLayout
     private var toneThread: Thread? = null
     @Volatile
-    private var toneRunning = false
+    private var toneRunningToken: AtomicBoolean? = null
+    @Volatile
+    private var activeTrack: AudioTrack? = null
+    private var hasPaused = false
     @Volatile
     private var activeFreqHz = BAND_FREQS_HZ[0]
     @Volatile
@@ -60,6 +64,17 @@ class HearingMatchDialogFragment : DialogFragment() {
     private var activeTargetAmp = dbToAmp(MIN_DB)
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        if (savedInstanceState != null) {
+            step = savedInstanceState.getInt(STATE_STEP, -1).coerceIn(-1, TOTAL_STEPS)
+            currentDb = savedInstanceState.getFloat(STATE_CURRENT_DB, MIN_DB).coerceIn(MIN_DB, MAX_DB)
+            val vals = savedInstanceState.getFloatArray(STATE_THRESHOLDS_VAL)
+            val set = savedInstanceState.getBooleanArray(STATE_THRESHOLDS_SET)
+            if (vals != null && set != null && vals.size == TOTAL_STEPS && set.size == TOTAL_STEPS) {
+                for (i in 0 until TOTAL_STEPS) {
+                    thresholdsDb[i] = if (set[i]) vals[i].coerceIn(MIN_DB, MAX_DB) else null
+                }
+            }
+        }
         val ctx = requireContext()
         contentContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -79,14 +94,26 @@ class HearingMatchDialogFragment : DialogFragment() {
             .create()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_STEP, step)
+        outState.putFloat(STATE_CURRENT_DB, currentDb)
+        outState.putFloatArray(STATE_THRESHOLDS_VAL, FloatArray(TOTAL_STEPS) { thresholdsDb[it] ?: 0f })
+        outState.putBooleanArray(STATE_THRESHOLDS_SET, BooleanArray(TOTAL_STEPS) { thresholdsDb[it] != null })
+    }
+
     override fun onResume() {
         super.onResume()
-        if (step < 0 && ::contentContainer.isInitialized) {
-            renderStep()
+        if (hasPaused) {
+            hasPaused = false
+            if (step < 0 && ::contentContainer.isInitialized) {
+                renderStep()
+            }
         }
     }
 
     override fun onPause() {
+        hasPaused = true
         stopToneEngine()
         super.onPause()
     }
@@ -471,7 +498,8 @@ class HearingMatchDialogFragment : DialogFragment() {
 
     private fun startToneEngine() {
         stopToneEngine()
-        toneRunning = true
+        val running = AtomicBoolean(true)
+        toneRunningToken = running
         val thread = Thread({
             var track: AudioTrack? = null
             try {
@@ -499,6 +527,8 @@ class HearingMatchDialogFragment : DialogFragment() {
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
 
+                activeTrack = track
+                if (!running.get()) return@Thread
                 track.play()
 
                 val pcm = FloatArray(CHUNK_FRAMES * 2)
@@ -507,7 +537,7 @@ class HearingMatchDialogFragment : DialogFragment() {
                 var curAmp = 0.0f
                 val maxSafeAmp = dbToAmp(MAX_DB)
 
-                while (toneRunning) {
+                while (running.get()) {
                     val freq = activeFreqHz.toDouble()
                     val isRight = activeIsRightEar
                     val targetAmp = activeTargetAmp.coerceIn(0f, maxSafeAmp)
@@ -539,24 +569,27 @@ class HearingMatchDialogFragment : DialogFragment() {
                         if (cycleSample >= PULSE_CYCLE_SAMPLES) cycleSample = 0
                     }
 
-                    if (!toneRunning) break
+                    if (!running.get()) break
                     track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
                 }
             } catch (ex: Throwable) {
-                Timber.w(ex, "HearingMatch tone playback stopped/unavailable")
-                activity?.runOnUiThread {
-                    context?.toast(R.string.hearing_match_audio_unavailable, false)
+                if (running.get()) {
+                    Timber.w(ex, "HearingMatch tone playback stopped/unavailable")
+                    activity?.runOnUiThread {
+                        context?.toast(R.string.hearing_match_audio_unavailable, false)
+                    }
                 }
             } finally {
-                try {
+                if (activeTrack === track) {
+                    activeTrack = null
+                }
+                runCatching {
                     track?.pause()
                     track?.flush()
                     track?.stop()
-                } catch (_: Throwable) {
                 }
-                try {
+                runCatching {
                     track?.release()
-                } catch (_: Throwable) {
                 }
             }
         }, "HearingMatchTone")
@@ -565,13 +598,21 @@ class HearingMatchDialogFragment : DialogFragment() {
     }
 
     private fun stopToneEngine() {
-        toneRunning = false
+        toneRunningToken?.set(false)
+        toneRunningToken = null
+        val trackToStop = activeTrack
+        runCatching {
+            trackToStop?.pause()
+            trackToStop?.flush()
+            trackToStop?.stop()
+        }
         val t = toneThread
         toneThread = null
         if (t != null && t.isAlive) {
             try {
                 t.join(300L)
             } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
             }
         }
     }
@@ -580,6 +621,10 @@ class HearingMatchDialogFragment : DialogFragment() {
         const val REQUEST_KEY = "hearing_match_result"
         const val EXTRA_LEFT_DB = "left_db"
         const val EXTRA_RIGHT_DB = "right_db"
+        private const val STATE_STEP = "hm_step"
+        private const val STATE_CURRENT_DB = "hm_current_db"
+        private const val STATE_THRESHOLDS_VAL = "hm_thresholds_val"
+        private const val STATE_THRESHOLDS_SET = "hm_thresholds_set"
 
         val BAND_FREQS_HZ = floatArrayOf(250f, 1000f, 2000f, 4000f, 8000f)
         val BAND_LABELS = arrayOf("250 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz")

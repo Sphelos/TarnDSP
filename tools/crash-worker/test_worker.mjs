@@ -145,7 +145,7 @@ const feedbackPayload = {
   appVersion: "0.7.0",
   versionCode: 59,
   category: "Bug / Glitch",
-  message: "Great sound. Contact user@example.com at 203.0.113.44, bt AA:BB:CC:DD:EE:FF, see /home/alex/preset.json, /data/user/0/com.app/files/a, /sdcard/Download/x.wav, token=secret123",
+  message: "Great sound. Contact user@example.com at 203.0.113.44, ipv6 2001:db8::1 fe80::1ff:fe23:4567:890a ::ffff:203.0.113.9, keep std::vector 12:34:56, bt AA:BB:CC:DD:EE:FF, Bearer eyJhbGciOiJIUzI1NiJ9.abc-def_123/456+789==, see /home/alex/preset.json, /data/user/0/com.app/files/a, /sdcard/Download/x.wav, token=secret123",
   deviceInfo: {
     androidSdk: 36,
     androidRelease: "16",
@@ -165,8 +165,14 @@ assert.equal(feedbackIndex.length, 200);
 assert.equal(feedbackIndex[0].category, "Bug / Glitch");
 assert.ok(feedbackIndex[0].message.includes("<redacted-email>"));
 assert.ok(feedbackIndex[0].message.includes("<redacted-ip>"));
+assert.ok(!feedbackIndex[0].message.includes("2001:db8::1"));
+assert.ok(!feedbackIndex[0].message.includes("fe80::1ff:fe23:4567:890a"));
+assert.ok(!feedbackIndex[0].message.includes("::ffff:203.0.113.9"));
+assert.ok(feedbackIndex[0].message.includes("std::vector"));
+assert.ok(feedbackIndex[0].message.includes("12:34:56"));
 assert.ok(feedbackIndex[0].message.includes("<redacted-mac>"));
 assert.ok(!feedbackIndex[0].message.includes("AA:BB:CC:DD:EE:FF"));
+assert.ok(!feedbackIndex[0].message.includes("eyJhbGciOiJIUzI1NiJ9"));
 assert.ok(!feedbackIndex[0].message.includes("/data/user/0/"));
 assert.ok(!feedbackIndex[0].message.includes("/sdcard/Download/"));
 assert.ok(feedbackIndex[0].message.includes("<redacted-path>"));

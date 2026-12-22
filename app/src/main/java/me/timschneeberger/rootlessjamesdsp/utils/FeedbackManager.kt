@@ -48,10 +48,12 @@ object FeedbackManager {
     }
 
     private val emailRegex = Regex("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
-    private val ipv4Regex = Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
     private val btMacRegex = Regex("\\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\\b")
+    private val ipv6Regex = Regex("(?<![A-Za-z0-9_:])(?:(?:(?:[0-9A-Fa-f]{1,4}:){1,4}:|::(?:[fF]{4}(?::0{1,4})?:)?)(?:\\d{1,3}\\.){3}\\d{1,3}|(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,5}(?::[0-9A-Fa-f]{1,4}){1,2}|(?:[0-9A-Fa-f]{1,4}:){1,4}(?::[0-9A-Fa-f]{1,4}){1,3}|(?:[0-9A-Fa-f]{1,4}:){1,3}(?::[0-9A-Fa-f]{1,4}){1,4}|(?:[0-9A-Fa-f]{1,4}:){1,2}(?::[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(?::[0-9A-Fa-f]{1,4}){1,6}|:(?::[0-9A-Fa-f]{1,4}){1,7}|(?:[0-9A-Fa-f]{1,4}:){1,7}:)(?![A-Za-z0-9_:])")
+    private val ipv4Regex = Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
     private val pathRegex = Regex("/(?:home|Users|storage/emulated/\\d+|sdcard|data/(?:user/\\d+|data))/[^\\s:,)\\\"']+")
     private val secretRegex = Regex("(?i)\\b(?:bearer|token|secret|apikey|api_key|password)\\s*[:=]\\s*[^\\s,;\\\"']+")
+    private val bearerRegex = Regex("(?i)\\bBearer\\s+[A-Za-z0-9._\\-~+/]+=*")
     private val tokenRegex = Regex("\\b(?:gh[po]|github_pat)_[A-Za-z0-9_]+\\b")
 
     fun showFeedbackDialog(activity: Activity) {
@@ -268,10 +270,12 @@ object FeedbackManager {
     private fun collectActiveModules(context: Context): JSONArray {
         val checks = listOf(
             ModuleCheck(Constants.PREF_BASS, R.string.key_bass_enable, "bass"),
+            ModuleCheck(Constants.PREF_BASS, R.string.key_bass_virtual_enable, "virtual_bass"),
             ModuleCheck(Constants.PREF_COMPANDER, R.string.key_compander_enable, "compander"),
             ModuleCheck(Constants.PREF_EQ, R.string.key_eq_enable, "eq"),
             ModuleCheck(Constants.PREF_GEQ, R.string.key_geq_enable, "geq"),
             ModuleCheck(Constants.PREF_PEQ, R.string.key_peq_enable, "peq"),
+            ModuleCheck(Constants.PREF_PEQ, R.string.key_hearing_match_enable, "hearing_match"),
             ModuleCheck(Constants.PREF_CONVOLVER, R.string.key_convolver_enable, "convolver"),
             ModuleCheck(Constants.PREF_DDC, R.string.key_ddc_enable, "ddc"),
             ModuleCheck(Constants.PREF_LIVEPROG, R.string.key_liveprog_enable, "liveprog"),
@@ -295,10 +299,12 @@ object FeedbackManager {
     private fun scrub(raw: String, maxLen: Int): String {
         var value = raw.replace('\u0000', ' ').take(maxLen)
         value = emailRegex.replace(value, "<redacted-email>")
-        value = ipv4Regex.replace(value, "<redacted-ip>")
         value = btMacRegex.replace(value, "<redacted-mac>")
+        value = ipv6Regex.replace(value, "<redacted-ip>")
+        value = ipv4Regex.replace(value, "<redacted-ip>")
         value = pathRegex.replace(value, "<redacted-path>")
         value = secretRegex.replace(value, "<redacted-secret>")
+        value = bearerRegex.replace(value, "<redacted-secret>")
         value = tokenRegex.replace(value, "<redacted-token>")
         return value.trim()
     }

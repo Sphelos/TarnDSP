@@ -115,57 +115,55 @@ class BackupManager(private val context: Context): KoinComponent {
         rawInput.use { input ->
             input.source().gzip().buffer().inputStream().use { stream ->
                 val targetFolder = File(context.cacheDir, "restore")
-                val metadata = Tar.Reader(stream, ::isKnownFile).extract(targetFolder)
-                if(metadata == null) {
+                try {
+                    val metadata = Tar.Reader(stream, ::isKnownFile).extract(targetFolder)
+                        ?: throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_format))
+
+                    if(BuildConfig.VERSION_CODE < (metadata[META_MIN_VERSION_CODE]?.toIntOrNull() ?: 0)) {
+                        throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_version_too_new))
+                    }
+
+                    // Clean restore
+                    if(!dirty) {
+                        // Remove profiles
+                        File(context.applicationInfo.dataDir + "/files/profiles").deleteRecursively()
+
+                        // Clear in-memory SharedPreferences cache + disk files for all dsp_* stores
+                        SharedPrefsXmlImporter.clearDspPrefs(context)
+
+                        // Remove external files
+                        context.getExternalFilesDir(null)
+                            ?.absoluteFile
+                            ?.listFiles()
+                            ?.forEach { it.deleteRecursively() }
+                    }
+
+                    var enableDeviceProfiles = false
+                    targetFolder.listFiles()?.forEach { file ->
+                        if(file.isDirectory && file.name == "shared_prefs") {
+                            file.listFiles { f -> f.isFile && f.name.startsWith("dsp_") && f.extension == "xml" }
+                                ?.forEach { xml -> SharedPrefsXmlImporter.importXmlFile(context, xml) }
+                        }
+                        else if(file.isDirectory && file.name == "profiles") {
+                            enableDeviceProfiles = true
+                            file.copyRecursively(
+                                File(context.applicationInfo.dataDir + "/files/profiles"),
+                                true
+                            )
+                        }
+                        else if(file.isDirectory && FileLibraryPreference.types.any { file.name.startsWith(it.key) }) {
+                            file.copyRecursively(File(context.getExternalFilesDir(null)!!.absolutePath + "/" + file.name), true)
+                        }
+                    }
+
+                    context.broadcastPresetLoadEvent()
+                    context.sendLocalBroadcast(Intent(Constants.ACTION_BACKUP_RESTORED))
+
+                    if(enableDeviceProfiles)
+                        preferences.set(R.string.key_device_profiles_enable, true)
+                } finally {
                     targetFolder.deleteRecursively()
-                    throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_format))
                 }
-
-                if(BuildConfig.VERSION_CODE < (metadata[META_MIN_VERSION_CODE]?.toIntOrNull() ?: 0)) {
-                    targetFolder.deleteRecursively()
-                    throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_version_too_new))
-                }
-
-                // Clean restore
-                if(!dirty) {
-                    // Remove profiles
-                    File(context.applicationInfo.dataDir + "/files/profiles").deleteRecursively()
-
-                    // Clear in-memory SharedPreferences cache + disk files for all dsp_* stores
-                    SharedPrefsXmlImporter.clearDspPrefs(context)
-
-                    // Remove external files
-                    context.getExternalFilesDir(null)
-                        ?.absoluteFile
-                        ?.listFiles()
-                        ?.forEach { it.deleteRecursively() }
-                }
-
-                var enableDeviceProfiles = false
-                targetFolder.listFiles()?.forEach { file ->
-                    if(file.isDirectory && file.name == "shared_prefs") {
-                        file.listFiles { f -> f.isFile && f.name.startsWith("dsp_") && f.extension == "xml" }
-                            ?.forEach { xml -> SharedPrefsXmlImporter.importXmlFile(context, xml) }
-                    }
-                    else if(file.isDirectory && file.name == "profiles") {
-                        enableDeviceProfiles = true
-                        file.copyRecursively(
-                            File(context.applicationInfo.dataDir + "/files/profiles"),
-                            true
-                        )
-                    }
-                    else if(file.isDirectory && FileLibraryPreference.types.any { file.name.startsWith(it.key) }) {
-                        file.copyRecursively(File(context.getExternalFilesDir(null)!!.absolutePath + "/" + file.name), true)
-                    }
-                }
-
-                targetFolder.deleteRecursively()
-
-                context.broadcastPresetLoadEvent()
-                context.sendLocalBroadcast(Intent(Constants.ACTION_BACKUP_RESTORED))
-
-                if(enableDeviceProfiles)
-                    preferences.set(R.string.key_device_profiles_enable, true)
             }
         }
     }
@@ -177,7 +175,7 @@ class BackupManager(private val context: Context): KoinComponent {
         const val META_IS_BACKUP = "is_backup"
 
         private fun isKnownFile(name: String): Boolean {
-            return (name.contains("dsp_") && name.endsWith(".xml")) ||
+            return (name.startsWith("shared_prefs/dsp_") && name.endsWith(".xml")) ||
                     name.startsWith("profiles/") ||
                     FileLibraryPreference.types.any { name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) } }
         }

@@ -42,6 +42,7 @@ import me.timschneeberger.rootlessjamesdsp.databinding.DialogTextinputBinding
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getApplicationInfoCompat
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getPackageInfoCompat
+import me.timschneeberger.rootlessjamesdsp.utils.storage.SharedPrefsXmlImporter
 import timber.log.Timber
 import java.io.File
 import kotlin.math.roundToInt
@@ -453,14 +454,9 @@ object ContextExtensions {
     }
 
     fun Context.restoreDspSettings(silent: Boolean = false) {
-        // Delete DSP settings
+        // Clear DSP preferences and in-memory SharedPreferences cache
         Timber.d("Reverting dsp preferences")
-        File(applicationInfo.dataDir + "/shared_prefs")
-            .listFiles()?.forEach next@ { f ->
-                if(!f.name.startsWith("dsp_") || f.extension != "xml" || f.isDirectory)
-                    return@next
-                f.delete()
-            }
+        SharedPrefsXmlImporter.clearDspPrefs(this)
 
         if(!silent) {
             broadcastPresetLoadEvent()

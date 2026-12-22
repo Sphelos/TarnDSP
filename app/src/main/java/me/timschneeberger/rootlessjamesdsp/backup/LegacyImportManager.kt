@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
+import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixUserService
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
@@ -20,6 +21,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.br
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import me.timschneeberger.rootlessjamesdsp.utils.storage.SharedPrefsXmlImporter
+import me.timschneeberger.rootlessjamesdsp.utils.storage.StorageUtils
 import me.timschneeberger.rootlessjamesdsp.utils.storage.Tar
 import okio.buffer
 import okio.gzip
@@ -29,6 +31,8 @@ import org.koin.core.component.inject
 import rikka.shizuku.Shizuku
 import timber.log.Timber
 import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -53,6 +57,8 @@ object LegacyImportManager : KoinComponent {
         val tempDir: File,
         val items: List<SelectableImportItem>,
     )
+
+    private const val MAX_SINGLE_PRESET_BYTES = 50L * 1024L * 1024L
 
     private val KNOWN_PACKAGES = listOf(
         "me.timschneeberger.rootlessjamesdsp" to "RootlessJamesDSP",
@@ -185,6 +191,8 @@ object LegacyImportManager : KoinComponent {
         val extRoot = context.getExternalFilesDir(null)
             ?: throw IllegalStateException("External files directory unavailable")
         extRoot.mkdirs()
+        val extRootCanonical = extRoot.canonicalFile
+        val extRootPrefix = extRootCanonical.path + File.separator
 
         // Read each file via read-only ParcelFileDescriptor from Shizuku (uid=2000),
         // then write using TarnDSP's own UID so Android 14-16 FUSE never creates shell-owned dirs (EACCES).
@@ -194,6 +202,11 @@ object LegacyImportManager : KoinComponent {
                 val data = Parcel.obtain()
                 val reply = Parcel.obtain()
                 try {
+                    val dst = File(extRootCanonical, rel).canonicalFile
+                    if (!dst.path.startsWith(extRootPrefix)) {
+                        Timber.w("Blocked out-of-bounds direct import path: $rel")
+                        continue
+                    }
                     data.writeInterfaceToken(ShizukuSubmixUserService.DESCRIPTOR)
                     data.writeString(sourcePkg)
                     data.writeString(rel)
@@ -202,7 +215,6 @@ object LegacyImportManager : KoinComponent {
                     if (reply.readInt() == 1) {
                         val pfd = android.os.ParcelFileDescriptor.CREATOR.createFromParcel(reply)
                         pfd.use { fd ->
-                            val dst = File(extRoot, rel)
                             dst.parentFile?.mkdirs()
                             android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { input ->
                                 dst.outputStream().use { output -> input.copyTo(output) }
@@ -232,81 +244,87 @@ object LegacyImportManager : KoinComponent {
             val builtIn = getBuiltInAssets(context)
             val targetFolder = File(context.cacheDir, "selective_import_${System.currentTimeMillis()}")
             targetFolder.mkdirs()
+            var keepTempDir = false
+            try {
+                val rawInput = context.contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not open selected file")
 
-            val rawInput = context.contentResolver.openInputStream(uri)
-                ?: throw IllegalStateException("Could not open selected file")
+                rawInput.use { input ->
+                    input.source().gzip().buffer().inputStream().use { stream ->
+                        val metadata = Tar.Reader(stream) { name ->
+                            (name.contains("dsp_") && name.endsWith(".xml")) ||
+                                name.startsWith("profiles/") ||
+                                FileLibraryPreference.types.any {
+                                    name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) }
+                                }
+                        }.extract(targetFolder)
 
-            rawInput.use { input ->
-                input.source().gzip().buffer().inputStream().use { stream ->
-                    val metadata = Tar.Reader(stream) { name ->
-                        (name.contains("dsp_") && name.endsWith(".xml")) ||
-                            name.startsWith("profiles/") ||
-                            FileLibraryPreference.types.any {
-                                name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) }
-                            }
-                    }.extract(targetFolder)
-
-                    if (metadata == null) {
-                        targetFolder.deleteRecursively()
-                        throw UnsupportedOperationException(
-                            context.getString(R.string.backup_restore_error_format)
-                        )
+                        if (metadata == null) {
+                            throw UnsupportedOperationException(
+                                context.getString(R.string.backup_restore_error_format)
+                            )
+                        }
                     }
                 }
-            }
 
-            val items = mutableListOf<SelectableImportItem>()
+                val items = mutableListOf<SelectableImportItem>()
 
-            // Active DSP settings
-            val sharedPrefs = File(targetFolder, "shared_prefs").listFiles()
-                ?.filter { it.isFile && it.name.startsWith("dsp_") && it.extension == "xml" }
-                .orEmpty()
-            if (sharedPrefs.isNotEmpty()) {
-                items.add(
-                    SelectableImportItem(
-                        key = "SECTION:shared_prefs",
-                        displayLabel = "Active DSP settings (${sharedPrefs.size} modules)",
-                        defaultChecked = true,
-                    )
-                )
-            }
-
-            // Device profiles
-            val profilesDir = File(targetFolder, "profiles")
-            if (profilesDir.exists() && profilesDir.walkTopDown().any { it.isFile }) {
-                items.add(
-                    SelectableImportItem(
-                        key = "SECTION:profiles",
-                        displayLabel = "Bluetooth / device auto-profiles",
-                        defaultChecked = true,
-                    )
-                )
-            }
-
-            // Individual custom files (Presets, Convolver, DDC, Liveprog)
-            for (cat in listOf("Presets", "Convolver", "DDC", "Liveprog")) {
-                File(targetFolder, cat).listFiles()
-                    ?.filter { it.isFile && !builtIn.contains("$cat/${it.name}".lowercase()) }
-                    ?.sortedBy { it.name.lowercase() }
-                    ?.forEach { f ->
-                        val pretty = when (cat) {
-                            "Presets" -> "Preset: ${f.name.removeSuffix(".tar")}"
-                            "Convolver" -> "Convolver IR: ${f.name}"
-                            "DDC" -> "DDC: ${f.name}"
-                            "Liveprog" -> "Liveprog: ${f.name}"
-                            else -> "$cat/${f.name}"
-                        }
-                        items.add(
-                            SelectableImportItem(
-                                key = "FILE:$cat/${f.name}",
-                                displayLabel = pretty,
-                                defaultChecked = true,
-                            )
+                // Active DSP settings
+                val sharedPrefs = File(targetFolder, "shared_prefs").listFiles()
+                    ?.filter { it.isFile && it.name.startsWith("dsp_") && it.extension == "xml" }
+                    .orEmpty()
+                if (sharedPrefs.isNotEmpty()) {
+                    items.add(
+                        SelectableImportItem(
+                            key = "SECTION:shared_prefs",
+                            displayLabel = "Active DSP settings (${sharedPrefs.size} modules)",
+                            defaultChecked = true,
                         )
-                    }
-            }
+                    )
+                }
 
-            InspectedBackup(targetFolder, items)
+                // Device profiles
+                val profilesDir = File(targetFolder, "profiles")
+                if (profilesDir.exists() && profilesDir.walkTopDown().any { it.isFile }) {
+                    items.add(
+                        SelectableImportItem(
+                            key = "SECTION:profiles",
+                            displayLabel = "Bluetooth / device auto-profiles",
+                            defaultChecked = true,
+                        )
+                    )
+                }
+
+                // Individual custom files (Presets, Convolver, DDC, Liveprog)
+                for (cat in listOf("Presets", "Convolver", "DDC", "Liveprog")) {
+                    File(targetFolder, cat).listFiles()
+                        ?.filter { it.isFile && !builtIn.contains("$cat/${it.name}".lowercase()) }
+                        ?.sortedBy { it.name.lowercase() }
+                        ?.forEach { f ->
+                            val pretty = when (cat) {
+                                "Presets" -> "Preset: ${f.name.removeSuffix(".tar")}"
+                                "Convolver" -> "Convolver IR: ${f.name}"
+                                "DDC" -> "DDC: ${f.name}"
+                                "Liveprog" -> "Liveprog: ${f.name}"
+                                else -> "$cat/${f.name}"
+                            }
+                            items.add(
+                                SelectableImportItem(
+                                    key = "FILE:$cat/${f.name}",
+                                    displayLabel = pretty,
+                                    defaultChecked = true,
+                                )
+                            )
+                        }
+                }
+
+                keepTempDir = true
+                InspectedBackup(targetFolder, items)
+            } finally {
+                if (!keepTempDir) {
+                    targetFolder.deleteRecursively()
+                }
+            }
         }
 
     suspend fun applySelectiveBackup(
@@ -370,16 +388,51 @@ object LegacyImportManager : KoinComponent {
                         cursor.getString(0)?.takeIf { it.isNotBlank() }?.let { fileName = it }
                     }
                 }
-            if (!fileName.endsWith(".tar", ignoreCase = true)) {
-                fileName = "$fileName.tar"
-            }
-            val safeName = fileName.replace('/', '_').replace("..", "_")
+            val sanitized = StorageUtils.sanitizeFileName(fileName) ?: "ImportedPreset.tar"
+            val safeName = if (sanitized.endsWith(".tar", ignoreCase = true)) sanitized else "$sanitized.tar"
             val presetsDir = File(context.getExternalFilesDir(null), "Presets").apply { mkdirs() }
-            val dst = File(presetsDir, safeName)
+            val dst = File(presetsDir, safeName).canonicalFile
+            if (dst.parentFile != presetsDir.canonicalFile) {
+                throw SecurityException("Blocked invalid preset filename: $safeName")
+            }
 
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                dst.outputStream().use { output -> input.copyTo(output) }
-            } ?: throw IllegalStateException("Could not read selected preset file")
+            val tmpFile = File.createTempFile("preset_import_", ".tar", context.cacheDir)
+            val metaDir = File(context.cacheDir, "preset_meta_${System.currentTimeMillis()}")
+            try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    tmpFile.outputStream().use { output ->
+                        val buf = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n == -1) break
+                            total += n
+                            if (total > MAX_SINGLE_PRESET_BYTES) {
+                                throw IOException("Preset file exceeds maximum allowed size (50 MB)")
+                            }
+                            output.write(buf, 0, n)
+                        }
+                        output.flush()
+                    }
+                } ?: throw IllegalStateException("Could not read selected preset file")
+
+                val valid = FileInputStream(tmpFile).use { Preset.validate(it) }
+                if (!valid) {
+                    throw UnsupportedOperationException(context.getString(R.string.filelibrary_corrupted))
+                }
+
+                val metadata = FileInputStream(tmpFile).use { stream ->
+                    Tar.Reader(stream) { false }.extract(metaDir)
+                } ?: throw UnsupportedOperationException(context.getString(R.string.filelibrary_corrupted))
+                if (metadata[BackupManager.META_IS_BACKUP]?.toBoolean() == true) {
+                    throw UnsupportedOperationException(context.getString(R.string.filelibrary_is_backup_not_preset))
+                }
+
+                tmpFile.copyTo(dst, overwrite = true)
+            } finally {
+                tmpFile.delete()
+                metaDir.deleteRecursively()
+            }
 
             context.broadcastPresetLoadEvent()
             context.sendLocalBroadcast(Intent(Constants.ACTION_BACKUP_RESTORED))
