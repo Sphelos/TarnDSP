@@ -580,10 +580,8 @@ class MainActivity : BaseActivity() {
         if (!::binding.isInitialized) return
         if (scrollY in 0..24) {
             if (topCapsuleHidden) setTopCapsuleHidden(false)
-        } else if (dy > 10 && (scrollY < 0 || scrollY > 40) && !topCapsuleHidden) {
+        } else if (scrollY > 40 && !topCapsuleHidden) {
             setTopCapsuleHidden(true)
-        } else if (dy < -10 && topCapsuleHidden) {
-            setTopCapsuleHidden(false)
         }
         if (!navHideOnScroll) return
         if (dy > 10 && !bottomDockHidden) {
@@ -596,7 +594,7 @@ class MainActivity : BaseActivity() {
     override fun onTopInsetChanged(topInsetPx: Int) {
         if (!::binding.isInitialized) return
         lastTopInsetPx = topInsetPx
-        val scrimHeight = topInsetPx + 28.dpToPx
+        val scrimHeight = topInsetPx + 56.dpToPx
         binding.topStatusScrim.layoutParams = binding.topStatusScrim.layoutParams.apply {
             height = scrimHeight
         }
@@ -750,27 +748,27 @@ class MainActivity : BaseActivity() {
             resolveColorAttribute(android.R.attr.colorBackground)
         }
         val statusStop = if (totalHeightPx > 0 && topInsetPx > 0) {
-            (topInsetPx.toFloat() / totalHeightPx.toFloat()).coerceIn(0.25f, 0.72f)
+            (topInsetPx.toFloat() / totalHeightPx.toFloat()).coerceIn(0.20f, 0.55f)
         } else {
-            0.45f
+            0.35f
         }
-        val midStop = (statusStop + (1f - statusStop) * 0.45f).coerceAtMost(0.9f)
+        val midStop = (statusStop + (1f - statusStop) * 0.45f).coerceAtMost(0.85f)
         val drawable = GradientDrawable().apply {
             orientation = GradientDrawable.Orientation.TOP_BOTTOM
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 setColors(
                     intArrayOf(
-                        ColorUtils.setAlphaComponent(bg, 0xFF),
-                        ColorUtils.setAlphaComponent(bg, 0xF2),
-                        ColorUtils.setAlphaComponent(bg, 0x70),
+                        ColorUtils.setAlphaComponent(bg, 0x9E),
+                        ColorUtils.setAlphaComponent(bg, 0x58),
+                        ColorUtils.setAlphaComponent(bg, 0x1E),
                         ColorUtils.setAlphaComponent(bg, 0x00),
                     ),
                     floatArrayOf(0f, statusStop, midStop, 1f),
                 )
             } else {
                 colors = intArrayOf(
-                    ColorUtils.setAlphaComponent(bg, 0xFF),
-                    ColorUtils.setAlphaComponent(bg, 0xCC),
+                    ColorUtils.setAlphaComponent(bg, 0x9E),
+                    ColorUtils.setAlphaComponent(bg, 0x48),
                     ColorUtils.setAlphaComponent(bg, 0x00),
                 )
             }

@@ -303,29 +303,83 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         }
         box.addView(loudnessSwitch)
 
-        val presetChips = mutableListOf<Chip>()
-        fun createPresetChip(labelRes: Int, tilt: Float, bass: Float, treble: Float, smoothPct: Float, isLeft: Boolean): Chip {
-            return Chip(ctx).apply {
+        val presetButtons = mutableListOf<com.google.android.material.button.MaterialButton>()
+        val selectedBg = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorSecondaryContainer,
+            android.graphics.Color.DKGRAY,
+        )
+        val selectedStroke = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorPrimary,
+            android.graphics.Color.WHITE,
+        )
+        val idleStroke = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorOutlineVariant,
+            android.graphics.Color.GRAY,
+        )
+        val selectedText = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorOnSecondaryContainer,
+            android.graphics.Color.WHITE,
+        )
+        val idleText = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorOnSurface,
+            android.graphics.Color.WHITE,
+        )
+
+        fun stylePresetButton(btn: com.google.android.material.button.MaterialButton, selected: Boolean) {
+            btn.isChecked = selected
+            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                if (selected) selectedBg else android.graphics.Color.TRANSPARENT,
+            )
+            btn.strokeColor = android.content.res.ColorStateList.valueOf(
+                if (selected) selectedStroke else idleStroke,
+            )
+            btn.setTextColor(if (selected) selectedText else idleText)
+        }
+
+        fun createPresetChip(
+            labelRes: Int,
+            tilt: Float,
+            bass: Float,
+            treble: Float,
+            smoothPct: Float,
+            isLeft: Boolean,
+        ): com.google.android.material.button.MaterialButton {
+            return com.google.android.material.button.MaterialButton(
+                ctx,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle,
+            ).apply {
                 text = getString(labelRes)
                 isCheckable = true
                 isSingleLine = false
+                maxLines = 2
                 ellipsize = null
-                textAlignment = View.TEXT_ALIGNMENT_CENTER
-                chipStartPadding = 6.dpToPx.toFloat()
-                chipEndPadding = 6.dpToPx.toFloat()
-                textStartPadding = 4.dpToPx.toFloat()
-                textEndPadding = 4.dpToPx.toFloat()
+                textSize = 13f
+                isAllCaps = false
+                cornerRadius = 4.dpToPx
+                strokeWidth = 1.dpToPx
+                insetTop = 0
+                insetBottom = 0
+                minHeight = 42.dpToPx
+                minimumHeight = 42.dpToPx
+                setPadding(8.dpToPx, 6.dpToPx, 8.dpToPx, 6.dpToPx)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (isLeft) marginEnd = 4.dpToPx else marginStart = 4.dpToPx
                 }
+                stylePresetButton(this, selected = false)
                 setOnClickListener {
-                    presetChips.forEach { it.isChecked = (it === this) }
+                    presetButtons.forEach { btn -> stylePresetButton(btn, btn === this) }
                     tiltSlider.value = tilt
                     bassSlider.value = bass
                     trebleSlider.value = treble
                     smoothSlider.value = smoothPct
                 }
-            }.also { presetChips.add(it) }
+            }.also { presetButtons.add(it) }
         }
 
         val topRow = LinearLayout(ctx).apply {

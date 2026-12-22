@@ -57,6 +57,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textAppearance="?attr/textAppearanceTitleMedium"
                     android:textColor="?attr/colorOnSurface"
