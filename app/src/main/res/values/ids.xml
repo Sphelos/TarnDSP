@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="tag_custom_font_protected" type="id" />
+    <item name="tag_custom_font_applied" type="id" />
+    <item name="tag_custom_font_orig_padding" type="id" />
+</resources>

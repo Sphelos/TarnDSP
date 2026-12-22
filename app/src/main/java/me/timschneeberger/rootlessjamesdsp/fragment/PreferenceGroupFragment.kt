@@ -11,14 +11,17 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.XmlRes
-import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import java.util.Locale
@@ -29,6 +32,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceScreen
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.MainApplication
@@ -46,11 +50,13 @@ import me.timschneeberger.rootlessjamesdsp.preference.EqualizerPreference
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
 import me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.AudioSampleRateDetector
 import me.timschneeberger.rootlessjamesdsp.utils.AutoEqImpulseGenerator
 import me.timschneeberger.rootlessjamesdsp.utils.ConvolverSampleRateFiles
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
 import me.timschneeberger.rootlessjamesdsp.utils.EarSafetyManager
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
@@ -67,18 +73,41 @@ import kotlin.math.roundToInt
 
 class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
     private val prefsApp: Preferences.App by inject()
-    private val eelParser = EelParser()
+    private val eelParser by lazy { EelParser() }
     private var recyclerView: RecyclerView? = null
     private var reportedProcessingSampleRate: Int? = null
     private var convolverStatusUpdater: (() -> Unit)? = null
+    private var convolverAutoEqTuneUpdater: (() -> Unit)? = null
+    private var hearingMatchUpdater: (() -> Unit)? = null
     private var earSafetyStatusUpdater: (() -> Unit)? = null
+    private var earSafetyStatusPref: Preference? = null
+    private var earSafetyEnabledKey: String? = null
+    private var earSafetyResumed = false
+    private var earSafetySnapshotJob: Job? = null
     private val earSafetyHandler = Handler(Looper.getMainLooper())
     private val earSafetyTick = object : Runnable {
         override fun run() {
+            if (!isEarSafetyPollingAllowed()) return
             earSafetyStatusUpdater?.invoke()
-            if (earSafetyStatusUpdater != null) {
-                earSafetyHandler.postDelayed(this, 1000L)
-            }
+            earSafetyHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    private fun isEarSafetyPollingAllowed(): Boolean {
+        if (!isAdded || !earSafetyResumed || earSafetyStatusUpdater == null) return false
+        if (BaseAudioProcessorService.activeServices <= 0 || RootlessAudioProcessorService.liveIdleGated) {
+            return false
+        }
+        val key = earSafetyEnabledKey ?: return false
+        val enabled = preferenceManager.sharedPreferences?.getBoolean(key, false) == true
+        val expanded = earSafetyStatusPref?.isVisible == true
+        return enabled && expanded
+    }
+
+    private fun updateEarSafetyPolling() {
+        earSafetyHandler.removeCallbacks(earSafetyTick)
+        if (isEarSafetyPollingAllowed()) {
+            earSafetyHandler.postDelayed(earSafetyTick, 1000L)
         }
     }
 
@@ -92,25 +121,75 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         val source = data.getStringExtra(AutoEqSelectorContract.EXTRA_SOURCE)
         if (profile.isBlank()) return@registerForActivityResult
 
-        val ctx = context ?: return@registerForActivityResult
-        val externalRoot = ctx.getExternalFilesDir(null) ?: return@registerForActivityResult
+        val prefs = preferenceManager.sharedPreferences
+        prefs?.edit()
+            ?.putString(getString(R.string.key_convolver_autoeq_last_profile), profile)
+            ?.putString(getString(R.string.key_convolver_autoeq_last_name), name)
+            ?.putString(getString(R.string.key_convolver_autoeq_last_source), source.orEmpty())
+            ?.apply()
+        convolverAutoEqTuneUpdater?.invoke()
+
+        showAutoEqTuneDialog(
+            profile = profile,
+            name = name,
+            source = source,
+            initialTilt = prefs?.getFloat(getString(R.string.key_convolver_autoeq_tilt), 0f) ?: 0f,
+            initialBass = prefs?.getFloat(getString(R.string.key_convolver_autoeq_bass), 0f) ?: 0f,
+            initialTreble = prefs?.getFloat(getString(R.string.key_convolver_autoeq_treble), 0f) ?: 0f,
+            initialSmoothPct = prefs?.getFloat(getString(R.string.key_convolver_autoeq_smooth), 0f) ?: 0f,
+            initialLoudnessMatch = prefs?.getBoolean(getString(R.string.key_convolver_autoeq_loudness_match), true) ?: true,
+        )
+    }
+
+    private fun showAutoEqTuneDialog(
+        profile: String,
+        name: String,
+        source: String?,
+        initialTilt: Float,
+        initialBass: Float,
+        initialTreble: Float,
+        initialSmoothPct: Float,
+        initialLoudnessMatch: Boolean,
+    ) {
+        val ctx = context ?: return
+        val externalRoot = ctx.getExternalFilesDir(null) ?: return
         val convolverDir = File(externalRoot, "Convolver")
         val targetRate = (reportedProcessingSampleRate
             ?: (ctx.applicationContext as MainApplication).engineSampleRate.roundToInt())
             .takeIf { it in 44100..48000 } ?: 48000
 
-        fun applyAutoEq(bassDb: Double, trebleDb: Double) {
+        fun applyAutoEq(
+            tilt: Float,
+            bassDb: Float,
+            trebleDb: Float,
+            smoothPct: Float,
+            loudnessMatch: Boolean,
+        ) {
+            preferenceManager.sharedPreferences?.edit()
+                ?.putString(getString(R.string.key_convolver_autoeq_last_profile), profile)
+                ?.putString(getString(R.string.key_convolver_autoeq_last_name), name)
+                ?.putString(getString(R.string.key_convolver_autoeq_last_source), source.orEmpty())
+                ?.putFloat(getString(R.string.key_convolver_autoeq_tilt), tilt)
+                ?.putFloat(getString(R.string.key_convolver_autoeq_bass), bassDb)
+                ?.putFloat(getString(R.string.key_convolver_autoeq_treble), trebleDb)
+                ?.putFloat(getString(R.string.key_convolver_autoeq_smooth), smoothPct)
+                ?.putBoolean(getString(R.string.key_convolver_autoeq_loudness_match), loudnessMatch)
+                ?.apply()
+
             ctx.toast(getString(R.string.convolver_autoeq_generating), false)
             lifecycleScope.launch {
-                val savedFile = withContext(Dispatchers.IO) {
+                val savedFile = withContext(Dispatchers.Default) {
                     AutoEqImpulseGenerator.generateAndSaveWav(
                         convolverDir = convolverDir,
                         profileName = name,
                         profileSource = source,
                         graphicEqString = profile,
                         sampleRate = targetRate,
-                        bassShelfDb = bassDb,
-                        trebleShelfDb = trebleDb,
+                        bassShelfDb = bassDb.toDouble(),
+                        trebleShelfDb = trebleDb.toDouble(),
+                        tiltDbPerOct = tilt.toDouble(),
+                        trebleSmoothOct = (smoothPct / 100.0).coerceIn(0.0, 0.5),
+                        loudnessMatch = loudnessMatch,
                     )
                 }
                 if (!isAdded) return@launch
@@ -129,6 +208,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                     ?.apply()
                 requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
                 convolverStatusUpdater?.invoke()
+                convolverAutoEqTuneUpdater?.invoke()
                 requireContext().toast(
                     getString(R.string.convolver_autoeq_applied, savedFile.nameWithoutExtension),
                     false
@@ -136,70 +216,251 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
             }
         }
 
-        // Offer optional Warmth (bass shelf) & Air (treble shelf) baked directly into the synthesized IR
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22.dpToPx, 10.dpToPx, 22.dpToPx, 4.dpToPx)
+            setPadding(16.dpToPx, 2.dpToPx, 16.dpToPx, 0)
         }
         val subtitle = TextView(ctx).apply {
             text = getString(R.string.convolver_autoeq_tune_subtitle)
-            textSize = 13f
-            setPadding(0, 0, 0, 12.dpToPx)
+            textSize = 12f
+            alpha = 0.78f
+            setLineSpacing(0f, 1.06f)
+            setPadding(0, 0, 0, 4.dpToPx)
         }
         box.addView(subtitle)
 
-        fun addShelfSlider(labelRes: Int, minVal: Float, maxVal: Float): Slider {
+        val presetGrid = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            setPadding(0, 0, 0, 4.dpToPx)
+        }
+        box.addView(presetGrid)
+
+        fun snapToStep(raw: Float, minVal: Float, maxVal: Float, step: Float): Float {
+            val clamped = raw.coerceIn(minVal, maxVal)
+            val bdMin = java.math.BigDecimal(minVal.toString())
+            val bdStep = java.math.BigDecimal(step.toString())
+            val bdVal = java.math.BigDecimal(clamped.toString())
+            val steps = bdVal.subtract(bdMin)
+                .divide(bdStep, 0, java.math.RoundingMode.HALF_UP)
+            return bdMin.add(steps.multiply(bdStep)).toFloat().coerceIn(minVal, maxVal)
+        }
+
+        fun addTuneSlider(
+            labelRes: Int,
+            minVal: Float,
+            maxVal: Float,
+            step: Float,
+            startVal: Float,
+            formatter: (Float) -> String,
+        ): Slider {
+            val clamped = snapToStep(startVal, minVal, maxVal, step)
             val header = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
             val titleTv = TextView(ctx).apply {
                 text = getString(labelRes)
-                textSize = 14f
+                textSize = 13f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             val valTv = TextView(ctx).apply {
-                text = "0.0 dB"
-                textSize = 13f
+                text = formatter(clamped)
+                textSize = 12f
                 typeface = android.graphics.Typeface.MONOSPACE
+                fontFeatureSettings = "tnum"
             }
             header.addView(titleTv)
             header.addView(valTv)
             box.addView(header)
 
+            val hasCustomFont = CustomFontManager.getTypeface(ctx, prefsApp) != null
+            val sliderTopMargin = if (hasCustomFont) (-4).dpToPx else (-10).dpToPx
+            val sliderBottomMargin = if (hasCustomFont) (-4).dpToPx else (-6).dpToPx
             val slider = Slider(ctx).apply {
                 valueFrom = minVal
                 valueTo = maxVal
-                stepSize = 0.5f
-                value = 0f
+                stepSize = step
+                value = clamped
+                labelBehavior = com.google.android.material.slider.LabelFormatter.LABEL_GONE
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    topMargin = sliderTopMargin
+                    bottomMargin = sliderBottomMargin
+                }
                 addOnChangeListener { _, v, _ ->
-                    valTv.text = String.format(Locale.ENGLISH, "%+.1f dB", v)
+                    valTv.text = formatter(v)
                 }
             }
             box.addView(slider)
             return slider
         }
 
-        val bassSlider = addShelfSlider(R.string.convolver_autoeq_tune_warmth, -6f, 6f)
-        val trebleSlider = addShelfSlider(R.string.convolver_autoeq_tune_air, -4f, 4f)
+        val tiltFmt: (Float) -> String = { String.format(Locale.ENGLISH, "%+.2f dB/oct", it) }
+        val dbFmt: (Float) -> String = { String.format(Locale.ENGLISH, "%+.1f dB", it) }
+        val pctFmt: (Float) -> String = { String.format(Locale.ENGLISH, "%d%%", it.roundToInt()) }
 
-        MaterialAlertDialogBuilder(ctx)
+        val tiltSlider = addTuneSlider(R.string.convolver_autoeq_tune_tilt, -1.0f, 1.0f, 0.05f, initialTilt, tiltFmt)
+        val bassSlider = addTuneSlider(R.string.convolver_autoeq_tune_warmth, -6f, 6f, 0.5f, initialBass, dbFmt)
+        val trebleSlider = addTuneSlider(R.string.convolver_autoeq_tune_air, -4f, 4f, 0.5f, initialTreble, dbFmt)
+        val smoothSlider = addTuneSlider(R.string.convolver_autoeq_tune_smooth, 0f, 50f, 5f, initialSmoothPct, pctFmt)
+
+        val loudnessSwitch = MaterialSwitch(ctx).apply {
+            text = getString(R.string.convolver_autoeq_tune_loudness_match)
+            textSize = 13f
+            isChecked = initialLoudnessMatch
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            setPadding(0, 2.dpToPx, 0, 0)
+        }
+        box.addView(loudnessSwitch)
+
+        val presetButtons = mutableListOf<com.google.android.material.button.MaterialButton>()
+        val selectedBg = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorSecondaryContainer,
+            android.graphics.Color.DKGRAY,
+        )
+        val selectedStroke = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorPrimary,
+            android.graphics.Color.WHITE,
+        )
+        val idleStroke = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorOutlineVariant,
+            android.graphics.Color.GRAY,
+        )
+        val selectedText = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorOnSecondaryContainer,
+            android.graphics.Color.WHITE,
+        )
+        val idleText = com.google.android.material.color.MaterialColors.getColor(
+            ctx,
+            com.google.android.material.R.attr.colorOnSurface,
+            android.graphics.Color.WHITE,
+        )
+
+        fun stylePresetButton(btn: com.google.android.material.button.MaterialButton, selected: Boolean) {
+            btn.isChecked = selected
+            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                if (selected) selectedBg else android.graphics.Color.TRANSPARENT,
+            )
+            btn.strokeColor = android.content.res.ColorStateList.valueOf(
+                if (selected) selectedStroke else idleStroke,
+            )
+            btn.setTextColor(if (selected) selectedText else idleText)
+        }
+
+        fun createPresetChip(
+            labelRes: Int,
+            tilt: Float,
+            bass: Float,
+            treble: Float,
+            smoothPct: Float,
+            isLeft: Boolean,
+        ): com.google.android.material.button.MaterialButton {
+            return com.google.android.material.button.MaterialButton(
+                ctx,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle,
+            ).apply {
+                text = getString(labelRes)
+                isCheckable = true
+                isSingleLine = false
+                maxLines = 2
+                ellipsize = null
+                textSize = 12f
+                isAllCaps = false
+                cornerRadius = 4.dpToPx
+                strokeWidth = 1.dpToPx
+                insetTop = 0
+                insetBottom = 0
+                minHeight = 32.dpToPx
+                minimumHeight = 32.dpToPx
+                setPadding(6.dpToPx, 2.dpToPx, 6.dpToPx, 2.dpToPx)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (isLeft) marginEnd = 4.dpToPx else marginStart = 4.dpToPx
+                }
+                stylePresetButton(this, selected = false)
+                setOnClickListener {
+                    presetButtons.forEach { btn -> stylePresetButton(btn, btn === this) }
+                    tiltSlider.value = tilt
+                    bassSlider.value = bass
+                    trebleSlider.value = treble
+                    smoothSlider.value = smoothPct
+                }
+            }.also { presetButtons.add(it) }
+        }
+
+        val topRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = 4.dpToPx }
+        }
+        topRow.addView(createPresetChip(R.string.convolver_autoeq_tune_preset_harman, 0.0f, 0.0f, 0.0f, 0f, isLeft = true))
+        topRow.addView(createPresetChip(R.string.convolver_autoeq_tune_preset_warm, -0.6f, 0.0f, 0.0f, 25f, isLeft = false))
+
+        val bottomRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        bottomRow.addView(createPresetChip(R.string.convolver_autoeq_tune_preset_studio, 0.15f, -2.0f, 0.0f, 10f, isLeft = true))
+        bottomRow.addView(createPresetChip(R.string.convolver_autoeq_tune_preset_silky, -0.25f, 0.0f, 0.0f, 35f, isLeft = false))
+
+        presetGrid.addView(topRow)
+        presetGrid.addView(bottomRow)
+
+        val scroll = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(box)
+        }
+
+        val dialog = MaterialAlertDialogBuilder(ctx)
             .setTitle(getString(R.string.convolver_autoeq_tune_title, name.ifBlank { "AutoEQ" }))
-            .setView(box)
+            .setView(scroll)
             .setPositiveButton(R.string.convolver_autoeq_tune_apply) { _, _ ->
-                applyAutoEq(bassSlider.value.toDouble(), trebleSlider.value.toDouble())
+                applyAutoEq(
+                    tilt = tiltSlider.value,
+                    bassDb = bassSlider.value,
+                    trebleDb = trebleSlider.value,
+                    smoothPct = smoothSlider.value,
+                    loudnessMatch = loudnessSwitch.isChecked,
+                )
             }
             .setNeutralButton(R.string.convolver_autoeq_tune_flat) { _, _ ->
-                applyAutoEq(0.0, 0.0)
+                applyAutoEq(0f, 0f, 0f, 0f, loudnessSwitch.isChecked)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        CustomFontManager.applyToDialog(dialog, prefsApp)
     }
 
     private val listener =
-        SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             requireContext().sendLocalBroadcast(Intent(Constants.ACTION_PREFERENCES_UPDATED))
             convolverStatusUpdater?.invoke()
+            if (earSafetyStatusUpdater != null) {
+                if (key == earSafetyEnabledKey) {
+                    earSafetyStatusUpdater?.invoke()
+                }
+                updateEarSafetyPolling()
+            }
         }
 
     private val listenerApp =
@@ -211,17 +472,24 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (!isAdded) return
             when(intent?.action) {
                 Constants.ACTION_PRESET_LOADED -> {
                     val id = this@PreferenceGroupFragment.id
                     Timber.d("Reloading group fragment for ${this@PreferenceGroupFragment.preferenceManager.sharedPreferencesName}")
-                    (requireParentFragment() as DspFragment).restartFragment(id, cloneInstance(this@PreferenceGroupFragment))
+                    (parentFragment as? DspFragment)?.restartFragment(id, cloneInstance(this@PreferenceGroupFragment))
                 }
                 Constants.ACTION_REPORT_SAMPLE_RATE -> {
                     reportedProcessingSampleRate = intent
                         .getFloatExtra(Constants.EXTRA_SAMPLE_RATE, 0f)
                         .roundToInt()
                     convolverStatusUpdater?.invoke()
+                }
+                Constants.ACTION_IDLE_STATE_CHANGED -> {
+                    if (earSafetyStatusUpdater != null && earSafetyResumed) {
+                        earSafetyStatusUpdater?.invoke()
+                        updateEarSafetyPolling()
+                    }
                 }
             }
         }
@@ -244,6 +512,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         requireContext().registerLocalReceiver(receiver, IntentFilter().apply {
             addAction(Constants.ACTION_PRESET_LOADED)
             addAction(Constants.ACTION_REPORT_SAMPLE_RATE)
+            addAction(Constants.ACTION_IDLE_STATE_CHANGED)
         })
 
         when(args.getInt(BUNDLE_XML_RES)) {
@@ -251,6 +520,42 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 setupConvolverSampleRateFiles()
                 findPreference<Preference>(getString(R.string.key_convolver_autoeq))?.setOnPreferenceClickListener {
                     convolverAutoEqLauncher.launch(Intent(requireContext(), AeqSelectorActivity::class.java))
+                    true
+                }
+                val tunePref = findPreference<Preference>(getString(R.string.key_convolver_autoeq_tune))
+                val prefs = preferenceManager.sharedPreferences
+                fun updateAutoEqTuneSummary() {
+                    if (!isAdded || tunePref == null) return
+                    val lastProfile = prefs?.getString(getString(R.string.key_convolver_autoeq_last_profile), "").orEmpty()
+                    if (lastProfile.isBlank()) {
+                        tunePref.summary = getString(R.string.convolver_autoeq_tune_pref_empty)
+                    } else {
+                        val lastName = prefs?.getString(getString(R.string.key_convolver_autoeq_last_name), "").orEmpty().ifBlank { "AutoEQ" }
+                        val tilt = prefs?.getFloat(getString(R.string.key_convolver_autoeq_tilt), 0f) ?: 0f
+                        val bass = prefs?.getFloat(getString(R.string.key_convolver_autoeq_bass), 0f) ?: 0f
+                        val smoothPct = (prefs?.getFloat(getString(R.string.key_convolver_autoeq_smooth), 0f) ?: 0f).roundToInt()
+                        tunePref.summary = getString(R.string.convolver_autoeq_tune_pref_summary, lastName, tilt, bass, smoothPct)
+                    }
+                }
+                convolverAutoEqTuneUpdater = ::updateAutoEqTuneSummary
+                updateAutoEqTuneSummary()
+                tunePref?.setOnPreferenceClickListener {
+                    val lastProfile = prefs?.getString(getString(R.string.key_convolver_autoeq_last_profile), "").orEmpty()
+                    if (lastProfile.isBlank()) {
+                        requireContext().toast(R.string.convolver_autoeq_tune_pref_empty, false)
+                        convolverAutoEqLauncher.launch(Intent(requireContext(), AeqSelectorActivity::class.java))
+                    } else {
+                        showAutoEqTuneDialog(
+                            profile = lastProfile,
+                            name = prefs?.getString(getString(R.string.key_convolver_autoeq_last_name), "").orEmpty(),
+                            source = prefs?.getString(getString(R.string.key_convolver_autoeq_last_source), null)?.takeIf { it.isNotBlank() },
+                            initialTilt = prefs?.getFloat(getString(R.string.key_convolver_autoeq_tilt), 0f) ?: 0f,
+                            initialBass = prefs?.getFloat(getString(R.string.key_convolver_autoeq_bass), 0f) ?: 0f,
+                            initialTreble = prefs?.getFloat(getString(R.string.key_convolver_autoeq_treble), 0f) ?: 0f,
+                            initialSmoothPct = prefs?.getFloat(getString(R.string.key_convolver_autoeq_smooth), 0f) ?: 0f,
+                            initialLoudnessMatch = prefs?.getBoolean(getString(R.string.key_convolver_autoeq_loudness_match), true) ?: true,
+                        )
+                    }
                     true
                 }
             }
@@ -364,6 +669,41 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                     startActivity(intent)
                     true
                 }
+                val calibratePref = findPreference<Preference>(getString(R.string.key_hearing_match_calibrate))
+                val hmEnablePref = findPreference<androidx.preference.SwitchPreferenceCompat>(getString(R.string.key_hearing_match_enable))
+                val prefs = preferenceManager.sharedPreferences
+                fun updateHearingMatchSummary() {
+                    if (!isAdded || calibratePref == null) return
+                    val leftRaw = prefs?.getString(getString(R.string.key_hearing_match_left_db), "").orEmpty()
+                    val rightRaw = prefs?.getString(getString(R.string.key_hearing_match_right_db), "").orEmpty()
+                    if (leftRaw.isBlank() && rightRaw.isBlank()) {
+                        calibratePref.summary = getString(R.string.hearing_match_not_calibrated)
+                    } else {
+                        val left = me.timschneeberger.rootlessjamesdsp.interop.JamesDspBaseEngine.parseHearingMatchOffsets(leftRaw)
+                        val right = me.timschneeberger.rootlessjamesdsp.interop.JamesDspBaseEngine.parseHearingMatchOffsets(rightRaw)
+                        calibratePref.summary = getString(
+                            R.string.hearing_match_summary_calibrated,
+                            HearingMatchDialogFragment.formatShortSummary(left),
+                            HearingMatchDialogFragment.formatShortSummary(right),
+                        )
+                    }
+                }
+                hearingMatchUpdater = ::updateHearingMatchSummary
+                updateHearingMatchSummary()
+
+                parentFragmentManager.setFragmentResultListener(
+                    HearingMatchDialogFragment.REQUEST_KEY,
+                    this,
+                ) { _, _ ->
+                    hmEnablePref?.isChecked = true
+                    updateHearingMatchSummary()
+                }
+
+                calibratePref?.setOnPreferenceClickListener {
+                    HearingMatchDialogFragment.newInstance()
+                        .show(parentFragmentManager, "HearingMatchDialog")
+                    true
+                }
             }
             R.xml.dsp_ear_safety_preferences -> {
                 setupEarSafetyPreferences()
@@ -383,50 +723,22 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         val filePreference = findPreference<FileLibraryPreference>(
             getString(R.string.key_convolver_file)
         ) ?: return
-        val processingPreference = findPreference<Preference>(
-            getString(R.string.key_convolver_processing_rate)
-        ) ?: return
         val sharedPreferences = preferenceManager.sharedPreferences ?: return
         val assignmentKey = getString(R.string.key_convolver_sample_rate_files)
+
+        // Compact wand button inside the Impulse response row to open advanced waveform editing in 1 tap
+        filePreference.trailingActionIconRes = R.drawable.ic_twotone_auto_fix_high_24
+        filePreference.trailingActionContentDescription = getString(R.string.convolver_advanced_editing)
+        filePreference.onTrailingActionClick = {
+            showConvolverAdvImpDialog(sharedPreferences)
+        }
 
         fun assignments() = ConvolverSampleRateFiles.decode(
             sharedPreferences.getString(assignmentKey, "").orEmpty()
         )
 
-        fun processingRate(): Int = reportedProcessingSampleRate
-            ?: (requireActivity().application as MainApplication).engineSampleRate.roundToInt()
-
-        fun selectedImpulseResponse(rate: Int): String {
-            if (!sharedPreferences.getBoolean(getString(R.string.key_convolver_enable), false)) {
-                return getString(R.string.convolver_sample_rate_disabled)
-            }
-
-            val fallbackFile = filePreference.value.orEmpty()
-            val mappedFile = ConvolverSampleRateFiles.resolve(
-                sharedPreferences.getString(assignmentKey, "").orEmpty(),
-                rate,
-                fallbackFile,
-            )
-            val selectedFile = mappedFile.takeIf {
-                File(FileLibraryPreference.createFullPathCompat(requireContext(), it)).isFile
-            } ?: fallbackFile
-            return selectedFile.takeIf(String::isNotBlank)
-                ?.let { File(it).nameWithoutExtension }
-                ?: getString(R.string.convolver_sample_rate_no_file)
-        }
-
         fun updateSummary() {
             val count = assignments().size
-            val rate = processingRate()
-            processingPreference.summary = if (rate > 0) {
-                getString(
-                    R.string.convolver_processing_rate_status,
-                    ConvolverSampleRateFiles.formatKilohertz(rate),
-                    selectedImpulseResponse(rate),
-                )
-            } else {
-                getString(R.string.convolver_sample_rate_processing_inactive)
-            }
             val assignmentsSummary = if (count == 0)
                 getString(R.string.convolver_sample_rate_files_summary)
             else
@@ -457,14 +769,14 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 )
             }.toTypedArray()
 
-            AlertDialog.Builder(requireContext())
+            MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.convolver_sample_rate_files)
                 .setItems(rateLabels) { _, rateIndex ->
                     val rate = sampleRates[rateIndex]
                     val choices = arrayOf(getString(R.string.convolver_sample_rate_use_default)) +
                         filePreference.entries.map(CharSequence::toString)
 
-                    AlertDialog.Builder(requireContext())
+                    MaterialAlertDialogBuilder(requireContext())
                         .setTitle(
                             getString(
                                 R.string.convolver_sample_rate_select_file,
@@ -498,42 +810,95 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         updateSummary()
     }
 
+    private fun showConvolverAdvImpDialog(sharedPreferences: SharedPreferences) {
+        val ctx = context ?: return
+        val advImpKey = getString(R.string.key_convolver_adv_imp)
+        val currentVal = sharedPreferences.getString(advImpKey, Constants.DEFAULT_CONVOLVER_ADVIMP)
+            ?: Constants.DEFAULT_CONVOLVER_ADVIMP
+
+        val input = android.widget.EditText(ctx).apply {
+            setText(currentVal)
+            setSelection(text?.length ?: 0)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 1
+            maxLines = 4
+            typeface = android.graphics.Typeface.MONOSPACE
+            textSize = 14f
+        }
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20.dpToPx, 8.dpToPx, 20.dpToPx, 0)
+            addView(
+                input,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.convolver_advanced_editing)
+            .setView(container)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val updated = input.text?.toString()?.trim().orEmpty()
+                    .ifEmpty { Constants.DEFAULT_CONVOLVER_ADVIMP }
+                sharedPreferences.edit().putString(advImpKey, updated).apply()
+            }
+            .setNeutralButton(R.string.peq_reset) { _, _ ->
+                sharedPreferences.edit().putString(advImpKey, Constants.DEFAULT_CONVOLVER_ADVIMP).apply()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        CustomFontManager.applyToDialog(dialog, prefsApp)
+    }
+
     private fun setupEarSafetyPreferences() {
         val statusPref = findPreference<Preference>(getString(R.string.key_earsafety_status))
         val presetPref = findPreference<ListPreference>(getString(R.string.key_earsafety_headphone_preset))
         val maxSplPref = findPreference<MaterialSeekbarPreference>(getString(R.string.key_earsafety_max_spl))
         val resetPref = findPreference<Preference>(getString(R.string.key_earsafety_reset_dose))
+        earSafetyEnabledKey = getString(R.string.key_earsafety_enable)
+        earSafetyStatusPref = statusPref
 
         fun refreshStatus() {
             if (!isAdded || statusPref == null) return
-            val ctx = requireContext()
-            val snap = EarSafetyManager.getSnapshot(ctx)
-            val weekPct = snap.weeklyDosePercent.roundToInt()
-            val liveDba = RootlessAudioProcessorService.liveEarSafetyDba
-            val liveRed = RootlessAudioProcessorService.liveEarSafetyReductionDb
-            val active = RootlessAudioProcessorService.liveEarSafetyActive && !RootlessAudioProcessorService.liveIdleGated
-            val speakerPaused = RootlessAudioProcessorService.liveEarSafetySpeakerPaused
+            val key = earSafetyEnabledKey ?: return
+            val enabled = preferenceManager.sharedPreferences?.getBoolean(key, false) == true
+            if (!enabled || !statusPref.isVisible) return
+            val appCtx = context?.applicationContext ?: return
+            earSafetySnapshotJob?.cancel()
+            earSafetySnapshotJob = lifecycleScope.launch {
+                val snap = withContext(Dispatchers.IO) {
+                    EarSafetyManager.getSnapshot(appCtx)
+                }
+                if (!isAdded || view == null) return@launch
+                val weekPct = snap.weeklyDosePercent.roundToInt()
+                val liveDba = RootlessAudioProcessorService.liveEarSafetyDba
+                val liveRed = RootlessAudioProcessorService.liveEarSafetyReductionDb
+                val active = RootlessAudioProcessorService.liveEarSafetyActive && !RootlessAudioProcessorService.liveIdleGated
+                val speakerPaused = RootlessAudioProcessorService.liveEarSafetySpeakerPaused
 
-            statusPref.summary = when {
-                speakerPaused && active -> getString(R.string.earsafety_status_speaker, weekPct)
-                active && liveDba >= 30f && liveRed <= -0.5f -> getString(
-                    R.string.earsafety_status_live_guard,
-                    liveDba.roundToInt(),
-                    liveRed,
-                    weekPct,
-                )
-                active && liveDba >= 30f -> getString(
-                    R.string.earsafety_status_live,
-                    liveDba.roundToInt(),
-                    weekPct,
-                    snap.todayMinutes,
-                )
-                else -> getString(R.string.earsafety_status_idle, weekPct, snap.todayMinutes)
+                statusPref.summary = when {
+                    speakerPaused && active -> getString(R.string.earsafety_status_speaker, weekPct)
+                    active && liveDba >= 30f && liveRed <= -0.5f -> getString(
+                        R.string.earsafety_status_live_guard,
+                        liveDba.roundToInt(),
+                        liveRed,
+                        weekPct,
+                    )
+                    active && liveDba >= 30f -> getString(
+                        R.string.earsafety_status_live,
+                        liveDba.roundToInt(),
+                        weekPct,
+                        snap.todayMinutes,
+                    )
+                    else -> getString(R.string.earsafety_status_idle, weekPct, snap.todayMinutes)
+                }
             }
         }
 
         earSafetyStatusUpdater = ::refreshStatus
-        refreshStatus()
 
         presetPref?.setOnPreferenceChangeListener { _, newValue ->
             val spl = (newValue as? String)?.toFloatOrNull()
@@ -571,13 +936,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
     override fun onResume() {
         super.onResume()
-        if (earSafetyStatusUpdater != null) {
-            earSafetyHandler.removeCallbacks(earSafetyTick)
-            earSafetyHandler.post(earSafetyTick)
-        }
+        earSafetyResumed = true
+        earSafetyStatusUpdater?.invoke()
+        updateEarSafetyPolling()
     }
 
     override fun onPause() {
+        earSafetyResumed = false
         earSafetyHandler.removeCallbacks(earSafetyTick)
         super.onPause()
     }
@@ -601,7 +966,12 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
     override fun onDestroy() {
         convolverStatusUpdater = null
+        convolverAutoEqTuneUpdater = null
+        hearingMatchUpdater = null
         earSafetyStatusUpdater = null
+        earSafetyStatusPref = null
+        earSafetySnapshotJob?.cancel()
+        earSafetySnapshotJob = null
         earSafetyHandler.removeCallbacks(earSafetyTick)
         super.onDestroy()
         requireContext().unregisterLocalReceiver(receiver)

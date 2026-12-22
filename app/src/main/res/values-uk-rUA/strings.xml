@@ -167,12 +167,9 @@
     <string name="onboarding_next">Далі</string>
     <string name="onboarding_finish">Завершити</string>
     <string name="onboarding_greeting">Ласкаво просимо до RootlessJamesDSP!</string>
-    <string name="onboarding_caption">Цей асистент допоможе вам виконати налаштування додатка.</string>
     <string name="onboarding_warning">Наразі додаток є незавершеним і може бути нестабільним. Зверніть увагу, що на деяких пристроях він може не працювати належним чином, оскільки використовує Android API, які не передбачені для використання сторонніми додатками.</string>
     <string name="onboarding_fix_permissions_title">Потрібна дія користувача</string>
     <string name="onboarding_fix_permissions">Один або кілька дозволів було відкликано вами або системою.\nЩоб забезпечити правильну роботу додатка, вам потрібно надати ці дозволи знову.\n\nБудь ласка, перезапустіть майстер налаштування для повторного надання цих дозволів.</string>
-    <string name="onboarding_limitations_title">Обмеження</string>
-    <string name="onboarding_limitations_unstable">Важливо! Будь ласка, уважно прочитайте нотатки перед тим, як продовжити.</string>
     <string name="onboarding_methods_title">Оберіть метод налаштування</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -183,12 +180,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF Для досвідчених користувачів\n\u25CF Потрібен комп\'ютер та USB-кабель\n\u25CF Підтримується Android 10+</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF Рекомендується\n\u25CF Не потрібен комп\'ютер\n\u25CF Підходить для всіх версій Android</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF Рекомендується, якщо root-доступ відсутній\n\u25CF Не потрібен комп\'ютер\n\u25CF Тільки для Android 11+</string>
-    <string name="onboarding_methods_root_adb">\u25CF Для досвідчених користувачів\n\u25CF Потрібен комп\'ютер та USB-кабель\n\u25CF Всі версії Android</string>
-    <string name="onboarding_root_shell_fail_title">Немає root-доступу</string>
-    <string name="onboarding_root_shell_fail">Root-права не надані або відсутні на пристрої. Будь ласка, скористайтеся іншим методом налаштування.</string>
-    <string name="onboarding_root_shell_fail_unknown">Не вдалося надати дозвіл через root. Будь ласка, скористайтеся іншим методом налаштування.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">Розширена обробка налаштована</string>
     <string name="onboarding_adb_shizuku_title">Налаштування Shizuku</string>
     <string name="onboarding_adb_adb_title">Налаштування ADB</string>
     <string name="onboarding_adb_caption">Для роботи цієї програми потрібні спеціальні дозволи для вивантаження аудіополітики вашого пристрою. Будь ласка, дотримуйтесь інструкцій нижче.</string>
@@ -210,14 +201,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">Будь ласка, надайте цьому додатку доступ до Shizuku. Якщо ви раніше відмовили в дозволі й спливаюче вікно більше не з\'являється, вам може знадобитися відкрити менеджер дозволів Shizuku й надати доступ вручну.</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">Shizuku не вдалося надати дозволи ADB</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">Будь ласка, зачекайте кілька секунд і спробуйте ще раз. Якщо це не спрацює, спробуйте альтернативний метод.</string>
-    <string name="onboarding_adb_dump_not_granted_title">Дозвіл не надано</string>
-    <string name="onboarding_adb_dump_not_granted">Будь ласка, спочатку виконайте всі кроки інструкції й потім повторіть спробу. Доступ до ADB ще не налаштовано.</string>
     <string name="onboarding_adb_manual_step1">Перейдіть у приховані налаштування Android «Для розробників» і увімкніть параметр «USB-налагодження». Для розблокування цих налаштувань необхідно кілька разів натиснути на номер збірки в налаштуваннях системи.</string>
     <string name="onboarding_adb_manual_step2">Перейдіть на сайт https://app.webadb.com у браузері вашого комп\'ютера (рекомендується використовувати Google Chrome) та під\'єднайте ваш пристрій до комп\'ютера за допомогою USB-кабелю.</string>
     <string name="onboarding_adb_manual_step3">Додайте та підключіть USB-пристрій у WebADB.</string>
     <string name="onboarding_adb_manual_step4">Перейдіть у розділ «Interactive Shell» і виконайте в терміналі таку команду: pm grant %s android.permission.DUMP</string>
     <string name="onboarding_adb_manual_step5">Натисніть «Далі» в цьому додатку, щоб продовжити.</string>
-    <string name="onboarding_adb_manual_step5b">(Додатково) Ви можете назавжди вимкнути запити на дозвіл захоплення аудіо, виконавши цю команду: appops set %s PROJECT_MEDIA allow</string>
     <string name="onboarding_adb_manual_step5c">(Додатково) Ви також можете увімкнути автозапуск, виконавши наступну команду: appops set %s SYSTEM_ALERT_WINDOW allow</string>
     <string name="onboarding_adb_manual_step1_button">Відкрити «Для розробників»</string>
     <string name="onboarding_perm_title">Інші дозволи</string>
@@ -265,7 +253,6 @@
     <string name="session_loss_ignore_on">Не робити жодних дій (може спричинити дублювання звуку)</string>
     <string name="session_loss_ignore_warning">Активація цього параметру може призвести до дублювання звуку, якщо інший додаток для обробки аудіо отримає контроль над поточною аудіосесією. \nЯкщо у вас немає проблем з втратою сесій, то рекомендується залишити цю опцію вимкненою.</string>
     <string name="audio_format_header">Обробка аудіо</string>
-    <string name="audio_format_section_header">Обраний аудіоформат</string>
     <string name="audio_format_processing_header">Параметри обробки аудіо</string>
     <string name="audio_format_processing_legacy">Режим legacy</string>
     <string name="audio_format_processing_legacy_on">Прикріпити глобально до сесії 0 (застаріло)</string>
@@ -275,24 +262,17 @@
     <string name="audio_format_enhanced_processing_off">Розширена обробка вимкнена</string>
     <string name="audio_format_enhanced_processing_info_title">Що таке розширена обробка?</string>
     <string name="audio_format_enhanced_processing_info">Натисніть, щоб переглянути документацію</string>
-    <string name="audio_format_enhanced_processing_info_content">У разі ввімкненої опції «Розширена обробка», ви можете обирати, які додатки виключити з обробки JamesDSP, через меню з трьома крапками в правому нижньому кутку та натиснувши пункт «Виключені додатки». \n\nВимкнення режиму legacy дає змогу кожному додатку використовувати свій власний механізм ефектів JamesDSP для більш тонкого контролю. В іншому випадку всі програми будуть використовувати один механізм обробки, який в Android застарів і більше не повинен використовуватися. \n\nНа жаль, деякі мультимедійні додатки не виконують цю функцію належним чином, тому є ймовірність, що вони не працюватимуть коректно, якщо режим legacy вимкнений. Для розв\'язання цієї проблеми можна увімкнути опцію «Розширена обробка», щоб JamesDSP міг самостійно сканувати аудіосесії, не покладаючись на системні повідомлення та забезпечувати коректну підтримку таких додатків.</string>
-    <string name="audio_format_media_apps_need_restart">Після зміни цього параметра необхідно перезапустити всі активні мультимедійні додатки, щоб відновити обробку звуку.</string>
-    <string name="audio_format_summary">Кодування аудіо, розмір буфера</string>
-    <string name="audio_format_summary_root">Режим legacy, розширена обробка</string>
-    <string name="audio_format_summary_plugin">Оптимізації конвольвера</string>
     <string name="audio_format_encoding">Кодування аудіо</string>
     <string name="audio_format_encoding_int16">16-bit integer PCM</string>
     <string name="audio_format_encoding_float">32-bit float PCM</string>
     <string name="audio_format_buffer_size">Розмір буфера</string>
     <string name="audio_format_buffer_size_unit">&#xa0;samples</string>
     <string name="audio_format_buffer_size_warning_low_value">Попередження: Низькі розміри буфера можуть спричинити проблеми з аудіо, як-от кліппінг!</string>
-    <string name="audio_format_optimization_header">Оптимізації модуля конвольвера</string>
     <string name="audio_format_optimization_refresh">Оновити дані бенчмаркінгу</string>
     <string name="audio_format_optimization_benchmark">Використовувати бенчмарки для оптимізації продуктивності</string>
     <string name="audio_format_optimization_benchmark_summary">Підвищує продуктивність ефектів, які використовують модулі конвольвера</string>
     <string name="audio_format_optimization_benchmark_ongoing">Виконується тест продуктивності…</string>
     <string name="profiles_section_header">Профілі пристрою</string>
-    <string name="profiles_summary">Окремі профілі пристроїв, автоматичне перемикання</string>
     <string name="profiles_enable">Окремі профілі пристроїв</string>
     <string name="profiles_enable_summary_on">Окремі профілі для кожного пристрою увімкнені</string>
     <string name="profiles_enable_summary_off">Окремі профілі для кожного пристрою вимкнені</string>
@@ -310,13 +290,10 @@
     <string name="autostart_service_at_boot">Запуск після завантаження</string>
     <string name="autostart_service_at_boot_off">Не запускати сервіс автоматично після завантаження</string>
     <string name="autostart_service_at_boot_on">Запускати сервіс автоматично після завантаження</string>
-    <string name="powersave">Енергозбереження</string>
     <string name="powersave_suspend">Призупиняти аудіопотік під час простою</string>
     <string name="powersave_suspend_off">Продовжувати обробку, навіть коли контент не відтворюється</string>
     <string name="powersave_suspend_on">Ставити на паузу обробку аудіопотоку для економії енергії</string>
     <string name="troubleshooting">Усунення неполадок</string>
-    <string name="troubleshooting_summary">Додаткові параметри, документація, діагностика</string>
-    <string name="troubleshooting_docs">Документація</string>
     <string name="troubleshooting_actions">Інші дії</string>
     <string name="troubleshooting_dump">Експортувати дамп аудіосесії</string>
     <string name="troubleshooting_dump_summary">Збір та збереження даних для усунення неполадок</string>
@@ -328,15 +305,12 @@
     <string name="troubleshooting_repair_assets">Відновити вбудовані IR, DDC та скрипти</string>
     <string name="troubleshooting_repair_assets_summary">Якщо ви втратили або видалили попередньо встановлені ресурси, ви можете їх відновити. Ресурси, імпортовані або створені вами, залишаться без змін</string>
     <string name="troubleshooting_repair_assets_success">Попередньо встановлені ресурси були відновлені</string>
-    <string name="misc_settings">Інше</string>
-    <string name="misc_settings_summary">Звіти про помилки, інші дії</string>
     <string name="misc_permission_skip_prompt">Пропустити запит дозволу на захоплення</string>
     <string name="misc_permission_auto_start">Автозапуск механізму обробки ефектів під час завантаження</string>
     <string name="misc_permission_restart_setup">Перезапустити майстер налаштування</string>
     <string name="misc_permission_restart_setup_summary">Надати відсутні додаткові дозволи</string>
     <string name="misc_permission_header">Додаткові дозволи</string>
     <string name="assets">Ресурси</string>
-    <string name="network_services">Мережеві сервіси</string>
     <string name="network_autoeq_api_url">URL-адреса API-бекенду AutoEQ</string>
     <string name="network_invalid_url">Неправильний формат URL-адреси</string>
     <string name="network_autoeq_conntest_running">Перевірка з\'єднання з сервером…</string>
@@ -355,16 +329,12 @@
     <string name="credits_dsp">Бібліотека алгоритмів ядра JamesDSP</string>
     <string name="credits_project_page">Сторінка проекту на GitHub</string>
     <string name="credits_project_page_summary">Повідомляйте про проблеми, стежте за оновленнями та читайте програмний код</string>
-    <string name="credits_project_play_page">Відвідати RootlessJamesDSP в Google Play</string>
-    <string name="credits_project_play_page_summary">Пошук нових оновлень</string>
     <string name="credits_project_check_update">Перевірити наявність оновлень…</string>
     <string name="credits_project_check_update_summary">Оновити додаток до останньої версії</string>
     <string name="credits_project_translate">Допомогти з перекладом</string>
     <string name="credits_project_translate_summary">Допоможіть нам перекласти додаток вашою мовою</string>
     <string name="credits_version">Версія додатка</string>
     <string name="credits_build_info">Інформація про збірку</string>
-    <string name="appearance_section_header">Зовнішній вигляд</string>
-    <string name="appearance_summary">Тема додатка, темний режим</string>
     <string name="appearance_title">Тема додатка</string>
     <string name="appearance_theme_mode">Темний режим</string>
     <string name="appearance_theme_mode_default">Використовувати налаштування системи</string>
@@ -372,7 +342,6 @@
     <string name="appearance_theme_mode_dark">Увімк.</string>
     <string name="appearance_pure_black_mode">Режим чистого чорного кольору</string>
     <string name="appearance_app_theme">Колірний акцент теми</string>
-    <string name="appearance_navigation_title">Навігація</string>
     <string name="appearance_nav_hide">Приховати панель навігації під час прокрутки</string>
     <string name="appearance_show_icons">Показувати значки категорій</string>
     <string name="backup_settings">Резервне копіювання та відновлення</string>
@@ -387,19 +356,9 @@
     <string name="backup_weekly">Щотижня</string>
     <string name="backup_select_location">Виберіть папку для створення резервних копій</string>
     <!-- Theme names -->
-    <string name="theme_default">Типові налаштування</string>
-    <string name="theme_monet">Dynamic</string>
-    <string name="theme_greenapple">Green Apple</string>
-    <string name="theme_strawberrydaiquiri">Strawberry Daiquiri</string>
-    <string name="theme_honey">Honey</string>
-    <string name="theme_tealturquoise">Teal &amp; Turquoise</string>
-    <string name="theme_yinyang">Yin &amp; Yang</string>
-    <string name="theme_yotsuba">Yotsuba</string>
-    <string name="theme_tidalwave">Tidal Wave</string>
     <!-- File library preference -->
     <string name="action_import">Імпорт</string>
     <string name="filelibrary_hint_tap_and_hold">Торкніться й утримуйте будь-який елемент для додаткових опцій</string>
-    <string name="filelibrary_context_load">Завантажити</string>
     <string name="filelibrary_context_edit">Редагувати</string>
     <string name="filelibrary_context_overwrite">Перезаписати</string>
     <string name="filelibrary_context_rename">Перейменувати</string>
@@ -449,9 +408,6 @@
     <string name="geq_node_list">Список вузлів</string>
     <string name="geq_no_nodes_defined">Не задано жодного вузла</string>
     <string name="geq_delete_node">Видалити вузол</string>
-    <string name="geq_go_back_to_node_list">Повернутися до списку вузлів</string>
-    <string name="geq_next_node">Наступний вузол</string>
-    <string name="geq_previous_node">Попередній вузол</string>
     <string name="geq_done_spaced">&#160;&#160;Готово&#160;</string>
     <string name="geq_done">Готово</string>
     <string name="geq_cancel_spaced">&#160;&#160;Скасувати&#160;</string>
@@ -520,9 +476,6 @@
     <string name="load_fail_arch_card_title">Модуль вже встановлений?</string>
     <string name="load_fail_arch_card">Якщо ви вже встановили модуль Magisk, можливо, ви вибрали неправильні налаштування під час встановлення. Спробуйте перевстановити модуль і увімкнути сумісність із пристроями Huawei (навіть якщо ваш телефон не вироблений компанією Huawei).</string>
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">Функція недоступна</string>
-    <string name="enhanced_processing_feature_unavailable_content">Функція доступна лише при увімкненій опції «Розширена обробка» в налаштуваннях. Будь ласка, увімкніть цю опцію в «Параметри &gt; Обробка аудіо &gt; Розширена обробка», щоб отримати доступ до цього меню. \n\nПримітка: опція «Розширена обробка» недоступна, якщо увімкнено режим legacy.</string>
-    <string name="enhanced_processing_missing_perm">Покращену обробку було вимкнено через відсутність необхідних дозволів. Будь ласка, повторно налаштуйте їх в параметрах.</string>
     <!-- App list -->
     <string name="app_list_loading">Завантаження списку додатків…</string>
     <string name="app_list_search">Пошук</string>
@@ -533,7 +486,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">Редагувати значення</string>
     <string name="slider_dialog_format_error">Неправильний формат числа. Зміни не застосовано.</string>
-    <string name="slider_dialog_step_error">Значення має бути кратним %1$d. Зміни не застосовано.</string>
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">Ви впевнені?</string>
     <string name="revert_confirmation">Скинути поточний пресет JamesDSP до типових значень?</string>
@@ -553,9 +505,6 @@
     <string name="translation_notice">Допомогти з перекладом</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">Не вдалося оновити</string>
-    <string name="self_update_download_fail">Не вдалося завантажити пакет оновлення. Будь ласка, перевірте ваше інтернет-з\'єднання. Детальніше: %1$s</string>
-    <string name="self_update_install_fail">Помилка при встановленні. %1$s</string>
-    <string name="self_update_finished">Оновлення встановлено. Перезапуск додатка…</string>
     <string name="self_update_no_updates">Наразі немає нових оновлень</string>
     <string name="self_update_notice">Доступне нове оновлення (%1$s)</string>
     <string name="self_update_notice_summary">Натисніть тут, щоб завантажити та встановити оновлення.</string>
@@ -563,7 +512,6 @@
     <string name="self_update_notice_dismiss_snooze">Нагадати пізніше</string>
     <string name="self_update_notice_dismiss_skip">Пропустити це оновлення</string>
     <string name="self_update_state_downloading">Завантаження…</string>
-    <string name="self_update_state_installing">Встановлення…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">Відновлення з резервної копії</string>
     <string name="backup_restore_error">Помилка відновлення резервної копії</string>
@@ -598,7 +546,4 @@
     <string name="device_profile_manage_copy_select">Виберіть профіль для копіювання</string>
     <string name="device_profile_manage_paste_select">Виберіть профілі для перезапису</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">Пакет JamesDSP для Magisk потребує оновлення</string>
-    <string name="version_mismatch_root_description">Встановлений на вашому пристрої пакет JamesDSP для Magisk застарів і більше не підтримується цим застосунком.\n\nБудь ласка, отримайте останню версію ZIP-файлу пакета JamesDSP для Magisk та встановіть його через Magisk.\nЗверніть увагу, що пакет Magisk може замінити цей додаток офіційним застосунком JamesDSP.\n\nБажаєте відвідати веб-сайт для завантаження пакетів Magisk зараз?</string>
-    <string name="version_mismatch_root_toast">Не вдалося запустити. Встановлений пакет JamesDSP для Magisk застарів і більше не підтримується цим застосунком.</string>
 </resources>

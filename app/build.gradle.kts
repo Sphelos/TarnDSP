@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -29,6 +31,7 @@ android {
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
         buildConfigField("String", "BUILD_TIME", "\"${getBuildTime()}\"")
         buildConfigField("boolean", "PREVIEW", "false")
+        buildConfigField("boolean", "UI_LAB", "false")
         buildConfigField(
             "String",
             "GITHUB_UPDATE_REPO",
@@ -53,10 +56,38 @@ android {
         }
     }
 
+    signingConfigs {
+        val ksPropsFile = rootProject.file("keystore.properties")
+        val ksProps = Properties().apply {
+            if (ksPropsFile.isFile) {
+                ksPropsFile.inputStream().use { load(it) }
+            }
+        }
+        val ksStoreFile = ksProps.getProperty("storeFile") ?: System.getenv("TARNDSP_KEYSTORE_FILE")
+        val ksStorePass = ksProps.getProperty("storePassword") ?: System.getenv("TARNDSP_KEYSTORE_PASSWORD")
+        val ksKeyAlias = ksProps.getProperty("keyAlias") ?: System.getenv("TARNDSP_KEY_ALIAS")
+        val ksKeyPass = ksProps.getProperty("keyPassword") ?: System.getenv("TARNDSP_KEY_PASSWORD")
+        if (!ksStoreFile.isNullOrBlank() && !ksStorePass.isNullOrBlank() &&
+            !ksKeyAlias.isNullOrBlank() && !ksKeyPass.isNullOrBlank() &&
+            file(ksStoreFile).isFile
+        ) {
+            create("release") {
+                storeFile = file(ksStoreFile)
+                storePassword = ksStorePass
+                keyAlias = ksKeyAlias
+                keyPassword = ksKeyPass
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-${getCommitCount()}"
+            buildConfigField("boolean", "UI_LAB", "false")
         }
         getByName("release") {
             proguardFiles(
@@ -65,7 +96,16 @@ android {
             )
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            buildConfigField("boolean", "UI_LAB", "false")
+        }
+        create("uiLab") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release", "debug")
+            buildConfigField("boolean", "UI_LAB", "true")
         }
     }
 
@@ -128,6 +168,10 @@ android {
         shaders = false
     }
 
+    androidResources {
+        noCompress += listOf("flac", "gz")
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -139,9 +183,8 @@ android {
 
 dependencies {
     // Kotlin extensions
-    implementation("org.jetbrains.kotlin:kotlin-reflect:2.0.20")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.0")
 
     // AndroidX
@@ -168,7 +211,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.11.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
-    implementation("com.squareup.retrofit2:converter-scalars:2.9.0")
+    implementation("com.squareup.retrofit2:converter-scalars:2.11.0")
 
     // Logging
     implementation("com.jakewharton.timber:timber:5.0.1")
@@ -206,6 +249,8 @@ dependencies {
     releaseImplementation("com.plutolib:pluto-no-op:2.0.9")
     debugImplementation("com.plutolib.plugins:bundle-core:2.0.9")
     releaseImplementation("com.plutolib.plugins:bundle-core-no-op:2.0.9")
+    add("uiLabImplementation", "com.plutolib:pluto-no-op:2.0.9")
+    add("uiLabImplementation", "com.plutolib.plugins:bundle-core-no-op:2.0.9")
 
     // Unit tests
     testImplementation("junit:junit:4.13.2")

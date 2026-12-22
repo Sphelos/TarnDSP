@@ -41,11 +41,25 @@ object CrashReportManager {
     private const val MAX_TRACE_CHARS = 11_000
     private const val CLIENT_HEADER_VALUE = "tarndsp-v1"
     private const val POW_ZERO_BYTES = 2 // 16 leading zero bits
+    const val DEFAULT_WORKER_BASE_URL = "https://tarndsp-crash.sphelos.workers.dev"
+
+    fun workerBaseUrl(crashReportUrl: String = BuildConfig.CRASH_REPORT_URL): String {
+        val normalized = crashReportUrl.trim().trimEnd('/')
+        return if (normalized.startsWith("https://") && normalized.endsWith("/v1/crash")) {
+            normalized.removeSuffix("/v1/crash")
+        } else {
+            DEFAULT_WORKER_BASE_URL
+        }
+    }
 
     private val EMAIL_RE = Regex("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
+    private val BT_MAC_RE = Regex("\\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\\b")
+    private val IPV6_RE = Regex("(?<![A-Za-z0-9_:])(?:(?:(?:[0-9A-Fa-f]{1,4}:){1,4}:|::(?:[fF]{4}(?::0{1,4})?:)?)(?:\\d{1,3}\\.){3}\\d{1,3}|(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,5}(?::[0-9A-Fa-f]{1,4}){1,2}|(?:[0-9A-Fa-f]{1,4}:){1,4}(?::[0-9A-Fa-f]{1,4}){1,3}|(?:[0-9A-Fa-f]{1,4}:){1,3}(?::[0-9A-Fa-f]{1,4}){1,4}|(?:[0-9A-Fa-f]{1,4}:){1,2}(?::[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(?::[0-9A-Fa-f]{1,4}){1,6}|:(?::[0-9A-Fa-f]{1,4}){1,7}|(?:[0-9A-Fa-f]{1,4}:){1,7}:)(?![A-Za-z0-9_:])")
     private val IPV4_RE = Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
-    private val PATH_RE = Regex("/(?:home|Users|storage/emulated/\\d+)/[^\\s:,)\"']+")
+    private val PATH_RE = Regex("/(?:home|Users|storage/emulated/\\d+|sdcard|data/(?:user/\\d+|data))/[^\\s:,)\"']+")
     private val SECRET_RE = Regex("(?i)\\b(?:bearer|token|secret|apikey|api_key|password)\\s*[:=]\\s*[^\\s,;\"']+")
+    private val BEARER_RE = Regex("(?i)\\bBearer\\s+[A-Za-z0-9._\\-~+/]+=*")
+    private val TOKEN_RE = Regex("\\b(?:gh[po]|github_pat)_[A-Za-z0-9_]+\\b")
 
     @Volatile
     private var installed = false
@@ -317,10 +331,12 @@ object CrashReportManager {
         val arr = JSONArray()
         val checks = listOf(
             Constants.PREF_BASS to R.string.key_bass_enable to "bass",
+            Constants.PREF_BASS to R.string.key_bass_virtual_enable to "virtual_bass",
             Constants.PREF_COMPANDER to R.string.key_compander_enable to "compander",
             Constants.PREF_EQ to R.string.key_eq_enable to "eq",
             Constants.PREF_GEQ to R.string.key_geq_enable to "geq",
             Constants.PREF_PEQ to R.string.key_peq_enable to "peq",
+            Constants.PREF_PEQ to R.string.key_hearing_match_enable to "hearing_match",
             Constants.PREF_CONVOLVER to R.string.key_convolver_enable to "convolver",
             Constants.PREF_DDC to R.string.key_ddc_enable to "ddc",
             Constants.PREF_LIVEPROG to R.string.key_liveprog_enable to "liveprog",
@@ -346,9 +362,13 @@ object CrashReportManager {
     private fun scrub(raw: String, maxLen: Int): String {
         var s = raw.replace('\u0000', ' ').take(maxLen)
         s = EMAIL_RE.replace(s, "<redacted-email>")
+        s = BT_MAC_RE.replace(s, "<redacted-mac>")
+        s = IPV6_RE.replace(s, "<redacted-ip>")
         s = IPV4_RE.replace(s, "<redacted-ip>")
         s = PATH_RE.replace(s, "<redacted-path>")
         s = SECRET_RE.replace(s, "<redacted-secret>")
+        s = BEARER_RE.replace(s, "<redacted-secret>")
+        s = TOKEN_RE.replace(s, "<redacted-token>")
         return s.trim()
     }
 
@@ -426,6 +446,7 @@ object CrashReportManager {
                 requestMethod = "POST"
                 connectTimeout = 10_000
                 readTimeout = 10_000
+                instanceFollowRedirects = false
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("X-TarnDSP-Client", CLIENT_HEADER_VALUE)

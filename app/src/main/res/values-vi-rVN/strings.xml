@@ -167,12 +167,9 @@
     <string name="onboarding_next">Tiếp theo</string>
     <string name="onboarding_finish">Xong</string>
     <string name="onboarding_greeting">Chào mừng đến với RootlessJamesDPS!</string>
-    <string name="onboarding_caption">Đây sẽ là phần hướng dẫn sẽ giúp bạn thiết lập ứng dụng này.</string>
     <string name="onboarding_warning">Hiện nay, ứng dụng này chưa hoàn thiện và ổn định. Hãy lưu ý là nó có thể không hoạt động trên một số thiết bị như mong đợi vì nó sử dụng Android APIs không được thiết kế để bên thứ ba sử dụng.</string>
     <string name="onboarding_fix_permissions_title">Yêu cầu hành động của người dùng</string>
     <string name="onboarding_fix_permissions">Một hoặc nhiều quyền đã bị bạn hoặc hệ thống thu hồi.\nĐể đảm bảo ứng dụng này hoạt động chính xác, bạn cần cấp lại các quyền này.\n\nVui lòng làm lại trình hướng dẫn thiết lập để cấp lại các quyền này.</string>
-    <string name="onboarding_limitations_title">Hạn chế</string>
-    <string name="onboarding_limitations_unstable">Lưu ý! Vui lòng đọc kỹ ghi chú trước khi tiếp tục.</string>
     <string name="onboarding_methods_title">Chọn cách để thiết lập</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -183,12 +180,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF Cho người dùng có kinh nghiệm\n\u25CF Cần máy tính và cáp USB\n\u25CF hỗ trợ Android 10 trở lên</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF Đề xuất \n\u25CF Không cần máy tính\n\u25CF áp dụng cho tất cả phiên bản Android</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF Được khuyến nghị nếu chưa thiết lập root\n\u25CF Không cần máy tính\n\u25CF Android 11 trở lên</string>
-    <string name="onboarding_methods_root_adb">\u25CF Cho người dùng có kinh nghiệm\n\u25CF cần máy tính và cáp USB\n\u25CF Dùng cho tất cả phiên bản Android</string>
-    <string name="onboarding_root_shell_fail_title">Không có quyền root</string>
-    <string name="onboarding_root_shell_fail">Không có quyền root. Hãy dùng cách thiết lập khác.</string>
-    <string name="onboarding_root_shell_fail_unknown">Không cấp được quyền thông qua root. Hãy sử dụng cách thiết lập khác.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">Quá trình xử lý nâng cao đã được thiết lập</string>
     <string name="onboarding_adb_shizuku_title">thiết lập Shizuku</string>
     <string name="onboarding_adb_adb_title">Thiết lập ADB</string>
     <string name="onboarding_adb_caption">Ứng dụng này yêu cầu quyền đặc biệt để loại bỏ chính sách âm thanh trên thiết bị của bạn. Hãy làm theo hướng dẫn dưới đây.</string>
@@ -210,14 +201,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">Hãy cấp quyền truy cập ứng dụng này trong Shizuku. Bạn có thể cần mở trình quản lý quyền của Shizuku và cấp quyền theo cách thủ công nếu trước đó bạn đã từ chối và cửa sổ bật lên không còn hiển thị nữa.</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">Shizuku thất bại khi cấp quyền cho ADB</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">Vui lòng đợi vài giây và thử lại. Nếu vẫn không hiệu quả, hãy thử phương pháp thay thế.</string>
-    <string name="onboarding_adb_dump_not_granted_title">Quyền truy cập vẫn chưa được cấp</string>
-    <string name="onboarding_adb_dump_not_granted">Hãy làm theo hướng dẫn trước và thử lại. Quyền truy cập ADB chưa được thiết lập đúng cách.</string>
     <string name="onboarding_adb_manual_step1">Đi tới cài đặt phát triển ẩn của Android và bật gỡ lỗi USB. Bạn cần mở khóa các cài đặt này bằng cách nhấn vào số bản dựng trong cài đặt hệ thống nhiều lần.</string>
     <string name="onboarding_adb_manual_step2">Mở trang https://app.webadb.com trong trình duyệt trên máy tính của bạn (hoạt động ổn định nhất trong Chrome) và kết nối thiết bị của bạn bằng USB với máy tính.</string>
     <string name="onboarding_adb_manual_step3">Thêm và kết nối thiết bị USB trong WebADB.</string>
     <string name="onboarding_adb_manual_step4">Bấm vào \'Interactive Shell\' trong menu và thực hiện lệnh sau trong shell: \'pm grant %s android.permission.DUMP\'</string>
     <string name="onboarding_adb_manual_step5">Chạm vào \'Tiếp tục\' trong ứng dụng này để tiếp tục.</string>
-    <string name="onboarding_adb_manual_step5b">(tùy chọn), bạn có thể bỏ qua luôn lời nhắc cấp phép ghi âm bằng cách thực hiện lệnh này: \'appops set %s PROJECT_MEDIA allow\'</string>
     <string name="onboarding_adb_manual_step5c">(Tùy chọn) Ngoài bước trước, bạn cũng có thể bật tự động khởi động bằng cách thực hiện lệnh sau: \'appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
     <string name="onboarding_adb_manual_step1_button">Mở cài đặt nhà phát triển</string>
     <string name="onboarding_perm_title">Các quyền khác</string>
@@ -265,7 +253,6 @@
     <string name="session_loss_ignore_on">Đừng hực hiện bất kỳ hành động nào (có thể gây ra âm thanh trùng lặp)</string>
     <string name="session_loss_ignore_warning">Việc bật cài đặt này có thể khiến âm thanh bị trùng lặp khi một ứng dụng hiệu ứng âm thanh khác kiểm soát phiên âm thanh.\nVui lòng tắt cài đặt này trừ khi bạn gặp phải sự kiện mất phiên dương tính giả.</string>
     <string name="audio_format_header">Đang xử lý Âm thanh</string>
-    <string name="audio_format_section_header">Định dạng âm thanh ưa thích</string>
     <string name="audio_format_processing_header">Tùy chọn xử lý âm thanh</string>
     <string name="audio_format_processing_legacy">Chế độ cổ điển</string>
     <string name="audio_format_processing_legacy_on">Gán toàn bộ vào phiên 0 (Bị loại bỏ)</string>
@@ -275,24 +262,17 @@
     <string name="audio_format_enhanced_processing_off">Đã tắt xử lý nâng cao</string>
     <string name="audio_format_enhanced_processing_info_title">Xử lý nâng cao là gì?</string>
     <string name="audio_format_enhanced_processing_info">Nhấn để xem tài liệu</string>
-    <string name="audio_format_enhanced_processing_info_content">Khi xử lý nâng cao được bật, Bạn có thể loại trừ một số ứng dụng nhất định khỏi Bị Xử lý Bởi James dsp. Sử dụng menu 3 chấm ở góc dưới cùng bên phải và chọn \'Ứng dụng Bị Loại trừ\' để truy cập tính năng này.\n\n trong khi chế độ cổ điển bị vô hiệu hóa, JamesDSP dựa vào các ứng dụng đa phương tiện để gửi phát sóng hệ thống khi chúng bắt đầu phát lại. Đây là một lợi thế so với chế độ cổ điển vì mỗi ứng dụng có Công cụ Hiệu Ứng James Dsp riêng được gán cho nó, cho phép kiểm soát chi tiết hơn. Nếu Không, với chế độ cổ điển được bật, tất cả các ứng dụng sẽ chia sẻ một công cụ xử lý duy nhất, Mà Android không dùng nữa và không nên sử dụng nữa.\n \n Thật Không May, không phải tất cả các ứng dụng phương tiện đều làm điều này một cách chính xác và do đó, sẽ không hoạt động chính xác với chế độ kế thừa bị vô hiệu hóa. Để giải quyết vấn đề này, bạn có thể bật xử lý nâng cao. Thay vì dựa vào các chương trình phát sóng hệ thống về các phiên truyền thông mới, James Dsp sẽ chủ động tự quét các phiên truyền thông và cho phép hỗ trợ thích hợp cho các ứng dụng truyền thông không hợp tác.</string>
-    <string name="audio_format_media_apps_need_restart">Bạn cần khởi động lại tất cả các ứng dụng đa phương tiện đang hoạt động sau khi thay đổi cài đặt này để tiếp tục xử lý âm thanh.</string>
-    <string name="audio_format_summary">Ưu tiên mã hóa âm thanh, kích thước bộ đệm</string>
-    <string name="audio_format_summary_root">Chế độ kế thừa, xử lý nâng cao</string>
-    <string name="audio_format_summary_plugin">Tối ưu hóa bộ chuyển đổi</string>
     <string name="audio_format_encoding">Mã hóa âm thanh</string>
     <string name="audio_format_encoding_int16">16-bit nguyên PCM</string>
     <string name="audio_format_encoding_float">32-bit nổi PCM</string>
     <string name="audio_format_buffer_size">Kích thước bộ đệm</string>
     <string name="audio_format_buffer_size_unit">&#xa0;mẫu</string>
     <string name="audio_format_buffer_size_warning_low_value">Cảnh báo: Kích thước bộ đệm thấp có thể gây ra các vấn đề về âm thanh như bị rè!</string>
-    <string name="audio_format_optimization_header">Tối ưu hóa mô-đun tích chập</string>
     <string name="audio_format_optimization_refresh">Làm mới dữ liệu điểm chuẩn</string>
     <string name="audio_format_optimization_benchmark">Sử dụng đo điểm chuẩn để tối ưu hóa hiệu suất</string>
     <string name="audio_format_optimization_benchmark_summary">Tăng hiệu suất của các hiệu ứng sử dụng module convolver</string>
     <string name="audio_format_optimization_benchmark_ongoing">Đang trong quá trình đánh giá…</string>
     <string name="profiles_section_header">Cấu hình thiết bị</string>
-    <string name="profiles_summary">Cấu hình trên mỗi hồ sơ thiết bị, tự động chuyển đổi</string>
     <string name="profiles_enable">Đã bật hồ sơ trên mỗi thiết bị</string>
     <string name="profiles_enable_summary_on">Đã bật hồ sơ trên mỗi thiết bị</string>
     <string name="profiles_enable_summary_off">Đã tắt hồ sơ trên mỗi thiết bị</string>
@@ -310,13 +290,10 @@
     <string name="autostart_service_at_boot">Tự chạy dịch vụ sau mỗi lần khởi động lại máy</string>
     <string name="autostart_service_at_boot_off">Không tự khởi động dịch vụ sau khi khởi động lại máy</string>
     <string name="autostart_service_at_boot_on">Tự khởi động dịch vụ sau khi khởi động lại máy</string>
-    <string name="powersave">Tiết kiệm năng lượng</string>
     <string name="powersave_suspend">Tạm dừng đường truyền âm thanh khi không hoạt động</string>
     <string name="powersave_suspend_off">Tiếp tục xử lý ngay cả khi không có nội dung nào đang phát</string>
     <string name="powersave_suspend_on">Tạm dừng đường truyền âm thanh để tiết kiệm năng lượng</string>
     <string name="troubleshooting">Khắc phục sự cố</string>
-    <string name="troubleshooting_summary">Tùy chọn nâng cao, tài liệu, chẩn đoán</string>
-    <string name="troubleshooting_docs">Tài liệu</string>
     <string name="troubleshooting_actions">Các hành động khác</string>
     <string name="troubleshooting_dump">Xuất kết xuất phiên âm thanh…</string>
     <string name="troubleshooting_dump_summary">Thu thập và lưu dữ liệu khắc phục sự cố</string>
@@ -328,15 +305,12 @@
     <string name="troubleshooting_repair_assets">Khôi phục bundled IRS, DDC và các script</string>
     <string name="troubleshooting_repair_assets_summary">Giải nén tài sản được tải trước nếu bạn bị mất chúng</string>
     <string name="troubleshooting_repair_assets_success">Bundled assets đã được khôi phục</string>
-    <string name="misc_settings">Các tùy chọn khác</string>
-    <string name="misc_settings_summary">Báo cáo sự cố, hành động khác</string>
     <string name="misc_permission_skip_prompt">Bỏ qua lời nhắc cấp phép chụp</string>
     <string name="misc_permission_auto_start">Tự động khởi động hiệu ứng động khi khởi động</string>
     <string name="misc_permission_restart_setup">Khởi động lại trình hướng dẫn thiết lập</string>
     <string name="misc_permission_restart_setup_summary">Cấp các quyền tùy chọn còn thiếu</string>
     <string name="misc_permission_header">Quyền tùy chọn</string>
     <string name="assets">Tài sản</string>
-    <string name="network_services">Dịch vụ mạng</string>
     <string name="network_autoeq_api_url">EQTựđộng API phụ trợ URL</string>
     <string name="network_invalid_url">Định dạng URL không hợp lệ</string>
     <string name="network_autoeq_conntest_running">Đang kiểm tra kết nối với máy chủ…</string>
@@ -355,16 +329,12 @@
     <string name="credits_dsp">Thư viện thuật toán cốt lõi JamesDSP được phát triển bởi</string>
     <string name="credits_project_page">Ghé thăm trang web dự án trên GitHub</string>
     <string name="credits_project_page_summary">Báo cáo sự cố, giữ bạn luôn được cập nhật và đọc mã nguồn</string>
-    <string name="credits_project_play_page">Ghé thăm RootlessJamesDSP trên Cửa hàng Play</string>
-    <string name="credits_project_play_page_summary">Tìm kiếm thông tin mới cập nhật</string>
     <string name="credits_project_check_update">Kiểm tra các cập nhật mới…</string>
     <string name="credits_project_check_update_summary">Tải xuống và cài đặt các bản cập nhật nếu có</string>
     <string name="credits_project_translate">Đóng góp bản dịch</string>
     <string name="credits_project_translate_summary">Giúp bọn mình dịch ứng dụng này sang ngôn ngữ của bạn</string>
     <string name="credits_version">Phiên bản ứng dụng</string>
     <string name="credits_build_info">Thông tin bản dựng</string>
-    <string name="appearance_section_header">Giao diện</string>
-    <string name="appearance_summary">Chủ đề ứng dụng, chế độ tối, đen tinh khiết</string>
     <string name="appearance_title">Chủ đề</string>
     <string name="appearance_theme_mode">Chế độ tối</string>
     <string name="appearance_theme_mode_default">Theo giao diện hệ thống</string>
@@ -372,7 +342,6 @@
     <string name="appearance_theme_mode_dark">Bật</string>
     <string name="appearance_pure_black_mode">Đen tinh khiết chế độ tối</string>
     <string name="appearance_app_theme">Giao diện ứng dụng</string>
-    <string name="appearance_navigation_title">Thanh Điều Hướng</string>
     <string name="appearance_nav_hide">Ẩn thanh điều hướng khi cuộn</string>
     <string name="appearance_show_icons">Hiển thị biểu tượng thể loại</string>
     <string name="backup_settings">Sao lưu và khôi phục</string>
@@ -387,19 +356,9 @@
     <string name="backup_weekly">Mỗi tuần</string>
     <string name="backup_select_location">Hãy tạo và chọn một thư mục sao lưu…</string>
     <!-- Theme names -->
-    <string name="theme_default">Mặc định</string>
-    <string name="theme_monet">Năng động</string>
-    <string name="theme_greenapple">Táo xanh</string>
-    <string name="theme_strawberrydaiquiri">Dâu Tây Daiquiri</string>
-    <string name="theme_honey">Mật Ong</string>
-    <string name="theme_tealturquoise">Màu xanh &amp; Turquoise</string>
-    <string name="theme_yinyang">Âm &amp; Dương</string>
-    <string name="theme_yotsuba">Yotsuba</string>
-    <string name="theme_tidalwave">Sóng thủy triều</string>
     <!-- File library preference -->
     <string name="action_import">Nhập</string>
     <string name="filelibrary_hint_tap_and_hold">Nhấn và giữ bất kỳ mục nào để có thêm tùy chọn</string>
-    <string name="filelibrary_context_load">Tải</string>
     <string name="filelibrary_context_edit">Sửa</string>
     <string name="filelibrary_context_overwrite">Ghi đè</string>
     <string name="filelibrary_context_rename">Đổi tên</string>
@@ -449,9 +408,6 @@
     <string name="geq_node_list">Danh sách nút</string>
     <string name="geq_no_nodes_defined">Không có nút nào được xác định</string>
     <string name="geq_delete_node">Xóa nút</string>
-    <string name="geq_go_back_to_node_list">Trở lại danh sách nút</string>
-    <string name="geq_next_node">Nút tiếp theo</string>
-    <string name="geq_previous_node">Nút trước</string>
     <string name="geq_done_spaced">&#160;&#160;Xong&#160;</string>
     <string name="geq_done">Xong</string>
     <string name="geq_cancel_spaced">&#160;&#160;Loại bỏ&#160;</string>
@@ -520,9 +476,6 @@
     <string name="load_fail_arch_card_title">Module đã cài đặt rồi?</string>
     <string name="load_fail_arch_card">Nếu bạn đã cài đặt module magisk, có thể bạn đã chọn những cài đặt không đúng trong quá trình cài đặt. Vui lòng cài đặt lại và thử kích hoạt tính năng tương thích với Huawei (ngay cả khi điện thoại của bạn không phải của hãng này).</string>
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">Tính năng không có sẵn</string>
-    <string name="enhanced_processing_feature_unavailable_content">Tính năng này chỉ có sẵn khi ‘xử lý nâng cao’ được bật trong cài đặt. Vui lòng vào ‘Cài đặt &gt; Xử lý âm thanh &gt; Xử lý nâng cao’ và bật tùy chọn này để truy cập menu.\n\nLưu ý: ‘Xử lý nâng cao’ không thể sử dụng trong khi chế độ legacy được bật.</string>
-    <string name="enhanced_processing_missing_perm">Quá trình xử lý nâng cao đã bị vô hiệu hóa do không đủ quyền. Vui lòng thiết lập lại nó trong cài đặt.</string>
     <!-- App list -->
     <string name="app_list_loading">Đang tải ứng dụng…</string>
     <string name="app_list_search">Tìm kiếm</string>
@@ -533,7 +486,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">Chỉnh sửa giá trị</string>
     <string name="slider_dialog_format_error">Định dạng số không hợp lệ. Những thay đổi không được áp dụng.</string>
-    <string name="slider_dialog_step_error">Giá trị phải là bội số của %1$d. Những thay đổi không được áp dụng.</string>
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">Bạn chắc chứ?</string>
     <string name="revert_confirmation">Bạn có muốn đặt lại cài đặt JamesDSP hiện tại của mình về giá trị mặc định không?</string>
@@ -553,9 +505,6 @@
     <string name="translation_notice">Đóng góp bản dịch</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">Cập nhật không thành công</string>
-    <string name="self_update_download_fail">Không tải được gói cập nhật. xin vui lòng kiểm tra kết nối Internet của bạn. chi tiết: %1$s</string>
-    <string name="self_update_install_fail">Cài đặt thất bại. %1$s</string>
-    <string name="self_update_finished">Đã cập nhật. Ứng dụng đang khởi động lại…</string>
     <string name="self_update_no_updates">Hiện tại không có bản cập nhật mới nào</string>
     <string name="self_update_notice">Đã có bản cập nhật mới (%1$s)</string>
     <string name="self_update_notice_summary">Chạm vào đây để tải xuống và cài đặt bản cập nhật mới.</string>
@@ -563,7 +512,6 @@
     <string name="self_update_notice_dismiss_snooze">Nhắc mình sau nhé</string>
     <string name="self_update_notice_dismiss_skip">Bỏ qua cập nhật này</string>
     <string name="self_update_state_downloading">Đang tải về…</string>
-    <string name="self_update_state_installing">Đang cài đặt…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">Đang khôi phục bản sao</string>
     <string name="backup_restore_error">Khôi phục sao lưu không thành công</string>
@@ -598,7 +546,4 @@
     <string name="device_profile_manage_copy_select">Chọn hồ sơ để sao chép</string>
     <string name="device_profile_manage_paste_select">Chọn hồ sơ để ghi đè</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">Gói magisk JamesDSP cần được cập nhật</string>
-    <string name="version_mismatch_root_description">Gói JamesDSP magisk bạn đã cài đặt trên thiết bị đã lỗi thời và không còn được ứng dụng này hỗ trợ nữa.\n\nVui lòng tải xuống gói ZIP JamesDSP magisk mới nhất và cài đặt qua Magisk.\nLưu ý rằng gói magisk có thể thay thế ứng dụng này bằng ứng dụng chính thức JamesDSP.\n\nBạn có muốn truy cập trang web tải xuống cho các gói Magisk ngay bây giờ không?</string>
-    <string name="version_mismatch_root_toast">Không thể khởi động. JamesDSP Magisk đã cài đặt trên thiết bị của bạn đã quá cũ và không còn được ứng dụng hỗ trợ nữa.</string>
 </resources>

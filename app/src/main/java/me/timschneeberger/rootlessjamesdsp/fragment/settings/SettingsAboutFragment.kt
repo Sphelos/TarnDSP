@@ -3,10 +3,10 @@ package me.timschneeberger.rootlessjamesdsp.fragment.settings
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -14,10 +14,9 @@ import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.flavor.UpdateManager
 import me.timschneeberger.rootlessjamesdsp.model.Translator
+import me.timschneeberger.rootlessjamesdsp.utils.FeedbackManager
 import me.timschneeberger.rootlessjamesdsp.utils.Result
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
-import me.timschneeberger.rootlessjamesdsp.utils.isPlugin
-import me.timschneeberger.rootlessjamesdsp.utils.isRoot
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import org.koin.android.ext.android.inject
 import java.util.Locale
@@ -29,16 +28,14 @@ class SettingsAboutFragment : SettingsBaseFragment() {
 
     private val version by lazy { findPreference<Preference>(getString(R.string.key_credits_version)) }
     private val buildInfo by lazy { findPreference<Preference>(getString(R.string.key_credits_build_info)) }
-    private val googlePlay by lazy { findPreference<Preference>(getString(R.string.key_credits_google_play)) }
     private val selfCheckUpdates by lazy { findPreference<Preference>(getString(R.string.key_credits_check_update)) }
-    private val changelogPref by lazy { findPreference<Preference>(getString(R.string.key_credits_changelog)) }
     private val translatorsGroup by lazy { findPreference<PreferenceGroup>(getString(R.string.key_translators)) }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.app_about_preferences, rootKey)
 
         version?.summary = BuildConfig.VERSION_NAME
-        buildInfo?.isVisible = BuildConfig.DEBUG || BuildConfig.PREVIEW || isPlugin()
+        buildInfo?.isVisible = BuildConfig.DEBUG || BuildConfig.PREVIEW
         val type = if(BuildConfig.PREVIEW)
             "Preview"
         else if(BuildConfig.DEBUG)
@@ -48,21 +45,28 @@ class SettingsAboutFragment : SettingsBaseFragment() {
 
         buildInfo?.summary = "$type build (${BuildConfig.FLAVOR_dependencies}) @${BuildConfig.COMMIT_SHA} (compiled at ${BuildConfig.BUILD_TIME})"
 
-        googlePlay?.isVisible = false
-        selfCheckUpdates?.isVisible = isRoot() || isRootless()
-        selfCheckUpdates?.summary = if (isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isNotBlank()) {
-            getString(R.string.credits_project_check_update_github_summary, BuildConfig.GITHUB_UPDATE_REPO)
+        val hasGithubUpdater = isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isNotBlank()
+        selfCheckUpdates?.isVisible = isRootless()
+        if (hasGithubUpdater) {
+            selfCheckUpdates?.title = getString(R.string.credits_project_updates_and_changelog)
+            selfCheckUpdates?.summary = getString(
+                R.string.credits_project_updates_and_changelog_summary,
+                BuildConfig.GITHUB_UPDATE_REPO
+            )
+            selfCheckUpdates?.setOnPreferenceClickListener {
+                updateManager.showChangelogDialog(requireActivity())
+                true
+            }
         } else {
-            getString(R.string.credits_project_check_update_summary)
-        }
-        selfCheckUpdates?.setOnPreferenceClickListener {
-            checkForUpdates()
-            true
+            selfCheckUpdates?.summary = getString(R.string.credits_project_check_update_summary)
+            selfCheckUpdates?.setOnPreferenceClickListener {
+                checkForUpdates()
+                true
+            }
         }
 
-        changelogPref?.isVisible = isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isNotBlank()
-        changelogPref?.setOnPreferenceClickListener {
-            updateManager.showChangelogDialog(requireActivity())
+        findPreference<Preference>(getString(R.string.key_credits_feedback))?.setOnPreferenceClickListener {
+            FeedbackManager.showFeedbackDialog(requireActivity())
             true
         }
 
@@ -98,20 +102,22 @@ class SettingsAboutFragment : SettingsBaseFragment() {
     }
 
     private fun checkForUpdates() {
-        if (!isRoot() && !isRootless())
+        if (!isRootless())
             return
 
-        if (isRootless() && BuildConfig.GITHUB_UPDATE_REPO.isBlank()) {
+        if (BuildConfig.GITHUB_UPDATE_REPO.isBlank()) {
             context?.toast(getString(R.string.self_update_repo_not_configured))
             return
         }
 
+        if (view == null) return
         context?.toast(getString(R.string.self_update_checking), false)
-        CoroutineScope(Dispatchers.Default).launch {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             updateManager.isUpdateAvailable().collect {
                 when (it) {
                     is Result.Success -> {
                         withContext(Dispatchers.Main) {
+                            if (!isAdded) return@withContext
                             if (it.data)
                                 updateManager.installUpdate(requireActivity())
                             else
@@ -120,6 +126,7 @@ class SettingsAboutFragment : SettingsBaseFragment() {
                     }
                     is Result.Error -> {
                         withContext(Dispatchers.Main) {
+                            if (!isAdded) return@withContext
                             context?.toast(
                                 getString(
                                     R.string.self_update_check_failed,

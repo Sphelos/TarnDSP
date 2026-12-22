@@ -81,7 +81,11 @@ class ProgressDialog(
         binding.progressPercent.visibility = if(isIndeterminate) View.GONE else View.VISIBLE
         binding.progressNumber.visibility = if(isIndeterminate) View.GONE else View.VISIBLE
 
-        val percent = ((currentProgress / maxProgress.toDouble()) * 100.0).roundToInt()
+        val percent = if (maxProgress > 0) {
+            ((currentProgress / maxProgress.toDouble()) * 100.0).roundToInt()
+        } else {
+            0
+        }
         binding.progressPercent.text = "$percent%"
         binding.progress.progress = currentProgress
 

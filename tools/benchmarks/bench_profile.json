@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "description": "Repeatable cross-version & cross-Android benchmark profiles for TarnDSP vs. upstream RootlessJamesDSP 1.6.14.",
+  "common_conditions": {
+    "sample_rate_hz": 48000,
+    "pcm_encoding": "float32",
+    "buffer_samples": 2048,
+    "screen_state": "Home screen (backgrounded) for idle & active CPU; cold-start measured with 3x am start -W",
+    "notification_meters": false,
+    "sample_duration_s": 10
+  },
+  "profiles": {
+    "baseline_upstream_parity": {
+      "purpose": "Apples-to-apples parity with upstream RootlessJamesDSP 1.6.14",
+      "dsp_output": {
+        "limiter_threshold_db": -0.10,
+        "limiter_release_ms": 28.02,
+        "post_gain_db": 0.0,
+        "true_peak_lookahead": false
+      },
+      "dsp_bass": {
+        "enable": true,
+        "max_gain_db": 5.20,
+        "virtual_bass_enable": false
+      },
+      "other_effects_enabled": []
+    },
+    "modern_tarndsp_chain": {
+      "purpose": "Showcases TarnDSP's upgraded DSP stack (more & higher-precision effects running simultaneously)",
+      "dsp_output": {
+        "limiter_threshold_db": -0.10,
+        "limiter_release_ms": 60.0,
+        "post_gain_db": 0.0,
+        "true_peak_lookahead": true
+      },
+      "dsp_bass": {
+        "enable": true,
+        "max_gain_db": 5.20,
+        "virtual_bass_enable": true,
+        "virtual_bass_strength": 40,
+        "virtual_bass_cutoff_hz": 80
+      },
+      "dsp_convolver": {
+        "enable": true,
+        "note": "48 kHz minimum-phase AutoEQ impulse"
+      },
+      "dsp_peq": {
+        "hearing_match_enable": true
+      }
+    }
+  },
+  "commands": {
+    "idle_background": "python3 tools/bench_device.py --pkg com.sphelos.tarndsp --cold-start --cold-start-runs 3 --duration 10 --label v0.7.0-idle --json-out tools/benchmarks/latest_idle.json",
+    "active_background": "python3 tools/bench_device.py --pkg com.sphelos.tarndsp --duration 10 --label v0.7.0-active --json-out tools/benchmarks/latest_active.json",
+    "upstream_comparison": "python3 tools/bench_device.py --pkg me.timschneeberger.rootlessjamesdsp --duration 10 --label upstream-1.6.14 --json-out tools/benchmarks/latest_upstream.json"
+  }
+}

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -16,6 +17,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.un
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ensureIsDirectory
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ensureIsFile
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
+import me.timschneeberger.rootlessjamesdsp.utils.storage.SharedPrefsXmlImporter
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
@@ -29,37 +31,70 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
     private val lock = Any()
 
     private var activeProfile: Profile? = null
+    @Volatile
+    private var initialized = false
+    private val deviceProfilesEnabledKey by lazy { context.getString(R.string.key_device_profiles_enable) }
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == deviceProfilesEnabledKey && prefs.get<Boolean>(R.string.key_device_profiles_enable)) {
+            ensureInitialized()
+        }
+    }
 
     val allProfiles: Array<Profile>
-        get() = getProfileDirectory(null)
-            .ensureIsDirectory()
-            ?.listFiles()
-            ?.filter { it.isDirectory }
-            ?.mapNotNull { dir ->
-                // Transform directory list to parsed profile list
-                File(dir.absoluteFile, FILE_PROFILE)
-                    .ensureIsFile()?.let(Profile::from)
-            }
-            ?.toMutableList()
-            ?.apply {
-                // Active profile may not yet be stored; add if missing
-                activeProfile?.let {
-                    if(!contains(it))
-                        add(it)
+        get() {
+            ensureInitialized()
+            return getProfileDirectory(null)
+                .ensureIsDirectory()
+                ?.listFiles()
+                ?.filter { it.isDirectory }
+                ?.mapNotNull { dir ->
+                    // Transform directory list to parsed profile list
+                    File(dir.absoluteFile, FILE_PROFILE)
+                        .ensureIsFile()?.let(Profile::from)
                 }
-            }
-            ?.sortedBy { it.name }
-            ?.toTypedArray() ?: arrayOf()
+                ?.toMutableList()
+                ?.apply {
+                    // Active profile may not yet be stored; add if missing
+                    activeProfile?.let {
+                        if (!contains(it))
+                            add(it)
+                    }
+                }
+                ?.sortedBy { it.name }
+                ?.toTypedArray() ?: arrayOf()
+        }
 
     init {
-        resetState()
-        context.registerLocalReceiver(this, IntentFilter(Constants.ACTION_BACKUP_RESTORED))
-        routingObserver.registerOnRoutingChangeListener(this)
+        prefs.registerOnSharedPreferenceChangeListener(prefListener)
+        if (prefs.get<Boolean>(R.string.key_device_profiles_enable)) {
+            ensureInitialized()
+        }
+    }
+
+    private fun ensureInitialized() {
+        if (initialized) return
+        val shouldRegister: Boolean
+        synchronized(lock) {
+            if (initialized) return
+            initialized = true
+            resetState()
+            shouldRegister = true
+        }
+        if (shouldRegister) {
+            context.registerLocalReceiver(this, IntentFilter(Constants.ACTION_BACKUP_RESTORED))
+            routingObserver.registerOnRoutingChangeListener(this)
+        }
     }
 
     protected fun finalize() {
-        context.unregisterLocalReceiver(this)
-        routingObserver.unregisterOnRoutingChangeListener(this)
+        prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+        if (initialized) {
+            try {
+                context.unregisterLocalReceiver(this)
+            } catch (_: Exception) {
+            }
+            routingObserver.unregisterOnRoutingChangeListener(this)
+        }
     }
 
     private fun resetState() {
@@ -70,9 +105,10 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
     }
 
     override fun onRoutingDeviceChanged(device: RoutingObserver.Device?) {
-        if(!prefs.get<Boolean>(R.string.key_device_profiles_enable))
+        if (!prefs.get<Boolean>(R.string.key_device_profiles_enable))
             return
 
+        ensureInitialized()
         Timber.d("onRoutingDeviceChanged: $device")
         rotate(device ?: return)
     }
@@ -82,6 +118,7 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
     }
 
     fun rotate(newProfile: Profile) {
+        ensureInitialized()
         synchronized(lock) {
             Timber.d("Rotating profile from '${activeProfile?.id}' to '${newProfile.id}'")
             if(newProfile.id == activeProfile?.id) {
@@ -95,6 +132,7 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
     }
 
     fun copy(source: Profile, destinations: Array<Profile>) {
+        ensureInitialized()
         synchronized(lock) {
             if (source == activeProfile) {
                 // If source is active, store current settings in destination
@@ -134,6 +172,7 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
     }
 
     fun delete(profiles: Array<Profile>) {
+        ensureInitialized()
         synchronized(lock) {
             profiles.forEach { profile ->
                 Timber.d("Deleting profile '${profile.id}'")
@@ -176,11 +215,8 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
 
         store(profile)
 
-        // Clear old current files
-        getPrefsDirectory().listFiles()
-            ?.filter { it.name.startsWith("dsp_") }
-            ?.filter { it.extension == "xml" }
-            ?.forEach { it.delete() }
+        // Clear old current files and in-memory SharedPreferences cache
+        SharedPrefsXmlImporter.clearDspPrefs(context)
     }
 
     private fun store(profile: Profile) {
@@ -210,10 +246,6 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
 
     private fun getProfileDirectory(id: String?): File {
         return File(context.applicationInfo.dataDir + "/files/profiles", (id ?: ""))
-    }
-
-    private fun getPrefsDirectory(): File {
-        return File(context.applicationInfo.dataDir, "shared_prefs")
     }
 
     override fun onReceive(context: Context?, intent: Intent?) {

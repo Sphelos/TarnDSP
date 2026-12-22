@@ -136,19 +136,19 @@ PY
 cd "$ROOT"
 
 # 1. GCC fast regression suite
-banner "1/6 Host DSP Regression Suite (GCC)"
+banner "1/7 Host DSP Regression Suite (GCC)"
 bash tools/run_dsp_tests.sh
 
 # 2. Clang ASan + UBSan + LSan + TSan
-banner "2/6 Host DSP Sanitizers (Clang ASan/UBSan/LSan/TSan)"
+banner "2/7 Host DSP Sanitizers (Clang ASan/UBSan/LSan/TSan)"
 bash tools/run_dsp_tests.sh --sanitizers
 
 # 3. Clang RTSan steady-state zero-alloc check
-banner "3/6 Host DSP Real-Time Safety Check (Clang RTSan)"
+banner "3/7 Host DSP Real-Time Safety Check (Clang RTSan)"
 bash tools/run_dsp_tests.sh --rtsan
 
 # 4. libFuzzer smoke test
-banner "4/6 libFuzzer DSP Smoke Test (${FUZZ_SECONDS}s)"
+banner "4/7 libFuzzer DSP Smoke Test (${FUZZ_SECONDS}s)"
 if ! command -v clang >/dev/null 2>&1 || ! command -v clang++ >/dev/null 2>&1; then
     echo "ERROR: clang and clang++ are required for the libFuzzer smoke test" >&2
     exit 1
@@ -184,7 +184,7 @@ UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
 echo "[PASS] libFuzzer smoke test (${FUZZ_SECONDS}s, 0 crashes/leaks)"
 
 # 5. Privacy grep on tracked files
-banner "5/6 Tracked-File Privacy Guard"
+banner "5/7 Tracked-File Privacy Guard"
 PRIVACY_FAIL=0
 USER_PAT='hypr''test'
 
@@ -225,17 +225,24 @@ if ((PRIVACY_FAIL)); then
 fi
 echo "[PASS] No leaked usernames, personal emails, or LAN/Tailscale IPs in tracked files"
 
-# 6. Release APK build + 16 KB alignment + badging check
+# 6. JVM unit tests + 7. Release APK build + 16 KB alignment + badging check
 APK_PATH=""
 if ((SKIP_APK)); then
-    banner "6/6 APK Build & Verification (SKIPPED via --skip-apk)"
+    banner "6/7 JVM Unit Tests (SKIPPED via --skip-apk)"
+    banner "7/7 APK Build & Verification (SKIPPED via --skip-apk)"
 else
-    banner "6/6 Release APK Build (arm64-v8a), zipalign & aapt2"
     if [[ ! -d "$JDK17" ]]; then
         echo "ERROR: OpenJDK 17 not found at $JDK17" >&2
         exit 1
     fi
     GRADLE_STARTED=1
+
+    banner "6/7 JVM Unit Tests (OpenJDK 17)"
+    JAVA_HOME="$JDK17" ./gradlew -Dorg.gradle.java.home="$JDK17" \
+        testRootlessFdroidDebugUnitTest -PtargetAbi=arm64-v8a
+    echo "[PASS] testRootlessFdroidDebugUnitTest"
+
+    banner "7/7 Release APK Build (arm64-v8a), zipalign & aapt2"
     JAVA_HOME="$JDK17" ./gradlew -Dorg.gradle.java.home="$JDK17" \
         assembleRootlessFdroidRelease -PtargetAbi=arm64-v8a
 

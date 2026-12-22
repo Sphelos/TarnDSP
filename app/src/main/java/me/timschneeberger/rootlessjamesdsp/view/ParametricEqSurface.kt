@@ -84,11 +84,6 @@ class ParametricEqSurface(context: Context?, attrs: AttributeSet?) : View(contex
         updateDbRange()
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        setLayerType(LAYER_TYPE_HARDWARE, null)
-    }
-
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         mWidth = (right - left).toFloat()

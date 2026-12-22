@@ -6,12 +6,14 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.setMargins
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.ViewCardBinding
@@ -62,18 +64,21 @@ class Card @JvmOverloads constructor(
             binding.close.isVisible = value
             binding.checkbox.isVisible = false
         }
+    private fun String.toDisplayText(): CharSequence =
+        if (indexOf('<') >= 0 || indexOf('&') >= 0) asHtml() else this
+
     var titleText: String? = null
         set(value) {
             field = value
             binding.title.isVisible = value != null
             if(value != null) {
-                binding.title.text = value.asHtml()
+                binding.title.text = value.toDisplayText()
             }
         }
     var bodyText: String? = null
         set(value) {
             field = value
-            binding.text.text = value?.asHtml() ?: ""
+            binding.text.text = value?.toDisplayText() ?: ""
         }
     @DrawableRes var iconSrc: Int = 0
         set(value) {
@@ -116,11 +121,45 @@ class Card @JvmOverloads constructor(
         iconSrc = a.getResourceId(R.styleable.Card_iconSrc, 0)
         iconTint = a.getColorStateList(R.styleable.Card_iconTint)
 
+        val compact = a.getBoolean(R.styleable.Card_compact, false)
         val iconCentered = a.getBoolean(R.styleable.Card_iconCentered, false)
         val iconParams = LayoutParams(binding.icon.layoutParams)
-        iconParams.setMargins(0, 0, 14.dpToPx, 0)
+        if (compact) {
+            iconParams.width = 20.dpToPx
+            iconParams.height = 20.dpToPx
+            iconParams.setMargins(0, 0, 10.dpToPx, 0)
+        } else {
+            iconParams.setMargins(0, 0, 14.dpToPx, 0)
+        }
         iconParams.gravity = if(iconCentered) Gravity.CENTER_VERTICAL else Gravity.TOP
         binding.icon.layoutParams = iconParams
+
+        if (compact) {
+            (binding.content.layoutParams as? ViewGroup.MarginLayoutParams)?.apply {
+                setMargins(12.dpToPx, 8.dpToPx, 12.dpToPx, 8.dpToPx)
+                binding.content.layoutParams = this
+            }
+            binding.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            (binding.title.layoutParams as? ViewGroup.MarginLayoutParams)?.apply {
+                bottomMargin = 2.dpToPx
+                binding.title.layoutParams = this
+            }
+            binding.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            binding.text.setLineSpacing(1.dpToPx.toFloat(), 1f)
+            (binding.button.layoutParams as? ViewGroup.MarginLayoutParams)?.apply {
+                topMargin = 4.dpToPx
+                binding.button.layoutParams = this
+            }
+            binding.button.minWidth = 132.dpToPx
+            binding.button.minHeight = 36.dpToPx
+            binding.button.minimumHeight = 36.dpToPx
+            binding.button.setPadding(14.dpToPx, 6.dpToPx, 14.dpToPx, 6.dpToPx)
+            binding.button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            (binding.button as? MaterialButton)?.apply {
+                insetTop = 0
+                insetBottom = 0
+            }
+        }
 
         val margin = a.getDimensionPixelSize(R.styleable.Card_cardMargin, 0)
         val rootParams = LayoutParams(binding.root.layoutParams)

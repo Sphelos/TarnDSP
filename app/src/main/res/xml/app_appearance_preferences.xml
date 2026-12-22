@@ -80,10 +80,46 @@
             app:iconSpaceReserved="false" />
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_active_first_sort"
+            android:defaultValue="@bool/default_appearance_active_first_sort"
+            android:title="@string/appearance_active_first_sort"
+            android:summary="@string/appearance_active_first_sort_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_high_clarity"
+            android:defaultValue="@bool/default_appearance_high_clarity"
+            android:title="@string/appearance_high_clarity"
+            android:summary="@string/appearance_high_clarity_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_reyk_font"
+            android:defaultValue="@bool/default_appearance_reyk_font"
+            android:title="@string/appearance_reyk_font"
+            android:summary="@string/appearance_reyk_font_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
             android:key="@string/key_appearance_mono_font"
             android:defaultValue="@bool/default_appearance_mono_font"
             android:title="@string/appearance_mono_font"
             android:summary="@string/appearance_mono_font_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="@string/key_appearance_custom_font_import"
+            android:title="@string/appearance_custom_font_title"
+            android:summary="@string/appearance_custom_font_summary_idle"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="@string/key_appearance_custom_font_reset"
+            android:title="@string/appearance_custom_font_reset_title"
+            android:summary="@string/appearance_custom_font_reset_summary"
+            app:isPreferenceVisible="false"
+            app:persistent="false"
             app:iconSpaceReserved="false" />
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference

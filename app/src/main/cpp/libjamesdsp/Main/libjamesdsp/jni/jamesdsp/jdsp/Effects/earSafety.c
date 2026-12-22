@@ -223,6 +223,10 @@ void EarSafetyProcess(JamesDSPLib *jdsp, size_t n)
 	double slowP = es->slowPower;
 	double spikeG = es->spikeGain;
 	double guardG = es->guardGain;
+	if (!isfinite(fastP)) fastP = 0.0;
+	if (!isfinite(slowP)) slowP = 0.0;
+	if (!isfinite(spikeG)) spikeG = 1.0;
+	if (!isfinite(guardG)) guardG = 1.0;
 
 	AWeightBiquad *b0 = &es->aWeight[0];
 	AWeightBiquad *b1 = &es->aWeight[1];
@@ -237,8 +241,10 @@ void EarSafetyProcess(JamesDSPLib *jdsp, size_t n)
 
 	for (size_t i = 0; i < n; i++)
 	{
-		const double inL = (double)x1[i];
-		const double inR = (double)x2[i];
+		double inL = (double)x1[i];
+		double inR = (double)x2[i];
+		if (!isfinite(inL)) { inL = 0.0; x1[i] = 0.0f; }
+		if (!isfinite(inR)) { inR = 0.0; x2[i] = 0.0f; }
 
 		if (!paused)
 		{
@@ -250,8 +256,19 @@ void EarSafetyProcess(JamesDSPLib *jdsp, size_t n)
 			yR = aWeightBiquadTick(b1, yR, 1);
 			yR = aWeightBiquadTick(b2, yR, 1);
 
-			/* Stereo sine-referenced power: full-scale 1 kHz stereo sine -> p = 1.0 (0 dBFS) */
-			const double p = yL * yL + yR * yR;
+			if (!isfinite(yL) || !isfinite(yR))
+			{
+				for (int s = 0; s < 3; s++)
+				{
+					es->aWeight[s].z1L = es->aWeight[s].z2L = 0.0;
+					es->aWeight[s].z1R = es->aWeight[s].z2R = 0.0;
+				}
+				yL = 0.0;
+				yR = 0.0;
+			}
+
+			/* Worst-ear sine-referenced power: full-scale 1 kHz stereo or hard-panned sine -> p = 1.0 (0 dBFS) */
+			const double p = 2.0 * fmax(yL * yL, yR * yR);
 			fastP += fastAlpha * (p - fastP);
 			slowP += slowAlpha * (p - slowP);
 		}
@@ -260,6 +277,8 @@ void EarSafetyProcess(JamesDSPLib *jdsp, size_t n)
 			fastP *= (1.0 - fastAlpha);
 			slowP *= (1.0 - slowAlpha);
 		}
+		if (!isfinite(fastP)) fastP = 0.0;
+		if (!isfinite(slowP)) slowP = 0.0;
 
 		double spikeTarget = 1.0;
 		if (spikeOn && fastP > spikeThreshP)
@@ -269,6 +288,7 @@ void EarSafetyProcess(JamesDSPLib *jdsp, size_t n)
 		}
 		const double sAlpha = (spikeTarget < spikeG) ? spikeAtk : spikeRel;
 		spikeG += sAlpha * (spikeTarget - spikeG);
+		if (!isfinite(spikeG)) spikeG = 1.0;
 
 		double guardTarget = 1.0;
 		if (guardOn && slowP > guardThreshP)
@@ -278,6 +298,7 @@ void EarSafetyProcess(JamesDSPLib *jdsp, size_t n)
 		}
 		const double gAlpha = (guardTarget < guardG) ? guardAtk : guardRel;
 		guardG += gAlpha * (guardTarget - guardG);
+		if (!isfinite(guardG)) guardG = 1.0;
 
 		const double g = (spikeG < guardG) ? spikeG : guardG;
 		if (g < 0.99999)

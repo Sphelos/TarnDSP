@@ -2,6 +2,8 @@ package me.timschneeberger.rootlessjamesdsp.interop
 
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +18,7 @@ import me.timschneeberger.rootlessjamesdsp.view.ProgressDialog
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 
 object BenchmarkManager : KoinComponent {
     private val varPrefs by inject<Preferences.Var>()
@@ -53,10 +56,21 @@ object BenchmarkManager : KoinComponent {
             assert(context.isUiContext)
         }
 
+        val finished = AtomicBoolean(false)
+        val mainHandler = Handler(Looper.getMainLooper())
+        fun finishOnce(success: Boolean) {
+            if (!finished.compareAndSet(false, true)) return
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                onFinished(success)
+            } else {
+                mainHandler.post { onFinished(success) }
+            }
+        }
+
         var job: Job? = null
         val dialog = ProgressDialog(context) {
             job?.cancel()
-            onFinished(false)
+            finishOnce(false)
         }.apply {
             isIndeterminate = true
             title = context.getString(R.string.preparing)
@@ -94,7 +108,7 @@ object BenchmarkManager : KoinComponent {
         }
 
         job.invokeOnCompletion { thr ->
-            onFinished(thr == null)
+            finishOnce(thr == null)
         }
     }
 

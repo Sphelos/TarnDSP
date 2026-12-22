@@ -12,7 +12,13 @@ interface ThemingDelegate {
     fun applyAppTheme(activity: Activity)
 
     companion object {
-        fun getThemeResIds(appTheme: AppTheme, isAmoled: Boolean, isMonoFont: Boolean = false): List<Int> {
+        fun getThemeResIds(
+            appTheme: AppTheme,
+            isAmoled: Boolean,
+            isMonoFont: Boolean = false,
+            isHighClarity: Boolean = false,
+            isReykFont: Boolean = false,
+        ): List<Int> {
             val resIds = mutableListOf<Int>()
             resIds += when (appTheme) {
                 AppTheme.SAILOR_TANGERINE -> R.style.Theme_RootlessJamesDSP_SailorTangerine
@@ -21,6 +27,7 @@ interface ThemingDelegate {
                 AppTheme.RIVER_DELTA -> R.style.Theme_RootlessJamesDSP_RiverDelta
                 AppTheme.AMETHYST -> R.style.Theme_RootlessJamesDSP_Amethyst
                 AppTheme.HYDRANGEA -> R.style.Theme_RootlessJamesDSP_Hydrangea
+                AppTheme.HARBOUR_LOTUS -> R.style.Theme_RootlessJamesDSP_HarbourLotus
                 AppTheme.CUSTOM -> R.style.Theme_RootlessJamesDSP_Custom
             }
 
@@ -28,7 +35,11 @@ interface ThemingDelegate {
                 resIds += R.style.ThemeOverlay_RootlessJamesDSP_Amoled
             }
 
-            if (isMonoFont) {
+            if (isHighClarity) {
+                resIds += R.style.ThemeOverlay_RootlessJamesDSP_HighClarity
+            } else if (isReykFont) {
+                resIds += R.style.ThemeOverlay_RootlessJamesDSP_ReykFont
+            } else if (isMonoFont) {
                 resIds += R.style.ThemeOverlay_RootlessJamesDSP_MonoFont
             }
 
@@ -42,7 +53,10 @@ class ThemingDelegateImpl : ThemingDelegate, KoinComponent {
 
     override fun applyAppTheme(activity: Activity) {
         val isAmoled = preferences.get<Boolean>(R.string.key_appearance_pure_black)
-        val isMonoFont = preferences.get<Boolean>(R.string.key_appearance_mono_font)
+        val hasCustomFont = preferences.get<Boolean>(R.string.key_appearance_custom_font_enabled)
+        val isMonoFont = !hasCustomFont && preferences.get<Boolean>(R.string.key_appearance_mono_font)
+        val isHighClarity = !hasCustomFont && preferences.get<Boolean>(R.string.key_appearance_high_clarity)
+        val isReykFont = !hasCustomFont && preferences.get<Boolean>(R.string.key_appearance_reyk_font)
         var appTheme = AppTheme.fromNameSafe(preferences.get<String>(R.string.key_appearance_app_theme))
         if (appTheme == AppTheme.CUSTOM && !CustomThemeEngine.isSupported) {
             appTheme = AppTheme.SAILOR_TANGERINE
@@ -50,6 +64,7 @@ class ThemingDelegateImpl : ThemingDelegate, KoinComponent {
         if (appTheme == AppTheme.CUSTOM) {
             CustomThemeEngine.applyToActivity(activity, preferences, isAmoled)
         }
-        ThemingDelegate.getThemeResIds(appTheme, isAmoled, isMonoFont).forEach { activity.setTheme(it) }
+        ThemingDelegate.getThemeResIds(appTheme, isAmoled, isMonoFont, isHighClarity, isReykFont)
+            .forEach { activity.setTheme(it) }
     }
 }

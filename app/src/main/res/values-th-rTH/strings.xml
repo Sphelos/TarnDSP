@@ -73,8 +73,6 @@
     <string name="compander_tftransforms">การแปลงความถี่เวลา</string>
     <string name="compander_tftransforms_stft">เครื่องแบบ (ฟูเรียร์แบบสั้น)</string>
     <string name="compander_tftransforms_continuous_wavelet">Multiresolution (Continuous wavelet, incomplete dual frame)</string>
-    <string name="compander_tftransforms_undersampling">Https://crowdin. com/translate/rootlessjamesdsp/21/en-th#4237</string>
-    <string name="compander_tftransforms_time_domain">Https://crowdin. com/translate/rootlessjamesdsp/21/en-th#4237</string>
     <string name="eq_enable">อีควอไลเซอร์หลายรูปแบบ</string>
     <string name="eq_filter_type">ประเภทตัวกรอง</string>
     <string name="eq_interpolator">อินเตอร์โพเลเตอร์</string>
@@ -167,12 +165,9 @@
     <string name="onboarding_next">ถัดไป</string>
     <string name="onboarding_finish">เสร็จ</string>
     <string name="onboarding_greeting">ยินดีต้อนรับสู่ RootlessJamesDSP!</string>
-    <string name="onboarding_caption">ผู้ช่วยนี้จะช่วยคุณตั้งค่าแอพนี้ </string>
     <string name="onboarding_warning">ปัจจุบัน แอปพลิเคชันนี้ยังไม่เสร็จสมบูรณ์และไม่เสถียร  โปรดทราบว่าอาจใช้ไม่ได้กับอุปกรณ์บางอย่างตามที่คาดไว้ เนื่องจากใช้ Android APIs ที่ไม่ได้ออกแบบมาเพื่อใช้งานโดยบุคคลที่สาม</string>
     <string name="onboarding_fix_permissions_title">ผู้ใช้ต้องดำเนินการ</string>
     <string name="onboarding_fix_permissions">คุณหรือระบบเพิกถอนสิทธิ์อย่างน้อยหนึ่งสิทธิ์\nเพื่อให้แน่ใจว่าแอปนี้ทำงานได้อย่างถูกต้อง คุณต้องให้สิทธิ์อีกครั้ง\n\nโปรดทำวิซาร์ดการตั้งค่าใหม่เพื่อให้สิทธิ์เหล่านี้อีกครั้ง</string>
-    <string name="onboarding_limitations_title">ข้อจำกัด</string>
-    <string name="onboarding_limitations_unstable">สำคัญ!  โปรดอ่านหมายเหตุอย่างละเอียดก่อนดำเนินการต่อ</string>
     <string name="onboarding_methods_title">เลือกวิธีการตั้งค่า</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -183,12 +178,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF สำหรับผู้ใช้ขั้นสูง\n\u25CF ต้องใช้คอมพิวเตอร์และสาย USB\n\u25CF รองรับ Android 10+</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF แนะนำ\n\u25CF ไม่จำเป็นต้องใช้คอมพิวเตอร์ภายนอก\n\u25CF เวอร์ชัน Android ทั้งหมด</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF แนะนำ หากไม่ได้ตั้งค่า Root \n\u25CF ไม่จำเป็นต้องใช้คอมพิวเตอร์ภายนอก\n\u25CF Android 11+ เท่านั้น</string>
-    <string name="onboarding_methods_root_adb">\u25CF สำหรับผู้ใช้ขั้นสูง\n\u25CF ต้องใช้คอมพิวเตอร์และสาย USB\n\u25CFA Android เวอร์ชันทั้งหมด</string>
-    <string name="onboarding_root_shell_fail_title">ไม่มีการเข้าถึง Root</string>
-    <string name="onboarding_root_shell_fail">ไม่มีการเข้าถึง Root  โปรดใช้วิธีการตั้งค่าอื่น</string>
-    <string name="onboarding_root_shell_fail_unknown">การให้สิทธิ์ผ่าน Root ล้มเหลว  โปรดใช้วิธีการตั้งค่าอื่น</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">มีการตั้งค่าการประมวลผลขั้นสูง</string>
     <string name="onboarding_adb_shizuku_title">ตั้งค่า Shizuku</string>
     <string name="onboarding_adb_adb_title">ตั้งค่า ADB</string>
     <string name="onboarding_adb_caption">แอปนี้ต้องการสิทธิ์พิเศษในการทิ้งนโยบายเสียงของอุปกรณ์  โปรดปฏิบัติตามคำแนะนำด้านล่าง</string>
@@ -211,14 +200,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">โปรดให้สิทธิ์การเข้าถึงแอปพลิเคชันนี้แก่ Shizuku คุณอาจต้องเปิดตัวจัดการสิทธิ์ของ Shizuku และอนุญาตสิทธิ์ด้วยตนเอง หากคุณเคยปฏิเสธและป๊อปอัปไม่แสดงอีกต่อไป</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">Shizuku ล้มเหลวในการให้สิทธิ์ ADB</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">โปรดรอสักครู่แล้วลองอีกครั้ง  หากยังไม่ได้ผล ให้ลองใช้วิธีอื่น</string>
-    <string name="onboarding_adb_dump_not_granted_title">ยังไม่ได้รับการอนุญาต</string>
-    <string name="onboarding_adb_dump_not_granted">โปรดทำตามคำแนะนำก่อนแล้วลองอีกครั้ง  การเข้าถึง ADB ยังไม่ได้ตั้งค่าอย่างถูกต้อง</string>
     <string name="onboarding_adb_manual_step1">ไปที่การตั้งค่าการพัฒนาที่ซ่อนอยู่ของ Android และเปิดใช้งานการดีบัก USB  คุณต้องปลดล็อกการตั้งค่าเหล่านี้โดยแตะหมายเลขบิลด์ในการตั้งค่าระบบหลายๆ ครั้ง</string>
     <string name="onboarding_adb_manual_step2">เปิด https://app.webadb.com ในเบราว์เซอร์ของคอมพิวเตอร์ (ทำงานได้ดีที่สุดใน Chrome) และเชื่อมต่ออุปกรณ์ของคุณโดยใช้ USB เข้ากับคอมพิวเตอร์ </string>
     <string name="onboarding_adb_manual_step3">เพิ่มและเชื่อมต่ออุปกรณ์ USB ใน WebADB</string>
     <string name="onboarding_adb_manual_step4">ไปที่ \'Interactive Shell\' และดำเนินการคำสั่งต่อไปนี้ใน shell: \'pm grant %s android.permission.DUMP\'</string>
     <string name="onboarding_adb_manual_step5">แตะ \'ถัดไป\' ในแอปนี้เพื่อดำเนินการต่อ</string>
-    <string name="onboarding_adb_manual_step5b">(ไม่บังคับ) คุณสามารถข้ามการอนุญาตการบันทึกเสียงได้อย่างถาวรโดยดำเนินการคำสั่งนี้: \'appops set %s PROJECT_MEDIA allow\'</string>
     <string name="onboarding_adb_manual_step5c">(ไม่บังคับ) นอกจากขั้นตอนก่อนหน้าแล้ว คุณยังสามารถเปิดใช้งานการเริ่มอัตโนมัติโดยดำเนินการคำสั่งต่อไปนี้: \'appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
     <string name="onboarding_adb_manual_step1_button">เปิดการตั้งค่าการพัฒนา</string>
     <string name="onboarding_perm_title">สิทธิ์อื่นๆ</string>
@@ -266,7 +252,6 @@
     <string name="session_loss_ignore_on">อย่าดำเนินการใดๆ (อาจทำให้เกิดเสียงที่ซ้ำกัน)</string>
     <string name="session_loss_ignore_warning">การเปิดใช้งานการตั้งค่านี้อาจทำให้เกิดเสียงที่ซ้ำกันเมื่อแอปเอฟเฟ็กต์เสียงอื่นเข้าควบคุมเซสชันเสียง\nโปรดปิดการตั้งค่านี้ไว้จนกว่าคุณจะพบกับเหตุการณ์การสูญเสียเซสชันที่เป็นเท็จ</string>
     <string name="audio_format_header">การประมวลผลเสียง</string>
-    <string name="audio_format_section_header">รูปแบบเสียงที่ต้องการ</string>
     <string name="audio_format_processing_header">ตัวเลือกการประมวลผลเสียง</string>
     <string name="audio_format_processing_legacy">โหมดดั้งเดิม</string>
     <string name="audio_format_processing_legacy_on">แนบส่วนกลางกับเซสชัน 0 (เลิกใช้แล้ว)</string>
@@ -276,24 +261,17 @@
     <string name="audio_format_enhanced_processing_off">การประมวลผลขั้นสูงถูกปิดใช้งาน</string>
     <string name="audio_format_enhanced_processing_info_title">การประมวลผลขั้นสูงคืออะไร?</string>
     <string name="audio_format_enhanced_processing_info">แตะเพื่อดูเอกสาร</string>
-    <string name="audio_format_enhanced_processing_info_content">เมื่อเปิดใช้งานการประมวลผลขั้นสูง คุณสามารถเลือกแยกบางแอปออกจากการประมวลผลโดย JamesDSP  ใช้เมนู 3 จุดที่มุมล่างขวาและเลือก \'แอปที่ยกเว้น\' เพื่อเข้าถึงคุณลักษณะนี้\n\nในขณะที่โหมดดั้งเดิมปิดอยู่ JamesDSP อาศัยแอปสื่อเพื่อส่งการออกอากาศของระบบเมื่อเริ่มเล่น  นี่เป็นข้อได้เปรียบเหนือโหมดเดิมเพราะแต่ละแอปจะได้รับเอ็นจิ้นเอฟเฟกต์ JamesDSP ของตัวเอง ซึ่งช่วยให้สามารถควบคุมได้ละเอียดยิ่งขึ้น  มิฉะนั้น เมื่อเปิดโหมดเดิม แอปทั้งหมดจะใช้เครื่องมือประมวลผลเดียวร่วมกัน ซึ่ง Android เลิกใช้งานและไม่ควรใช้อีกต่อไป\n\nขออภัย แอปสื่อบางแอปเท่านั้นที่ทำสิ่งนี้ได้อย่างถูกต้อง ดังนั้น จะทำงานไม่ถูกต้องในโหมดเดิม  พิการ.  เพื่อแก้ปัญหานี้ คุณสามารถเปิดใช้งานการประมวลผลขั้นสูง  แทนที่จะพึ่งพาการออกอากาศของระบบเกี่ยวกับเซสชันสื่อใหม่ JamesDSP จะสแกนหาเซสชันสื่อในเชิงรุกด้วยตัวเอง และอนุญาตให้มีการสนับสนุนอย่างเหมาะสมสำหรับแอปสื่อที่ไม่ให้ความร่วมมือ</string>
-    <string name="audio_format_media_apps_need_restart">คุณต้องรีสตาร์ทแอปสื่อที่ใช้งานอยู่ทั้งหมดหลังจากเปลี่ยนการตั้งค่านี้เพื่อดำเนินการประมวลผลเสียงต่อ</string>
-    <string name="audio_format_summary">การเข้ารหัสเสียงที่ต้องการ ขนาดบัฟเฟอร์ </string>
-    <string name="audio_format_summary_root">โหมด Legacy การประมวลผลขั้นสูง</string>
-    <string name="audio_format_summary_plugin">การเพิ่มประสิทธิภาพ Convolver</string>
     <string name="audio_format_encoding">การเข้ารหัสเสียง</string>
     <string name="audio_format_encoding_int16">PCM จำนวนเต็ม 16 บิต</string>
     <string name="audio_format_encoding_float">PCM โฟลต 32 บิต</string>
     <string name="audio_format_buffer_size">ขนาดของบัฟเฟอร์</string>
     <string name="audio_format_buffer_size_unit">&#xa0;ตัวอย่าง</string>
     <string name="audio_format_buffer_size_warning_low_value">คำเตือน: ขนาดบัฟเฟอร์ต่ำอาจทำให้เกิดปัญหาด้านเสียง เช่น การตัด!</string>
-    <string name="audio_format_optimization_header">การเพิ่มประสิทธิภาพโมดูล Convolver</string>
     <string name="audio_format_optimization_refresh">รีเฟรชข้อมูลการเปรียบเทียบ</string>
     <string name="audio_format_optimization_benchmark">ใช้เกณฑ์มาตรฐานเพื่อเพิ่มประสิทธิภาพ</string>
     <string name="audio_format_optimization_benchmark_summary">เพิ่มประสิทธิภาพของเอฟเฟกต์ที่ใช้โมดูล convolver</string>
     <string name="audio_format_optimization_benchmark_ongoing">กำลังดำเนินการเปรียบเทียบ…</string>
     <string name="profiles_section_header">โปรไฟล์อุปกรณ์ </string>
-    <string name="profiles_summary">โปรไฟล์ต่ออุปกรณ์ การสลับอัตโนมัติ</string>
     <string name="profiles_enable">โปรไฟล์ต่ออุปกรณ์ </string>
     <string name="profiles_enable_summary_on">เปิดใช้งานโปรไฟล์ต่ออุปกรณ์แล้ว</string>
     <string name="profiles_enable_summary_off">ปิดใช้งานโปรไฟล์ต่ออุปกรณ์ </string>
@@ -311,13 +289,10 @@
     <string name="autostart_service_at_boot">เปิดตัวหลังจากบูต</string>
     <string name="autostart_service_at_boot_off">อย่าเริ่มบริการโดยอัตโนมัติหลังจากบู๊ต</string>
     <string name="autostart_service_at_boot_on">เริ่มบริการโดยอัตโนมัติหลังจากบู๊ต</string>
-    <string name="powersave">ประหยัดพลังงาน</string>
     <string name="powersave_suspend">ระงับท่อส่งเสียงในขณะที่ไม่ได้ใช้งาน</string>
     <string name="powersave_suspend_off">ประมวลผลต่อไปแม้ในขณะที่ไม่มีเนื้อหากำลังเล่นอยู่</string>
     <string name="powersave_suspend_on">หยุดท่อเสียงชั่วคราวเพื่อประหยัดพลังงาน</string>
     <string name="troubleshooting">การแก้ไขปัญหา</string>
-    <string name="troubleshooting_summary">ตัวเลือกขั้นสูง เอกสารประกอบ การวินิจฉัย</string>
-    <string name="troubleshooting_docs">เอกสาร</string>
     <string name="troubleshooting_actions">ตัวเลือกเบ็ดเตล็ด</string>
     <string name="troubleshooting_dump">ส่งออกดัมพ์เซสชันเสียง…</string>
     <string name="troubleshooting_dump_summary">เก็บข้อมูลการแก้ปัญหา</string>
@@ -329,15 +304,12 @@
     <string name="troubleshooting_repair_assets">กู้คืน IRS, DDC และสคริปต์ที่รวมไว้ </string>
     <string name="troubleshooting_repair_assets_summary">แกะเนื้อหาที่โหลดไว้ล่วงหน้าหากคุณทำหาย</string>
     <string name="troubleshooting_repair_assets_success">ค่าที่กำหนดเอาไว้ถูกเรียกคืนแล้ว</string>
-    <string name="misc_settings">เบ็ดเตล็ด</string>
-    <string name="misc_settings_summary">รายงานข้อขัดข้อง การดำเนินการอื่นๆ</string>
     <string name="misc_permission_skip_prompt">ข้ามพรอมต์การอนุญาตให้จับภาพ</string>
     <string name="misc_permission_auto_start">เอ็นจิ้นเอฟเฟกต์สตาร์ทอัตโนมัติเมื่อบู๊ต</string>
     <string name="misc_permission_restart_setup">รีสตาร์ทวิซาร์ดการตั้งค่า</string>
     <string name="misc_permission_restart_setup_summary">ให้สิทธิ์เพิ่มเติมที่ขาดหายไป</string>
     <string name="misc_permission_header">สิทธิ์เพิ่มเติม</string>
     <string name="assets">สินทรัพย์</string>
-    <string name="network_services">บริการเครือข่าย</string>
     <string name="network_autoeq_api_url">URL แบ็กเอนด์ AutoEQ API</string>
     <string name="network_invalid_url">รูปแบบ URL ไม่ถูกต้อง</string>
     <string name="network_autoeq_conntest_running">กำลังทดสอบการเชื่อมต่อกับเซิร์ฟเวอร์…</string>
@@ -356,16 +328,12 @@
     <string name="credits_dsp">ไลบรารีอัลกอริทึมหลักของ JamesDSP ที่พัฒนาโดย</string>
     <string name="credits_project_page">เยี่ยมชมเว็บไซต์โครงการบน GitHub</string>
     <string name="credits_project_page_summary">รายงานปัญหา อัปเดตตัวเองอยู่เสมอ และอ่านซอร์สโค้ด</string>
-    <string name="credits_project_play_page">เยี่ยมชม RootlessJamesDSP บน Google Play</string>
-    <string name="credits_project_play_page_summary">ค้นหาการอัพเดต</string>
     <string name="credits_project_check_update">ตรวจสอบการอัปเดตใหม่…</string>
     <string name="credits_project_check_update_summary">ดาวน์โหลดและติดตั้งการอัปเดตหากมี</string>
     <string name="credits_project_translate">ร่วมแปล</string>
     <string name="credits_project_translate_summary">ช่วยเราแปลแอพนี้เป็นภาษาของคุณ</string>
     <string name="credits_version">เวอร์ชันแอปพลิเคชัน</string>
     <string name="credits_build_info">สร้างข้อมูล</string>
-    <string name="appearance_section_header">ลักษณะ</string>
-    <string name="appearance_summary">ธีมแอพ โหมดมืดดำบริสุทธิ์ </string>
     <string name="appearance_title">ธีม</string>
     <string name="appearance_theme_mode">โหมดมืด</string>
     <string name="appearance_theme_mode_default">ตามธีมระบบ</string>
@@ -373,7 +341,6 @@
     <string name="appearance_theme_mode_dark">เปิด</string>
     <string name="appearance_pure_black_mode">โหมดมืดดำสนิท</string>
     <string name="appearance_app_theme">ธีมแอพ</string>
-    <string name="appearance_navigation_title">การนำทาง</string>
     <string name="appearance_nav_hide">ซ่อนแถบนำทางในการเลื่อน</string>
     <string name="appearance_show_icons">แสดงไอคอนหมวดหมู่</string>
     <string name="backup_settings">การสำรองข้อมูลและคืนค่า</string>
@@ -388,19 +355,9 @@
     <string name="backup_weekly">รายสัปดาห์</string>
     <string name="backup_select_location">โปรดสร้างและเลือกไดเร็กทอรีสำรอง...</string>
     <!-- Theme names -->
-    <string name="theme_default">ค่าเริ่มต้น</string>
-    <string name="theme_monet">ไดนามิก</string>
-    <string name="theme_greenapple">แอปเปิลเขียว</string>
-    <string name="theme_strawberrydaiquiri">สตอเบอรี่ไดกิวรี่</string>
-    <string name="theme_honey">น้ำผึ้ง</string>
-    <string name="theme_tealturquoise">นกเป็ดน้ำ &amp;  สีฟ้าคราม</string>
-    <string name="theme_yinyang">หยิน&amp;หยาง</string>
-    <string name="theme_yotsuba">สี่ใบ</string>
-    <string name="theme_tidalwave">คลื่นยักษ์ </string>
     <!-- File library preference -->
     <string name="action_import">นําเข้า</string>
     <string name="filelibrary_hint_tap_and_hold">แตะรายการใดก็ได้ค้างไว้เพื่อดูตัวเลือกเพิ่มเติม</string>
-    <string name="filelibrary_context_load">โหลด</string>
     <string name="filelibrary_context_edit">แก้ไข</string>
     <string name="filelibrary_context_overwrite">เขียนทับ</string>
     <string name="filelibrary_context_rename">เปลี่ยนชื่อ</string>
@@ -450,9 +407,6 @@
     <string name="geq_node_list">รายการโหนด</string>
     <string name="geq_no_nodes_defined">ไม่ได้กำหนดโหนด</string>
     <string name="geq_delete_node">ลบโหนด</string>
-    <string name="geq_go_back_to_node_list">กลับไปที่รายการโหนด</string>
-    <string name="geq_next_node">โหนดถัดไป</string>
-    <string name="geq_previous_node">โหนดก่อนหน้า</string>
     <string name="geq_done_spaced">&#160;&#160;เสร็จสิ้น&#160;</string>
     <string name="geq_done">เสร็จสิ้น</string>
     <string name="geq_cancel_spaced">&#160;&#160;ทิ้ง&#160;</string>
@@ -464,7 +418,7 @@
     <string name="geq_gain">ได้รับ</string>
     <string name="geq_frequency">ความถี่</string>
     <!-- AutoEQ GraphicEQ selector -->
-    <string name="geq_api_network_error">ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์</string>
+    <string name="geq_api_network_error">ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ %1$s</string>
     <string name="geq_api_network_error_details_code">เซิร์ฟเวอร์ตอบกลับด้วยรหัสข้อผิดพลาด: %1$d</string>
     <string name="autoeq_search">ค้นหา AutoEQ</string>
     <string name="autoeq_enter_model">ใส่รุ่นหูฟังของคุณ…</string>
@@ -521,9 +475,6 @@
     <string name="load_fail_arch_card_title">ติดตั้งโมดูลแล้ว?</string>
     <string name="load_fail_arch_card">หากคุณติดตั้งโมดูล magisk แล้ว คุณอาจเลือกการตั้งค่าผิดระหว่างการติดตั้ง  โปรดติดตั้งใหม่และลองเปิดใช้งานความเข้ากันได้ของ Huawei (แม้ว่าโทรศัพท์ของคุณจะไม่ได้มาจากผู้ผลิตรายนั้นก็ตาม)</string>
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">คุณลักษณะไม่พร้อมใช้งาน</string>
-    <string name="enhanced_processing_feature_unavailable_content">คุณลักษณะนี้ใช้ได้เฉพาะเมื่อเปิดใช้งาน \'การประมวลผลขั้นสูง\' ในการตั้งค่า  โปรดไปที่ \'การตั้งค่า &gt;  การประมวลผลเสียง &gt;  การประมวลผลขั้นสูง\' และเปิดใช้งานตัวเลือกนั้นเพื่อเข้าถึงเมนูนี้\n\nหมายเหตุ: ไม่สามารถใช้ \'การประมวลผลขั้นสูง\' ในขณะที่เปิดใช้งานโหมดเดิม</string>
-    <string name="enhanced_processing_missing_perm">การประมวลผลขั้นสูงถูกปิดใช้งานเนื่องจากไม่มีสิทธิ์  โปรดตั้งค่าใหม่ในการตั้งค่า</string>
     <!-- App list -->
     <string name="app_list_loading">กำลังโหลดแอป …</string>
     <string name="app_list_search">ค้นหา</string>
@@ -534,7 +485,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">แก้ไขค่า</string>
     <string name="slider_dialog_format_error">รูปแบบตัวเลขไม่ถูกต้อง  การเปลี่ยนแปลงไม่ได้ใช้ </string>
-    <string name="slider_dialog_step_error">ค่าต้องเป็นผลคูณของ %1$d  การเปลี่ยนแปลงไม่ได้ใช้ </string>
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">คุณแน่ใจไหม?</string>
     <string name="revert_confirmation">คุณต้องการรีเซ็ตการตั้งค่าล่วงหน้าของ JamesDSP ปัจจุบันเป็นค่าเริ่มต้นหรือไม่</string>
@@ -554,9 +504,6 @@
     <string name="translation_notice">ร่วมแปล</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">อัปเดตล้มเหลว</string>
-    <string name="self_update_download_fail">ดาวน์โหลดแพ็คเกจอัพเดทไม่สำเร็จ  โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคุณ  รายละเอียด: %1$s</string>
-    <string name="self_update_install_fail">การติดตั้งล้มเหลว.  %1$s</string>
-    <string name="self_update_finished">ติดตั้งการอัปเดตแล้ว  แอพกำลังรีสตาร์ท ...</string>
     <string name="self_update_no_updates">ไม่มีการอัปเดตใหม่ในขณะนี้ </string>
     <string name="self_update_notice">มีการอัปเดตใหม่ (%1$s)</string>
     <string name="self_update_notice_summary">แตะที่นี่เพื่อดาวน์โหลดและติดตั้งการอัปเดตใหม่</string>
@@ -564,7 +511,6 @@
     <string name="self_update_notice_dismiss_snooze">เตือนฉันในภายหลัง</string>
     <string name="self_update_notice_dismiss_skip">ข้ามการอัปเดต</string>
     <string name="self_update_state_downloading">กำลังดาวน์โหลด...</string>
-    <string name="self_update_state_installing">กำลังติดตั้ง…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">การคืนค่าการสำรองข้อมูล</string>
     <string name="backup_restore_error">กู้คืนการสำรองข้อมูลล้มเหลว</string>
@@ -599,7 +545,4 @@
     <string name="device_profile_manage_copy_select">เลือกโปรไฟล์ที่จะคัดลอก</string>
     <string name="device_profile_manage_paste_select">เลือกโปรไฟล์ที่จะเขียนทับ</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">แพ็คเกจ Magisk JamesDSP ต้องการการอัปเดต</string>
-    <string name="version_mismatch_root_description">แพ็คเกจ magisk JamesDSP ที่ติดตั้งบนอุปกรณ์ของคุณล้าสมัยและแอปนี้ไม่รองรับอีกต่อไป\n\nโปรดเรียกค้น ZIP แพ็คเกจ magisk JamesDSP ล่าสุดและติดตั้งผ่าน Magisk\nโปรดทราบว่าแพ็คเกจ magisk อาจแทนที่แอปนี้ด้วยแอป JamesDSP อย่างเป็นทางการ  .\n\nคุณต้องการไปที่เว็บไซต์ดาวน์โหลดแพ็คเกจ Magisk ตอนนี้หรือไม่?</string>
-    <string name="version_mismatch_root_toast">ไม่สามารถเริ่มต้น  แพ็คเกจ Magisk JamesDSP ที่ติดตั้งนั้นเก่าเกินไปและแอพนี้ไม่รองรับอีกต่อไป</string>
 </resources>

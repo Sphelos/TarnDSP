@@ -156,12 +156,9 @@
     <string name="onboarding_next">İleri</string>
     <string name="onboarding_finish">Bitir</string>
     <string name="onboarding_greeting">RootlessJamesDSP\'ye hoşgeldiniz!</string>
-    <string name="onboarding_caption">Asistan bu uygulamayı ayarlamanıza yardımcı olacaktır.</string>
     <string name="onboarding_warning">Şimdilik bu uygulama bitirilmemiştir ve stabil değildir. Lütfen bilin ki üçüncü partiler için yapılmayan Android API\'ları kullanıldığı için bazı cihazlarda çalışmayabilir.</string>
     <string name="onboarding_fix_permissions_title">Kullanıcı eylemi gerekli</string>
     <string name="onboarding_fix_permissions">Bir ve ya daha fazla izin sisteminiz tarafından geri alınmış.\nBu uygulamanın düzgün çalıştığından emin olmak için izinleri yeniden vermeniz gerekiyor.\n\nLütfen bu izinleri yeniden vermek için kuruluş asistanını yeniden kullanın.</string>
-    <string name="onboarding_limitations_title">Sınırlar</string>
-    <string name="onboarding_limitations_unstable">Önemli! Lütfen ilerlemeden önce dikkatli bir şekilde notları okuyunuz.</string>
     <string name="onboarding_methods_title">Kuruluş yöntemini seçin</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -172,12 +169,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF Gelişmiş kullanıcılar için\n\u25CFBilgisayar ve USB kablosu gereklidir\n\u25CFAndroid 10+ desteği var</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CFÖnerilir\n\u25CFHarici bilgisayar gerekli değil\n\u25CFTüm android sürümleri</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF Eğer cihaz rootlu değil ise önerilir\n\u25CF Harici bilgisayara gerek yok\n\u25CF Sadece Android 11 ve üstü</string>
-    <string name="onboarding_methods_root_adb">\u25CF Gelişmiş kullanıcılar için\n\u25CF Bilgisayar ve UDB kablosu gerekli\n\u25CFTüm Android sürümleri</string>
-    <string name="onboarding_root_shell_fail_title">Root erişimi yok</string>
-    <string name="onboarding_root_shell_fail">Root erişimi bulunmuyor. Lütfen başka bir kurulum yöntemi deneyin.</string>
-    <string name="onboarding_root_shell_fail_unknown">Root ile izin verilemedi. Lütfen başka bir kurulum yöntemi deneyin.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">Gelişmiş işleme kurulu</string>
     <string name="onboarding_adb_shizuku_title">Shizuku kurulumu</string>
     <string name="onboarding_adb_adb_title">ADB kurulum</string>
     <string name="onboarding_adb_caption">Bu uygulama cihazınızın ses politikasını çöpe boşaltmak için özel izinler gerektirir. Lütfen aşağıdaki talimatları takip edin.</string>
@@ -199,14 +190,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">Lütfen bu uygulamaya, Shizuku\'ya erişim izni verin. Shizuku\'nun izin yöneticisini açmalısınız. Daha önce reddettiyseniz ve açılır pencere artık görünmüyorsa izni manuel olarak vermeniz gerekebilir.</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">Shizuku ya ADB izinleri verilemedi</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">Lütfen birkaç saniye bekleyin, ve tekrar deneyin. Hala çalışmıyorsa, alternatif yöntemi deneyin.</string>
-    <string name="onboarding_adb_dump_not_granted_title">İzin henüz verilmedi</string>
-    <string name="onboarding_adb_dump_not_granted">Lütfen önce talimatları izleyin ve tekrar deneyin. ADB erişimi henüz düzgün bir şekilde kurulmadı.</string>
     <string name="onboarding_adb_manual_step1">Android\'in gizli geliştirme ayarlarına gidin ve USB hata ayıklamasını etkinleştirin. Sistem ayarlarında yapı numarasına birkaç kez dokunarak bu ayarların kilidini açmanız gerekir.</string>
     <string name="onboarding_adb_manual_step2">Bilgisayarınızın tarayıcısında https://app.webadb.com adresini açın (en iyi Chrome\'da çalışır) ve cihazınızı USB kullanarak bilgisayara bağlayın.</string>
     <string name="onboarding_adb_manual_step3">USB cihazını WebADB\'ye ekleyin ve bağlayın.</string>
     <string name="onboarding_adb_manual_step4">\"Etkileşimli Shell\" e gidin ve kabukta şu komutu yürütün: \"pm grant %s android.permission.DUMP\"</string>
     <string name="onboarding_adb_manual_step5">Devam etmek için bu uygulamada \'İleri\' ye dokunun.</string>
-    <string name="onboarding_adb_manual_step5b">(isteğe bağlı) şu komutu yürüterek ses yakalama izin isteklerini kalıcı olarak atlayabilirsiniz: \'appops set %s PROJECT_MEDIA allow\'</string>
     <string name="onboarding_adb_manual_step5c">(isteğe bağlı) önceki adıma ek olarak, aşağıdaki komutu yürüterek otomatik başlatmayı da etkinleştirebilirsiniz: \'appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
     <string name="onboarding_adb_manual_step1_button">Geliştirme ayarlarını aç</string>
     <string name="onboarding_perm_title">Diğer izinler</string>
@@ -254,7 +242,6 @@
     <string name="session_loss_ignore_on">Herhangi bir işlem yapmayın (yinelenen sese neden olabilir)</string>
     <string name="session_loss_ignore_warning">Bu ayarın etkinleştirilmesi, başka bir ses efektleri uygulaması bir ses oturumunun kontrolünü ele geçirdiğinde yinelenen sese neden olabilir.\nYanlış pozitif oturum kaybı olaylarıyla karşılaşmadığınız sürece lütfen bu ayarı devre dışı bırakın.</string>
     <string name="audio_format_header">Ses işleme</string>
-    <string name="audio_format_section_header">Tercih edilen ses formatı</string>
     <string name="audio_format_processing_header">Ses işleme seçenekleri</string>
     <string name="audio_format_processing_legacy">Eski mod</string>
     <string name="audio_format_processing_legacy_on">Genel olarak oturumu 0\'a ekle (kullanımdan kaldırıldı)</string>
@@ -264,10 +251,6 @@
     <string name="audio_format_enhanced_processing_off">Gelişmiş işleme devre dışı</string>
     <string name="audio_format_enhanced_processing_info_title">Gelişmiş işleme nedir?</string>
     <string name="audio_format_enhanced_processing_info">Dokümentasyona bakmak için tıklayın</string>
-    <string name="audio_format_enhanced_processing_info_content">Gelişmiş işleme etkinleştirildiğinde, belirli uygulamaların JamesDSP tarafından işlenmesini seçerek hariç tutabilirsiniz. Bu özelliğe erişmek için sağ alt köşedeki 3 noktalı menüyü kullanın ve \'Hariç tutulan uygulamalar\'ı seçin.\n\nEski mod devre dışıyken JamesDSP, oynatmaya başlatıldıklarında bir sistem yayını göndermek için medya uygulamalarını kullanır. Bu, eski moda göre bir avantajdır çünkü her uygulama, kendisine atanmış kendi JamesDSP efekt motorunu alır ve bu da daha ayrıntılı kontrol sağlar. Aksi takdirde, eski mod açıkken tüm uygulamalar, Android\'in kullanımdan kaldırdığı ve artık kullanılmaması gereken tek bir işleme motorunu paylaşır.\n\nMaalesef, tüm medya uygulamaları bunu doğru şekilde yapmaz ve bu nedenle eski modla düzgün çalışmaz. Bu sorunu çözmek için gelişmiş işlemeyi etkinleştirebilirsiniz. JamesDSP, yeni medya oturumları hakkında sistem yayınlarına güvenmek yerine proaktif olarak medya oturumlarını kendisi tarayacak ve işbirliği yapmayan medya uygulamaları için uygun desteği sağlayacaktır.</string>
-    <string name="audio_format_media_apps_need_restart">Ses işlemeye devam etmek için bu ayarı değiştirdikten sonra tüm aktif medya uygulamalarını yeniden başlatmanız gerekir.</string>
-    <string name="audio_format_summary">Tercih edilen ses kodlaması, tampon boyutu</string>
-    <string name="audio_format_summary_root">Eski mod, gelişmiş işleme</string>
     <string name="audio_format_encoding">Ses kodlaması</string>
     <string name="audio_format_encoding_int16">16 bitlik tamsayı PCM</string>
     <string name="audio_format_encoding_float">32 bit kayan PCM</string>
@@ -275,7 +258,6 @@
     <string name="audio_format_buffer_size_unit">&#xa0;örnekler</string>
     <string name="audio_format_buffer_size_warning_low_value">Uyarı: Düşük arabellek boyutları, kırpma gibi ses sorunlarına neden olabilir!</string>
     <string name="profiles_section_header">Cihaz profilleri</string>
-    <string name="profiles_summary">Cihaz başına profiller, otomatik geçiş</string>
     <string name="profiles_enable">Cihaz başına profiller</string>
     <string name="profiles_enable_summary_on">Cihaz başına profiller etkinleştirildi</string>
     <string name="profiles_enable_summary_off">Cihaz başına profiller devre dışı bırakıldı</string>
@@ -293,13 +275,10 @@
     <string name="autostart_service_at_boot">Önyüklemeden sonra başlat</string>
     <string name="autostart_service_at_boot_off">Önyüklemeden sonra hizmeti otomatik olarak başlatma</string>
     <string name="autostart_service_at_boot_on">Önyüklemeden sonra hizmeti otomatik olarak başlat</string>
-    <string name="powersave">Güç tasarrufu</string>
     <string name="powersave_suspend">Boştayken ses ardışık düzenini askıya al</string>
     <string name="powersave_suspend_off">Hiçbir içerik oynatılmadığında bile işlemeye devam edin</string>
     <string name="powersave_suspend_on">Güç tasarrufu için ses ardışık düzenini duraklatın</string>
     <string name="troubleshooting">Sorun giderme</string>
-    <string name="troubleshooting_summary">Gelişmiş seçenekler, belgeler, teşhis</string>
-    <string name="troubleshooting_docs">Belgeler</string>
     <string name="troubleshooting_actions">Çeşitli eylemler</string>
     <string name="troubleshooting_dump">Ses oturumu dökümünü dışa aktar…</string>
     <string name="troubleshooting_dump_summary">Sorun giderme verilerini toplayın ve kaydedin</string>
@@ -311,15 +290,12 @@
     <string name="troubleshooting_repair_assets">Paketlenmiş IRS, DDC ve komutları geri yükleyin</string>
     <string name="troubleshooting_repair_assets_summary">Kaybettiyseniz önceden yüklenmiş parçaları paketinden çıkarın</string>
     <string name="troubleshooting_repair_assets_success">Paketlenmiş parçalar geri yüklendi</string>
-    <string name="misc_settings">Çeşitli</string>
-    <string name="misc_settings_summary">Çökme raporları, diğer işlemler</string>
     <string name="misc_permission_skip_prompt">Yakalama izni isteğini atla</string>
     <string name="misc_permission_auto_start">Açılışta efekt programını otomatik başlat</string>
     <string name="misc_permission_restart_setup">Kurulum sihirbazını yeniden başlatın</string>
     <string name="misc_permission_restart_setup_summary">Eksik isteğe bağlı izinleri verin</string>
     <string name="misc_permission_header">İsteğe bağlı izinler</string>
     <string name="assets">Parçalar</string>
-    <string name="network_services">Ağ Servisleri</string>
     <string name="network_autoeq_api_url">AutoEQ API arka uç URL\'si</string>
     <string name="network_invalid_url">Geçersiz URL biçimi</string>
     <string name="network_autoeq_conntest_running">Sunucu bağlantısı test ediliyor…</string>
@@ -338,16 +314,12 @@
     <string name="credits_dsp">Tarafından geliştirilen JamesDSP çekirdek algoritma kitaplığı</string>
     <string name="credits_project_page">GitHub\'da projenin web sitesini ziyaret edin</string>
     <string name="credits_project_page_summary">Sorunları bildirin, kendinizi güncel tutun ve kaynak kodunu okuyun</string>
-    <string name="credits_project_play_page">Google Play\'de Rootless JamesDSP\'yi ziyaret edin</string>
-    <string name="credits_project_play_page_summary">Yeni güncellemeleri ara</string>
     <string name="credits_project_check_update">Yeni güncellemeleri kontrol edin…</string>
     <string name="credits_project_check_update_summary">Varsa güncellemeleri indirin ve yükleyin</string>
     <string name="credits_project_translate">Çevirilere katkıda bulunun</string>
     <string name="credits_project_translate_summary">Bu uygulamayı dilinize çevirmemize yardımcı olun</string>
     <string name="credits_version">Uygulama Sürümü</string>
     <string name="credits_build_info">Derleme Bilgisi</string>
-    <string name="appearance_section_header">Dış Görünüm</string>
-    <string name="appearance_summary">Uygulama teması, saf siyah karanlık mod</string>
     <string name="appearance_title">Tema</string>
     <string name="appearance_theme_mode">Karanlık Mod</string>
     <string name="appearance_theme_mode_default">Sistem temasını takip et</string>
@@ -355,7 +327,6 @@
     <string name="appearance_theme_mode_dark">Açık</string>
     <string name="appearance_pure_black_mode">Saf Siyah Karanlık Mod</string>
     <string name="appearance_app_theme">Uygulama Teması</string>
-    <string name="appearance_navigation_title">Gezinme</string>
     <string name="appearance_nav_hide">Kaydırma sırasında gezinme çubuğunu gizle</string>
     <string name="appearance_show_icons">Kategori simgelerini göster</string>
     <string name="backup_settings">Yedekle ve geri yükle</string>
@@ -370,19 +341,9 @@
     <string name="backup_weekly">Haftalık</string>
     <string name="backup_select_location">Lütfen bir yedekleme dizini oluşturun ve seçin…</string>
     <!-- Theme names -->
-    <string name="theme_default">Varsayılan</string>
-    <string name="theme_monet">Dinamik</string>
-    <string name="theme_greenapple">Yeşil Elma</string>
-    <string name="theme_strawberrydaiquiri">Çilekli kokteyl</string>
-    <string name="theme_honey">Bal</string>
-    <string name="theme_tealturquoise">Deniz mavisi &amp; Turkuaz</string>
-    <string name="theme_yinyang">Yin &amp; Yang</string>
-    <string name="theme_yotsuba">Yonca</string>
-    <string name="theme_tidalwave">Gelgit Dalgası</string>
     <!-- File library preference -->
     <string name="action_import">İçe Aktar</string>
     <string name="filelibrary_hint_tap_and_hold">Daha fazla seçenek için herhangi bir öğeye dokunun ve basılı tutun</string>
-    <string name="filelibrary_context_load">Yükle</string>
     <string name="filelibrary_context_edit">Düzenle</string>
     <string name="filelibrary_context_overwrite">Üzerine yaz</string>
     <string name="filelibrary_context_rename">Yeniden adlandır</string>
@@ -432,9 +393,6 @@
     <string name="geq_node_list">Çekirdek listesi</string>
     <string name="geq_no_nodes_defined">Tanımlanmış çekirdek yok</string>
     <string name="geq_delete_node">Çekirdeği sil</string>
-    <string name="geq_go_back_to_node_list">Çekirdek listesine geri dön</string>
-    <string name="geq_next_node">Sonraki çekirdek</string>
-    <string name="geq_previous_node">Önceki çekirdek</string>
     <string name="geq_done_spaced">&#160;&#160;Tamam&#160;</string>
     <string name="geq_done">Tamam</string>
     <string name="geq_cancel_spaced">&#160;&#160;Çıkar&#160;</string>
@@ -503,9 +461,6 @@
     <string name="load_fail_arch_card_title">Modül zaten kurulu mu?</string>
     <string name="load_fail_arch_card">Daha önce magisk modülünü kurduysanız kurulum sırasında yanlış ayarları seçmiş olabilirsiniz. Lütfen yeniden yükleyin ve Huawei uyumluluğunu etkinleştirmeyi deneyin (telefonunuz o üreticiden olmasa bile).</string>
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">Özellik kullanılamıyor</string>
-    <string name="enhanced_processing_feature_unavailable_content">Bu özellik yalnızca ayarlarda \'gelişmiş işleme\' etkinleştirildiğinde kullanılabilir. Lütfen \'Ayarlar &gt; Ses işleme &gt; Gelişmiş işleme\' ve bu menüye erişmek için bu seçeneği etkinleştirin.\n\nNot: Eski mod etkinken \'Gelişmiş işleme\' kullanılamaz.</string>
-    <string name="enhanced_processing_missing_perm">Gelişmiş işleme, eksik bir izin nedeniyle devre dışı bırakıldı. Lütfen ayarlardan yeniden kurun.</string>
     <!-- App list -->
     <string name="app_list_loading">Uygulamalar yükleniyor…</string>
     <string name="app_list_search">Ara</string>
@@ -516,7 +471,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">Değeri düzenle</string>
     <string name="slider_dialog_format_error">Geçersiz sayı biçimi. Değişiklikler uygulanmadı.</string>
-    <string name="slider_dialog_step_error">Değer, %1$d\'nin katı olmalıdır. Değişiklikler uygulanmadı.</string>
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">Emin misin?</string>
     <string name="revert_confirmation">Geçerli JamesDSP ön ayarınızı varsayılan değerlere sıfırlamak istiyor musunuz?</string>
@@ -536,9 +490,6 @@
     <string name="translation_notice">Çevirilere katkıda bulunun</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">Güncelleme başarısız oldu</string>
-    <string name="self_update_download_fail">Güncelleme paketi indirilemedi. Lütfen internet bağlantınızı kontrol edin. Ayrıntılar: %1$s</string>
-    <string name="self_update_install_fail">Yükleme başarısız. %1$s</string>
-    <string name="self_update_finished">Güncelleme yüklendi. Uygulama şimdi yeniden başlatılıyor…</string>
     <string name="self_update_no_updates">Şu anda yeni güncelleme yok</string>
     <string name="self_update_notice">Yeni güncelleme mevcut (%1$s)</string>
     <string name="self_update_notice_summary">Yeni güncellemeyi indirip yüklemek için buraya dokunun.</string>
@@ -546,7 +497,6 @@
     <string name="self_update_notice_dismiss_snooze">Bana daha sonra hatırlat</string>
     <string name="self_update_notice_dismiss_skip">Bu güncellemeyi atla</string>
     <string name="self_update_state_downloading">İndiriliyor…</string>
-    <string name="self_update_state_installing">Yükleniyor…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">Yedekleme geri yükleniyor</string>
     <string name="backup_restore_error">Yedekleme geri yüklenemedi</string>
@@ -581,7 +531,4 @@
     <string name="device_profile_manage_copy_select">Kopyalanacak profili seçin</string>
     <string name="device_profile_manage_paste_select">Üzerine yazılacak profilleri seçin</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">JamesDSP magisk paketi bir güncelleme gerektiriyor</string>
-    <string name="version_mismatch_root_description">Cihazınızda yüklü olan JamesDSP magisk paketi eski ve bu uygulama tarafından artık desteklenmemekte.\n\nLütfen en son JamesDSP magisk paketi ZIP dosyasını edinin ve Magisk ile beraber yükleyin.\nNot edin ki magisk paketi bu uygulamayı resmi JamesDSP uygulamasıyla değiştirebilir.\n\nŞimdi Magisk paketleri için indirme websitesini ziyaret etmek ister misiniz?</string>
-    <string name="version_mismatch_root_toast">Başlatılamadı. Yüklü olan JamesDSP magisk paketi çok eski ve bu uygulama tarafından artık desteklenmiyor.</string>
 </resources>

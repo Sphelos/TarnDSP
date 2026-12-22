@@ -12,6 +12,9 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingTop="68dp"
+        android:paddingBottom="176dp"
         tools:ignore="SpeakableTextPresentCheck">
 
         <LinearLayout
@@ -20,127 +23,7 @@
             android:layout_marginHorizontal="14dp"
             android:orientation="vertical"
             android:paddingTop="4dp"
-            android:paddingBottom="16dp">
-
-            <!-- Whisper-quiet studio telemetry strip -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/live_telemetry_card"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="@dimen/corner_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="9dp">
-
-                    <View
-                        android:id="@+id/hud_status_dot"
-                        android:layout_width="7dp"
-                        android:layout_height="7dp"
-                        android:layout_marginEnd="10dp"
-                        android:background="@drawable/shape_status_dot" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="8dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:id="@+id/hud_status_text"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:maxLines="1"
-                                android:text="@string/hud_status_active"
-                                android:textAppearance="?attr/textAppearanceLabelLarge"
-                                android:textColor="?attr/colorPrimary" />
-
-                            <TextView
-                                android:id="@+id/hud_underrun_badge"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:fontFamily="@font/turbo_mono"
-                                android:maxLines="1"
-                                android:textAppearance="?attr/textAppearanceLabelSmall"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                tools:text="· 0 drops" />
-
-                            <TextView
-                                android:id="@+id/hud_clip_badge"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:background="?attr/colorErrorContainer"
-                                android:maxLines="1"
-                                android:paddingHorizontal="5dp"
-                                android:paddingVertical="1dp"
-                                android:text="@string/hud_clip_badge"
-                                android:textAppearance="?attr/textAppearanceLabelSmall"
-                                android:textColor="?attr/colorOnErrorContainer"
-                                android:visibility="gone" />
-
-                            <TextView
-                                android:id="@+id/hud_ear_safety_badge"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:background="?attr/colorSecondaryContainer"
-                                android:fontFamily="@font/turbo_mono"
-                                android:maxLines="1"
-                                android:paddingHorizontal="5dp"
-                                android:paddingVertical="1dp"
-                                android:textAppearance="?attr/textAppearanceLabelSmall"
-                                android:textColor="?attr/colorOnSecondaryContainer"
-                                android:visibility="gone"
-                                tools:text="~74dBA · 12%" />
-                        </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/hud_metrics_text"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:ellipsize="end"
-                            android:fontFamily="@font/turbo_mono"
-                            android:maxLines="1"
-                            android:textAppearance="?attr/textAppearanceBodySmall"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="11sp"
-                            tools:text="48k · 21ms · L -9 / R -11 dB" />
-                    </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/hud_bypass_btn"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="34dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="68dp"
-                        android:minHeight="34dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="@string/action_bypass"
-                        android:textSize="12sp" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            android:paddingBottom="4dp">
 
             <!-- Audio Routing / Duplicate Effect Conflict Alert (auto-hidden when clean) -->
             <com.google.android.material.card.MaterialCardView
@@ -150,7 +33,7 @@
                 android:layout_marginBottom="10dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="6dp"
+                app:cardCornerRadius="@dimen/corner_radius"
                 app:cardElevation="0dp"
                 app:strokeColor="?attr/colorError"
                 app:strokeWidth="1dp">
@@ -158,268 +41,58 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <View
-                        android:layout_width="3dp"
-                        android:layout_height="match_parent"
-                        android:background="?attr/colorError" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical"
-                        android:padding="12dp">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:id="@+id/audio_conflict_title"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:textAppearance="?attr/textAppearanceLabelLarge"
-                                android:textColor="?attr/colorError"
-                                tools:text="Duplicate audio effect detected" />
-
-                            <ImageButton
-                                android:id="@+id/audio_conflict_dismiss_btn"
-                                android:layout_width="28dp"
-                                android:layout_height="28dp"
-                                android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="@string/action_dismiss"
-                                android:scaleType="centerInside"
-                                app:srcCompat="@drawable/ic_close_24dp"
-                                app:tint="?attr/colorOnSurfaceVariant" />
-                        </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/audio_conflict_body"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceBodySmall"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            tools:text="Namida has Loudness Enhancer active." />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/audio_conflict_action_btn"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:layout_marginTop="8dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minHeight="32dp"
-                            android:paddingHorizontal="12dp"
-                            android:text="@string/conflict_open_audio_settings"
-                            android:textSize="11.5sp" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Separate Angular Tile: Effect Groups (Option 3 — Unified Switch Bank) -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="6dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="11dp">
+                    android:padding="12dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/turbo_mono"
-                            android:letterSpacing="0.12"
-                            android:text="@string/dsp_groups_tile_label"
-                            android:textAllCaps="true"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="9.5sp" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="@font/turbo_mono"
-                            android:letterSpacing="0.12"
-                            android:text="@string/dsp_groups_tile_tag"
-                            android:textAllCaps="true"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="9.5sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/dsp_category_bank"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:background="@drawable/bg_switch_bank"
-                        android:clipToOutline="true"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/seg_cat_all"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_all"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/seg_cat_dynamics"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_dyn"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/seg_cat_tone"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_eq"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/seg_cat_space"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_spc"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/seg_cat_studio"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/turbo_mono"
-                            android:gravity="center"
-                            android:text="@string/dsp_seg_lab"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <View
-                            android:layout_width="2.5dp"
-                            android:layout_height="match_parent"
-                            android:layout_marginEnd="8dp"
-                            android:background="?attr/colorPrimary" />
-
                         <TextView
-                            android:id="@+id/cat_readout_text"
+                            android:id="@+id/audio_conflict_title"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:fontFamily="@font/turbo_mono"
-                            android:maxLines="2"
-                            android:paddingVertical="3dp"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="10.5sp"
-                            tools:text="All modules · Full DSP chain" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorError"
+                            tools:text="Duplicate audio effect detected" />
 
-            <!-- Separate Angular Tile: Profiles Pad Matrix (Option 2 — Wraps & Draggable to Sort) -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/quick_preset_card"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="6dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="10dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="6dp"
-                        android:paddingHorizontal="2dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/turbo_mono"
-                            android:letterSpacing="0.12"
-                            android:text="@string/dsp_profiles_tile_label"
-                            android:textAllCaps="true"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="9.5sp" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="@font/turbo_mono"
-                            android:letterSpacing="0.08"
-                            android:text="@string/dsp_profiles_sort_hint"
-                            android:textAllCaps="true"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="9sp" />
+                        <ImageButton
+                            android:id="@+id/audio_conflict_dismiss_btn"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/ripple_control_4dp"
+                            android:contentDescription="@string/action_dismiss"
+                            android:scaleType="centerInside"
+                            app:srcCompat="@drawable/ic_close_24dp"
+                            app:tint="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/quick_preset_grid"
+                    <TextView
+                        android:id="@+id/audio_conflict_body"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:nestedScrollingEnabled="false"
-                        android:overScrollMode="never" />
+                        android:layout_marginTop="4dp"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        tools:text="Namida has Loudness Enhancer active." />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/audio_conflict_action_btn"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="32dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="4dp"
+                        android:text="@string/conflict_open_audio_settings"
+                        android:textSize="11.5sp"
+                        app:cornerRadius="@dimen/control_corner_radius" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -466,6 +139,28 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    android:id="@+id/section_header_active"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="4dp"
+                    android:paddingTop="4dp"
+                    android:text="@string/dsp_section_active"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorPrimary"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/section_header_inactive"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="4dp"
+                    android:paddingTop="4dp"
+                    android:text="@string/dsp_section_inactive"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:visibility="gone" />
 
                 <!-- Group 1: Output & dynamics -->
                 <TextView
@@ -694,17 +389,15 @@
                         android:id="@+id/easy_mode_show_all_btn"
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="wrap_content"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minHeight="34dp"
-                        android:text="@string/easy_mode_footer_action" />
+                        android:paddingVertical="4dp"
+                        android:text="@string/easy_mode_footer_action"
+                        app:cornerRadius="@dimen/control_corner_radius" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="92dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

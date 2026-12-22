@@ -9,6 +9,7 @@ import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -17,6 +18,8 @@ import android.view.View
 import androidx.annotation.ColorInt
 import androidx.annotation.StringRes
 import androidx.core.graphics.ColorUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
@@ -51,7 +54,8 @@ object SurfaceTextureEngine {
         VELVET("velvet", R.string.bg_texture_velvet),
         MARBLE("marble", R.string.bg_texture_marble),
         FILM("film", R.string.bg_texture_film),
-        ROCK("rock", R.string.bg_texture_rock);
+        ROCK("rock", R.string.bg_texture_rock),
+        BAUHAUS_ARCS("bauhaus", R.string.bg_texture_bauhaus);
 
         companion object {
             fun fromPref(value: String?): Style =
@@ -70,7 +74,26 @@ object SurfaceTextureEngine {
         }
     }
 
-    private val tileCache = LruCache<String, Bitmap>(20)
+    private const val MAX_TILE_CACHE_BYTES = 1536 * 1024 // ~1.5 MB (up to 6x 256x256 ARGB_8888 tiles)
+
+    private val tileCache = object : LruCache<String, Bitmap>(MAX_TILE_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+
+    class BackgroundSpec internal constructor(
+        val bgColor: Int,
+        internal val style: Style,
+        internal val intensity: Intensity,
+        internal val seed: Int,
+        internal val accentColor: Int,
+        internal val secondaryColor: Int,
+        internal val contrastColor: Int,
+        internal val isDarkBg: Boolean,
+        internal val isPureBlack: Boolean,
+        internal val cacheKey: String,
+        internal val tileScale: Float,
+        internal val filterBitmap: Boolean,
+    )
 
     fun currentStyle(prefs: Preferences.App): Style =
         Style.fromPref(prefs.get<String>(R.string.key_appearance_bg_texture))
@@ -129,6 +152,48 @@ object SurfaceTextureEngine {
         isPreview = true,
     )
 
+    fun resolveBackgroundColor(context: Context): Int =
+        context.resolveColorAttribute(android.R.attr.colorBackground)
+
+    fun resolveBackgroundSpec(
+        context: Context,
+        prefs: Preferences.App,
+    ): BackgroundSpec = resolveSpec(
+        context = context,
+        style = currentStyle(prefs),
+        intensity = currentIntensity(prefs),
+        seed = currentSeed(prefs),
+        isPreview = false,
+    )
+
+    fun getCachedDrawable(spec: BackgroundSpec): Drawable? {
+        if (spec.style == Style.NONE) {
+            return ColorDrawable(spec.bgColor)
+        }
+        val tile = tileCache.get(spec.cacheKey) ?: return null
+        return TiledTextureDrawable(tile, spec.tileScale, spec.filterBitmap)
+    }
+
+    suspend fun generateDrawableAsync(spec: BackgroundSpec): Drawable {
+        getCachedDrawable(spec)?.let { return it }
+        val tile = withContext(Dispatchers.Default) {
+            tileCache.get(spec.cacheKey) ?: generateTile(
+                style = spec.style,
+                intensity = spec.intensity,
+                seed = spec.seed,
+                bgColor = spec.bgColor,
+                accentColor = spec.accentColor,
+                secondaryColor = spec.secondaryColor,
+                contrastColor = spec.contrastColor,
+                isDarkBg = spec.isDarkBg,
+                isPureBlack = spec.isPureBlack,
+            ).also {
+                tileCache.put(spec.cacheKey, it)
+            }
+        }
+        return TiledTextureDrawable(tile, spec.tileScale, spec.filterBitmap)
+    }
+
     fun createDrawableForStyle(
         context: Context,
         style: Style,
@@ -136,11 +201,58 @@ object SurfaceTextureEngine {
         seed: Int = 0,
         isPreview: Boolean = false,
     ): Drawable {
-        val bgColor = context.resolveColorAttribute(android.R.attr.colorBackground)
+        val spec = resolveSpec(
+            context = context,
+            style = style,
+            intensity = intensity,
+            seed = seed,
+            isPreview = isPreview,
+        )
+        if (spec.style == Style.NONE) {
+            return ColorDrawable(spec.bgColor)
+        }
+        val tile = tileCache.get(spec.cacheKey) ?: generateTile(
+            style = spec.style,
+            intensity = spec.intensity,
+            seed = spec.seed,
+            bgColor = spec.bgColor,
+            accentColor = spec.accentColor,
+            secondaryColor = spec.secondaryColor,
+            contrastColor = spec.contrastColor,
+            isDarkBg = spec.isDarkBg,
+            isPureBlack = spec.isPureBlack,
+        ).also {
+            tileCache.put(spec.cacheKey, it)
+        }
+        return TiledTextureDrawable(tile, spec.tileScale, spec.filterBitmap)
+    }
+
+    private fun resolveSpec(
+        context: Context,
+        style: Style,
+        intensity: Intensity,
+        seed: Int,
+        isPreview: Boolean,
+    ): BackgroundSpec {
+        val bgColor = resolveBackgroundColor(context)
         if (style == Style.NONE) {
-            return ColorDrawable(bgColor)
+            return BackgroundSpec(
+                bgColor = bgColor,
+                style = style,
+                intensity = intensity,
+                seed = seed,
+                accentColor = bgColor,
+                secondaryColor = bgColor,
+                contrastColor = bgColor,
+                isDarkBg = false,
+                isPureBlack = false,
+                cacheKey = "",
+                tileScale = 1.0f,
+                filterBitmap = false,
+            )
         }
         val primaryColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+        val secondaryColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorSecondary)
         val onBgColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorOnBackground)
 
         val bgLuma = ColorUtils.calculateLuminance(bgColor)
@@ -154,18 +266,7 @@ object SurfaceTextureEngine {
             else -> ColorUtils.blendARGB(primaryColor, onBgColor, 0.24f)
         }
 
-        val key = "${style.prefValue}|${intensity.prefValue}|$seed|$bgColor|$contrastColor"
-        val tile = tileCache.get(key) ?: generateTile(
-            style = style,
-            intensity = intensity,
-            seed = seed,
-            bgColor = bgColor,
-            contrastColor = contrastColor,
-            isDarkBg = isDarkBg,
-            isPureBlack = isPureBlack,
-        ).also {
-            tileCache.put(key, it)
-        }
+        val key = "${style.prefValue}|${intensity.prefValue}|$seed|$bgColor|$contrastColor|$secondaryColor"
 
         // Normalize physical pattern size to screen density (2.5x baseline) so textures look crisp on
         // 440+ ppi phones and tablets alike without moire or microscopic dots.
@@ -180,6 +281,7 @@ object SurfaceTextureEngine {
             Style.DOTGRID -> 1.60f * densityFactor
             Style.ROCK -> 1.35f * densityFactor
             Style.FILM -> 1.25f * densityFactor
+            Style.BAUHAUS_ARCS -> 1.85f * densityFactor
             Style.NONE -> 1.0f
         }
 
@@ -196,6 +298,7 @@ object SurfaceTextureEngine {
                 Style.DOTGRID -> 1.15f * densityFactor
                 Style.ROCK -> 1.05f * densityFactor
                 Style.FILM -> 1.0f * densityFactor
+                Style.BAUHAUS_ARCS -> 0.95f * densityFactor
                 Style.NONE -> 1.0f
             }
         } else {
@@ -203,7 +306,20 @@ object SurfaceTextureEngine {
         }
 
         val filterBitmap = style != Style.FILM
-        return TiledTextureDrawable(tile, tileScale, filterBitmap)
+        return BackgroundSpec(
+            bgColor = bgColor,
+            style = style,
+            intensity = intensity,
+            seed = seed,
+            accentColor = primaryColor,
+            secondaryColor = secondaryColor,
+            contrastColor = contrastColor,
+            isDarkBg = isDarkBg,
+            isPureBlack = isPureBlack,
+            cacheKey = key,
+            tileScale = tileScale,
+            filterBitmap = filterBitmap,
+        )
     }
 
     fun applyToView(view: View?, prefs: Preferences.App) {
@@ -216,11 +332,27 @@ object SurfaceTextureEngine {
         intensity: Intensity,
         seed: Int,
         @ColorInt bgColor: Int,
+        @ColorInt accentColor: Int,
+        @ColorInt secondaryColor: Int,
         @ColorInt contrastColor: Int,
         isDarkBg: Boolean,
         isPureBlack: Boolean,
     ): Bitmap {
         val size = 256
+        val mixSeed = if (seed == 0) 0 else nextXorShift(seed * 0x45D9F3B xor 0x27D4EB2D)
+        if (style == Style.BAUHAUS_ARCS) {
+            return renderBauhausArcsTile(
+                size = size,
+                bgColor = bgColor,
+                accentColor = accentColor,
+                secondaryColor = secondaryColor,
+                contrastColor = contrastColor,
+                scale = intensity.scale,
+                isDarkBg = isDarkBg,
+                isPureBlack = isPureBlack,
+                seedMix = mixSeed,
+            )
+        }
         val pixels = IntArray(size * size)
         val bgR = Color.red(bgColor)
         val bgG = Color.green(bgColor)
@@ -228,7 +360,6 @@ object SurfaceTextureEngine {
         val cR = Color.red(contrastColor)
         val cG = Color.green(contrastColor)
         val cB = Color.blue(contrastColor)
-        val mixSeed = if (seed == 0) 0 else nextXorShift(seed * 0x45D9F3B xor 0x27D4EB2D)
 
         when (style) {
             Style.BRUSHED -> renderBrushedTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
@@ -240,7 +371,7 @@ object SurfaceTextureEngine {
             Style.MARBLE -> renderMarbleTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, mixSeed)
             Style.FILM -> renderFilmGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
             Style.ROCK -> renderRockGrainTile(pixels, size, bgR, bgG, bgB, cR, cG, cB, intensity.scale, isDarkBg, isPureBlack, mixSeed)
-            Style.NONE -> pixels.fill(bgColor)
+            Style.BAUHAUS_ARCS, Style.NONE -> pixels.fill(bgColor)
         }
 
         return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
@@ -681,6 +812,132 @@ object SurfaceTextureEngine {
                 pixels[idx++] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
+    }
+
+    /**
+     * 10. Bauhaus Arcs: seamless recursive quadtree-subdivided square grid (mixed 2x2 / 4x4 cells)
+     * where each cell draws 2-3 concentric quarter-circle arcs anchored to one corner with crisp
+     * thin architectural hairlines tinted from the active theme's primary, secondary, and canvas.
+     */
+    private fun renderBauhausArcsTile(
+        size: Int,
+        @ColorInt bgColor: Int,
+        @ColorInt accentColor: Int,
+        @ColorInt secondaryColor: Int,
+        @ColorInt contrastColor: Int,
+        scale: Float,
+        isDarkBg: Boolean,
+        isPureBlack: Boolean,
+        seedMix: Int,
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(bgColor)
+
+        val blendedMid = ColorUtils.blendARGB(accentColor, secondaryColor, 0.5f)
+        val primaryFillAmt = ((if (isPureBlack) 0.11f else if (isDarkBg) 0.09f else 0.075f) * scale)
+            .coerceIn(0f, 0.24f)
+        val secondaryFillAmt = ((if (isPureBlack) 0.09f else if (isDarkBg) 0.075f else 0.06f) * scale)
+            .coerceIn(0f, 0.20f)
+        val midFillAmt = ((if (isPureBlack) 0.065f else if (isDarkBg) 0.055f else 0.045f) * scale)
+            .coerceIn(0f, 0.16f)
+        val arcStrokeAmt = ((if (isPureBlack) 0.28f else if (isDarkBg) 0.23f else 0.19f) * scale)
+            .coerceIn(0f, 0.48f)
+        val gridStrokeAmt = ((if (isPureBlack) 0.20f else if (isDarkBg) 0.16f else 0.13f) * scale)
+            .coerceIn(0f, 0.34f)
+
+        val fillPalette = intArrayOf(
+            bgColor,
+            ColorUtils.blendARGB(bgColor, accentColor, primaryFillAmt),
+            ColorUtils.blendARGB(bgColor, secondaryColor, secondaryFillAmt),
+            ColorUtils.blendARGB(bgColor, blendedMid, midFillAmt),
+        )
+        val arcLineColor = ColorUtils.blendARGB(bgColor, contrastColor, arcStrokeAmt)
+        val gridLineColor = ColorUtils.blendARGB(bgColor, contrastColor, gridStrokeAmt)
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        val arcStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.0f
+            color = arcLineColor
+        }
+        val gridStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.0f
+            color = gridLineColor
+        }
+
+        var rng = (0x3D6A91F5 xor seedMix).let { if (it == 0) 0x3D6A91F5 else it }
+        fun nextRand(): Int {
+            rng = nextXorShift(rng)
+            return rng
+        }
+
+        val cellRect = RectF()
+        fun drawCell(x: Float, y: Float, cellSize: Float, depth: Int) {
+            val corner = (nextRand() ushr 4) and 3
+            val cx = if (corner == 1 || corner == 2) x + cellSize else x
+            val cy = if (corner == 2 || corner == 3) y + cellSize else y
+
+            // Large 128px cells draw 3 concentric rings; smaller 64px cells draw 2 or 3.
+            val ringCount = if (depth <= 1) 3 else 2 + ((nextRand() ushr 7) and 1)
+
+            // Pick distinct tonal fills across the rings while keeping breathing room with bgColor.
+            val startTone = ((nextRand() ushr 10) and 3)
+            val stepTone = 1 + ((nextRand() ushr 12) and 1)
+
+            canvas.save()
+            cellRect.set(x, y, x + cellSize, y + cellSize)
+            canvas.clipRect(cellRect)
+
+            for (i in 0 until ringCount) {
+                val frac = (ringCount - i).toFloat() / ringCount.toFloat()
+                val radius = cellSize * frac
+                fillPaint.color = fillPalette[(startTone + i * stepTone) and 3]
+                canvas.drawCircle(cx, cy, radius, fillPaint)
+                canvas.drawCircle(cx, cy, radius, arcStrokePaint)
+            }
+            canvas.restore()
+
+            // Draw only top & left cell borders offset by +0.5px so repeated tiles never double seams.
+            canvas.drawLine(x, y + 0.5f, x + cellSize, y + 0.5f, gridStrokePaint)
+            canvas.drawLine(x + 0.5f, y, x + 0.5f, y + cellSize, gridStrokePaint)
+        }
+
+        // Subdivide the 256x256 tile into 2x2 quadrants (128px), then guarantee 1..3 quadrants
+        // subdivide once more into 2x2 sub-cells (64px) for balanced Bauhaus mixed-scale rhythm.
+        val half = size / 2f
+        val quarter = size / 4f
+        val splitFlags = BooleanArray(4)
+        var splitCount = 0
+        for (q in 0 until 4) {
+            val split = (nextRand() and 1) == 1
+            splitFlags[q] = split
+            if (split) splitCount++
+        }
+        if (splitCount == 0) {
+            splitFlags[(nextRand() ushr 2) and 3] = true
+        } else if (splitCount == 4) {
+            splitFlags[(nextRand() ushr 2) and 3] = false
+        }
+
+        for (q in 0 until 4) {
+            val qx = (q and 1) * half
+            val qy = (q ushr 1) * half
+            if (splitFlags[q]) {
+                for (sub in 0 until 4) {
+                    val sx = qx + (sub and 1) * quarter
+                    val sy = qy + (sub ushr 1) * quarter
+                    drawCell(sx, sy, quarter, depth = 2)
+                }
+            } else {
+                drawCell(qx, qy, half, depth = 1)
+            }
+        }
+
+        return bitmap
     }
 
     private fun nextXorShift(s: Int): Int {

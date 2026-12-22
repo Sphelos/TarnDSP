@@ -44,15 +44,14 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sh
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showYesNoAlert
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.unregisterLocalReceiver
-import me.timschneeberger.rootlessjamesdsp.utils.isPlugin
-import me.timschneeberger.rootlessjamesdsp.utils.isRoot
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import timber.log.Timber
 import java.util.Locale
 import java.util.regex.Pattern
 
 
 class LiveprogEditorActivity : BaseActivity() {
+
+    override val allowCustomFont = false
 
     private lateinit var binding: ActivityLiveprogEditorBinding
 
@@ -249,13 +248,8 @@ class LiveprogEditorActivity : BaseActivity() {
             liveprog.edit().putString(key, path).commit()
         }
 
-        // If service down or in case of root, if engine disabled, show warning message
-        if(
-            // Root/Rootless: if no services are active
-            (!isPlugin() && BaseAudioProcessorService.activeServices <= 0) ||
-            // Root/Plugin: if power button off
-            (!isRootless() && !prefsApp.get<Boolean>(R.string.key_powered_on))
-        ) {
+        // If no services are active, show warning message
+        if (BaseAudioProcessorService.activeServices <= 0) {
             this.showAlert(R.string.editor_engine_down_title, R.string.editor_engine_down)
         }
         else {

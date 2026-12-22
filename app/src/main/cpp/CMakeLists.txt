@@ -21,8 +21,7 @@ elseif(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWith
 endif()
 
 # Declares and names the project.
-project(jamesdsp LANGUAGES C)
-project(jamesdsp-wrapper LANGUAGES CXX)
+project(jamesdsp-wrapper LANGUAGES C CXX)
 
 include(libjdspimptoolbox/CMakeLists.txt)
 include(libjamesdsp-wrapper/CMakeLists.txt)

@@ -29,6 +29,7 @@
         <package android:name="me.timschneeberger.rootlessjamesdsp.debug" />
         <package android:name="james.dsp" />
         <package android:name="com.sphelos.tarndsp.test" />
+        <package android:name="com.miui.misound" />
     </queries>
 
     <application
@@ -225,14 +226,6 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection|mediaPlayback" />
 
-        <!-- Root only: FGS service permission is granted in root/AndroidManifest.xml -->
-        <service
-            android:name=".service.RootAudioProcessorService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback"
-            tools:ignore="ForegroundServicePermission" />
-
         <service
             android:name=".service.NotificationListenerService"
             android:exported="true"
@@ -332,6 +325,17 @@
             android:authorities="${applicationId}.provider.cache"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
     </application>
 </manifest>

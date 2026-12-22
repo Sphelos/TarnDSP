@@ -145,11 +145,17 @@ void JLimiterProcess(JamesDSPLib *jdsp, size_t n)
 	if (!lim->truePeakEnabled)
 	{
 		float env = lim->envOverThreshold;
-		if (env < thresh) env = thresh;
+		if (!isfinite(env) || env < thresh) env = thresh;
 		for (size_t i = 0; i < n; i++)
 		{
-			const float xL = bufL[i] * postGain;
-			const float xR = bufR[i] * postGain;
+			float inL = bufL[i];
+			float inR = bufR[i];
+			if (!isfinite(inL)) inL = 0.0f;
+			if (!isfinite(inR)) inR = 0.0f;
+			float xL = inL * postGain;
+			float xR = inR * postGain;
+			if (!isfinite(xL)) xL = 0.0f;
+			if (!isfinite(xR)) xR = 0.0f;
 			float maxLR = fabsf(xL);
 			const float rAbs = fabsf(xR);
 			if (rAbs > maxLR) maxLR = rAbs;
@@ -171,7 +177,7 @@ void JLimiterProcess(JamesDSPLib *jdsp, size_t n)
 	const int mask = JLIMITER_MAX_LOOKAHEAD - 1;
 	const float attCoef = lim->attCoef;
 	float env = lim->envOverThreshold;
-	if (env < thresh) env = thresh;
+	if (!isfinite(env) || env < thresh) env = thresh;
 	int pos = lim->delayPos;
 	int histPos = lim->histPos;
 	int head = lim->dequeHead;
@@ -180,8 +186,14 @@ void JLimiterProcess(JamesDSPLib *jdsp, size_t n)
 
 	for (size_t i = 0; i < n; i++)
 	{
-		const float xL = bufL[i] * postGain;
-		const float xR = bufR[i] * postGain;
+		float inL = bufL[i];
+		float inR = bufR[i];
+		if (!isfinite(inL)) inL = 0.0f;
+		if (!isfinite(inR)) inR = 0.0f;
+		float xL = inL * postGain;
+		float xR = inR * postGain;
+		if (!isfinite(xL)) xL = 0.0f;
+		if (!isfinite(xR)) xR = 0.0f;
 
 		// Double-buffered contiguous 12-tap history: &hist[histPos] = [x[n], ..., x[n-11]]
 		histPos = (histPos == 0) ? 11 : histPos - 1;
@@ -194,7 +206,7 @@ void JLimiterProcess(JamesDSPLib *jdsp, size_t n)
 		const float tpL = bs1770TruePeak4x(lim->histL + histPos);
 		const float tpR = bs1770TruePeak4x(lim->histR + histPos);
 		float tp = (tpL > tpR) ? tpL : tpR;
-		if (tp < thresh) tp = thresh;
+		if (!isfinite(tp) || tp < thresh) tp = thresh;
 
 		// Read delayed stereo sample (exact 3.0 ms = la samples, 0 ms extra latency)
 		// Align peakRing read with the 5.875-sample FIR group delay (centered between x[n-6] and x[n-5])
@@ -1281,6 +1293,14 @@ void HSHOSVF2nd(double gain, double overallGainDb, float *c1, float *c2, float *
 	const double si = 0.70710678118654752440084436210485;
 	double dA = trigo[1] + ratOrd - 2.0 * ratRO * trigo[0] * si;
 	double dB = ratRO * trigo[3] - si * trigo[2];
+	if (!isfinite(dA) || !isfinite(dB) || fabs(dA) <= 1e-12 || fabs(dB) <= 1e-12)
+	{
+		*c1 = 0.0f;
+		*c2 = 0.0f;
+		*d0 = 1.0f;
+		*d1 = 1.0f;
+		return;
+	}
 	*c1 = (float)(2.0 - 2.0 * (trigo[1] - ratOrd) / dA);
 	*c2 = (float)((ratRO * trigo[3]) / dB);
 	*d0 = (float)((ratOrd + G * trigo[1] - 2.0 * gP1 * ratRO * trigo[0] * si) / dA);
@@ -1314,6 +1334,14 @@ void HSHOSVF2ndNoOverallGain(double gain, float *c1, float *c2, float *d0, float
 	const double si = 0.70710678118654752440084436210485;
 	double dA = trigo[1] + ratOrd - 2.0 * ratRO * trigo[0] * si;
 	double dB = ratRO * trigo[3] - si * trigo[2];
+	if (!isfinite(dA) || !isfinite(dB) || fabs(dA) <= 1e-12 || fabs(dB) <= 1e-12)
+	{
+		*c1 = 0.0f;
+		*c2 = 0.0f;
+		*d0 = 1.0f;
+		*d1 = 1.0f;
+		return;
+	}
 	*c1 = (float)(2.0 - 2.0 * (trigo[1] - ratOrd) / dA);
 	*c2 = (float)((ratRO * trigo[3]) / dB);
 	*d0 = (float)((ratOrd + G * trigo[1] - 2.0 * gP1 * ratRO * trigo[0] * si) / dA);
@@ -1834,7 +1862,8 @@ void FFTCompanderInit(FFTCompander *cm, float fs, int tfresolution, unsigned int
 		memset(cm->z1_AR, 0, sizeof(cm->z1_AR));
 		memset(cm->z2_AR, 0, sizeof(cm->z2_AR));
 		memset(cm->diffGain, 0, sizeof(cm->diffGain));
-		memset(cm->oldBuf, 0, sizeof(cm->oldBuf));
+		for (i = 0; i < HALFWNDLEN_DRS; i++)
+			cm->oldBuf[i] = -20.0f;
 		memset(cm->d0step, 0, sizeof(cm->d0step));
 		memset(cm->d1step, 0, sizeof(cm->d1step));
 		memset(cm->c1step, 0, sizeof(cm->c1step));
@@ -1948,7 +1977,8 @@ void CompressorSetParam(JamesDSPLib *jdsp, float fgt_facT, int granularity, int 
 		}
 		else if (cm->tfresolution == 3)
 		{
-			cm->fgt_fac = (float)(1.0 - exp(-1.0 / (cm->fgt_facT * jdsp->fs)));
+			const float safeTau = (cm->fgt_facT >= 0.001f) ? cm->fgt_facT : 0.001f;
+			cm->fgt_fac = (float)(1.0 - exp(-1.0 / (safeTau * jdsp->fs)));
 		}
 	}
 	jdsp_unlock(jdsp);

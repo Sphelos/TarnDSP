@@ -5,11 +5,15 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentManager
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.ActivitySettingsBinding
 import me.timschneeberger.rootlessjamesdsp.fragment.settings.SettingsAboutFragment
+import me.timschneeberger.rootlessjamesdsp.fragment.settings.SettingsAppearanceFragment
+import me.timschneeberger.rootlessjamesdsp.fragment.settings.SettingsAudioFormatFragment
 import me.timschneeberger.rootlessjamesdsp.fragment.settings.SettingsBackupFragment
 import me.timschneeberger.rootlessjamesdsp.fragment.settings.SettingsFragment
 
@@ -30,14 +34,19 @@ class SettingsActivity : BaseActivity(),
         setSupportActionBar(binding.settingsToolbar)
 
         if (savedInstanceState == null) {
-            val fragment = SettingsFragment.newInstance()
-            @Suppress("DEPRECATION")
-            fragment.setTargetFragment(null, 0)
+            val requestedScreen = intent.getStringExtra(EXTRA_UI_LAB_SCREEN)
+            if (BuildConfig.UI_LAB && requestedScreen != null) {
+                openUiLabScreen(requestedScreen)
+            } else {
+                val fragment = SettingsFragment.newInstance()
+                @Suppress("DEPRECATION")
+                fragment.setTargetFragment(null, 0)
 
-            supportFragmentManager
-                .beginTransaction()
-                .replace(R.id.settings, fragment)
-                .commit()
+                supportFragmentManager
+                    .beginTransaction()
+                    .replace(R.id.settings, fragment)
+                    .commit()
+            }
         }
         else {
             supportActionBar?.title = savedInstanceState.getString(PERSIST_TITLE)
@@ -97,6 +106,29 @@ class SettingsActivity : BaseActivity(),
         binding.settingsToolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (BuildConfig.UI_LAB) {
+            intent.getStringExtra(EXTRA_UI_LAB_SCREEN)?.let(::openUiLabScreen)
+        }
+    }
+
+    fun openUiLabScreen(screen: String) {
+        if (!BuildConfig.UI_LAB) return
+        val destination = when (screen) {
+            "appearance" -> SettingsAppearanceFragment() to getString(R.string.appearance_title)
+            "audio_format" -> SettingsAudioFormatFragment() to getString(R.string.audio_format_header)
+            "about" -> SettingsAboutFragment() to ""
+            else -> SettingsFragment.newInstance() to getString(R.string.title_activity_settings)
+        }
+        supportFragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.settings, destination.first)
+            .commitAllowingStateLoss()
+        supportActionBar?.title = destination.second
+    }
+
     private inline fun<reified T> accessFragment(onAccess: T.() -> Unit) {
         val fragment = supportFragmentManager.findFragmentById(R.id.settings)
         if(fragment is T)
@@ -153,6 +185,7 @@ class SettingsActivity : BaseActivity(),
     }
 
     companion object {
+        const val EXTRA_UI_LAB_SCREEN = "ui_lab_screen"
         private const val PERSIST_TITLE = "title"
     }
 }

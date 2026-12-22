@@ -21,3 +21,7 @@ local.properties
 tools/crash-worker/wrangler.local.toml
 .kotlin/
 tools/crash-worker/.wrangler/
+keystore.properties
+*.jks
+*.keystore
+__pycache__/

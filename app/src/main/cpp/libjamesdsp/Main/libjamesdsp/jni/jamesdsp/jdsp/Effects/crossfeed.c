@@ -59,7 +59,20 @@ typedef struct BinauralExtState
 
 static inline float bx_flush_denormal(float v)
 {
-	return (fabsf(v) < 1e-20f) ? 0.0f : v;
+	if (!(fabsf(v) >= 1e-20f))
+		return 0.0f;
+	return v;
+}
+
+static int bx_gcd(int a, int b)
+{
+	while (b != 0)
+	{
+		int t = a % b;
+		a = b;
+		b = t;
+	}
+	return a;
 }
 
 static inline int bx_clampi(int v, int lo, int hi)
@@ -88,6 +101,16 @@ static void BinauralExtConfigure(BinauralExtState *st, int sampleRate)
 	st->diffLenR = bx_clampi((int)lroundf(delayMsR * 0.001f * (float)fs), 4, BINAURAL_EXT_DIFF_MAX);
 	if (st->diffLenR == st->diffLenL && st->diffLenR < BINAURAL_EXT_DIFF_MAX)
 		st->diffLenR++;
+	while (bx_gcd(st->diffLenL, st->diffLenR) > 1 && st->diffLenR < BINAURAL_EXT_DIFF_MAX)
+		st->diffLenR++;
+	if (bx_gcd(st->diffLenL, st->diffLenR) > 1)
+	{
+		int r = st->diffLenR - 1;
+		while (r >= 4 && bx_gcd(st->diffLenL, r) > 1)
+			r--;
+		if (r >= 4)
+			st->diffLenR = r;
+	}
 
 	/* Exact unit-energy tap scaling for delayed feedback output: sqrt(1 - g^2). */
 	st->diffOutGain = sqrtf(1.0f - BINAURAL_EXT_FB_GAIN * BINAURAL_EXT_FB_GAIN);
@@ -116,12 +139,14 @@ static void BinauralExtFree(JamesDSPLib *jdsp)
 
 static void BinauralExtProcessFallback(BinauralExtState *st, float *bufL, float *bufR, size_t n)
 {
-	const float ipsiGain = 0.88f;
-	const float contraGain = 0.38f;
+	const float ipsiGain = 0.70f;
+	const float contraGain = 0.30f;
 	for (size_t i = 0; i < n; i++)
 	{
 		float inL = bufL[i];
 		float inR = bufR[i];
+		if (!isfinite(inL)) inL = 0.0f;
+		if (!isfinite(inR)) inR = 0.0f;
 		int pos = st->itdPos;
 		st->itdBufL[pos] = inL;
 		st->itdBufR[pos] = inR;
@@ -150,6 +175,8 @@ static void BinauralExtProcessDiffuse(BinauralExtState *st, float *bufL, float *
 	{
 		float dryL = bufL[i];
 		float dryR = bufR[i];
+		if (!isfinite(dryL)) dryL = 0.0f;
+		if (!isfinite(dryR)) dryR = 0.0f;
 
 		/* Read delayed lines & apply gentle one-pole damping (quasi-allpass loop). */
 		float vL = st->diffBufL[st->diffPosL];

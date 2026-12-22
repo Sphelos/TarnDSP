@@ -164,12 +164,9 @@
     <string name="onboarding_next">Avançar</string>
     <string name="onboarding_finish">Concluído</string>
     <string name="onboarding_greeting">Bem-vindo ao RootlessJamesDSP!</string>
-    <string name="onboarding_caption">Este assistente irá ajudá-lo a configurar este app.</string>
     <string name="onboarding_warning">Atualmente, este aplicativo está incompleto e instável. Por favor, note que pode não funcionar em alguns dispositivos como esperado visto que usa APIs Android não projetadas para uso por terceiros.</string>
     <string name="onboarding_fix_permissions_title">Ação do usuário necessária</string>
     <string name="onboarding_fix_permissions">Uma ou mais permissões foram revogadas por você ou pelo sistema.\nPara garantir que este aplicativo se comporte corretamente, você precisa conceder essas permissões novamente.\n\nPor favor, refaça o assistente de configuração para conceder estas permissões novamente.</string>
-    <string name="onboarding_limitations_title">Limitações</string>
-    <string name="onboarding_limitations_unstable">Importante! Por favor, leia as notas com cuidado antes de continuar.</string>
     <string name="onboarding_methods_title">Escolha o método de configuração</string>
     <string name="onboarding_methods_root_title">Root</string>
     <string name="onboarding_methods_shizuku_title">Shizuku</string>
@@ -180,12 +177,6 @@
     <string name="onboarding_methods_rootless_adb">\u25CF Para usuários avançados\n\u25CF Computador e cabo USB são necessários\n\u25CF Android 10 + suportado</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF Recomendado\n\u25CF Nenhum computador externo necessário\n\u25CF Todas as versões do Android</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF Recomendado, se o root não está configurado\n\u25CF Nenhum computador externo necessário\n\u25CF Android 11 + apenas</string>
-    <string name="onboarding_methods_root_adb">\u25CF Para usuários avançados\n\u25CF Computador e cabo USB são necessários\n\u25CFTodas as versões do Android</string>
-    <string name="onboarding_root_shell_fail_title">Sem acesso root</string>
-    <string name="onboarding_root_shell_fail">Nenhum acesso root disponível. Por favor, utilize outro método de instalação.</string>
-    <string name="onboarding_root_shell_fail_unknown">Falha ao conceder permissão via root. Por favor, use outro método de instalação.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">Processamento aprimorado está configurado</string>
     <string name="onboarding_adb_shizuku_title">Configuração do Shizuku</string>
     <string name="onboarding_adb_adb_title">Configuração do ADB</string>
     <string name="onboarding_adb_caption">Este aplicativo requer permissões especiais para descarregar a política de áudio do seu dispositivo. Por favor, siga as instruções abaixo.</string>
@@ -207,14 +198,11 @@
     <string name="onboarding_adb_shizuku_grant_fail_denied">Conceda acesso ao aplicativo Shizuku. Você talvez precise abrir o gerenciador de permissões do Shizuku e conceder a permissão manualmente se você o negou anteriormente e o popup deixou de mostrar.</string>
     <string name="onboarding_adb_shizuku_no_dump_perm_title">O Shizuku falhou em conceder permissões ADB</string>
     <string name="onboarding_adb_shizuku_no_dump_perm">Por favor, aguarde alguns segundos e tente novamente. Se ainda não funcionar, tente o método alternativo.</string>
-    <string name="onboarding_adb_dump_not_granted_title">Permissão ainda não concedida</string>
-    <string name="onboarding_adb_dump_not_granted">Por favor, siga as instruções primeiro e tente novamente. O acesso ao ADB ainda não está configurado corretamente.</string>
     <string name="onboarding_adb_manual_step1">Acesse as configurações de desenvolvimento ocultas do Android e ative a depuração USB. É necessário desbloquear estas configurações tocando várias vezes no número de build nas configurações do sistema.</string>
     <string name="onboarding_adb_manual_step2">Abra https://app.webadb.com no navegador do seu computador (funciona melhor no Chrome) e conecte seu dispositivo por USB ao computador.</string>
     <string name="onboarding_adb_manual_step3">Adicione e conecte o dispositivo USB no WebADB.</string>
     <string name="onboarding_adb_manual_step4">Navegue até \'Interactive Shell\' e execute o seguinte comando no shell: \'pm grant %s android.permission.DUMP\'</string>
     <string name="onboarding_adb_manual_step5">Toque em \"Avançar\" neste aplicativo para continuar.</string>
-    <string name="onboarding_adb_manual_step5b">(Opcional) Você pode ignorar permanentemente os prompts de permissão de captura de áudio executando este comando: \'appops set %s PROJECT_MEDIA permitir\'</string>
     <string name="onboarding_adb_manual_step5c">(Opcional) Além da etapa anterior, você também pode ativar a inicialização automática executando o seguinte comando: \'appops set %s SYSTEM_ALERT_WINDOW permitir\'</string>
     <string name="onboarding_adb_manual_step1_button">Abrir Configurações de Desenvolvimento</string>
     <string name="onboarding_perm_title">Outras permissões</string>
@@ -262,7 +250,6 @@
     <string name="session_loss_ignore_on">Não execute nenhuma ação (pode causar áudio duplicado)</string>
     <string name="session_loss_ignore_warning">Habilitar esta configuração pode causar áudio duplicado quando outro aplicativo de efeitos de áudio assume o controle de uma sessão de áudio.\nMantenha essa configuração desativada, a menos que você encontre eventos de perda de sessão de falso positivo.</string>
     <string name="audio_format_header">Processamento do áudio</string>
-    <string name="audio_format_section_header">Formato de áudio predileto</string>
     <string name="audio_format_processing_header">Opções de processamento de áudio</string>
     <string name="audio_format_processing_legacy">Modo Legacy</string>
     <string name="audio_format_processing_legacy_on">Anexar globalmente à sessão 0 (obsoleto)</string>
@@ -272,10 +259,6 @@
     <string name="audio_format_enhanced_processing_off">Processamento aprimorado desativado</string>
     <string name="audio_format_enhanced_processing_info_title">O que é um processamento aprimorado?</string>
     <string name="audio_format_enhanced_processing_info">Toque para visualizar a documentação</string>
-    <string name="audio_format_enhanced_processing_info_content">Quando o processamento aprimorado está habilitado, você pode excluir determinados aplicativos de serem processados pelo JamesDSP. Use o menu de 3 pontos no canto inferior direito e selecione \'Aplicativos excluídos\' para acessar este recurso.\n\nEnquanto o modo legacy estiver desativado, o JamesDSP depende de aplicativos de mídia para enviar uma transmissão do sistema quando eles iniciarem a reprodução. Essa é uma vantagem sobre o modo legado, pois cada aplicativo tem seu próprio motor de efeito JamesDSP designado a ele, que permite um controle mais refinado. Caso contrário, com o modo legado ativado, todos os aplicativos compartilharão um único motor de processamento, que o Android não recomenda e não deve mais ser usado.\n\nInfelizmente, nem todos os aplicativos de mídia fazem isso corretamente e, portanto, não funcionarão corretamente com o modo antigo desativado. Para resolver este problema, você pode habilitar o processamento melhorado. Em vez de depender de transmissões do sistema de novas sessões de mídia, JamesDSP irá procurar proativamente sessões de mídia por si só e permitir suporte adequado para aplicativos de mídia não cooperativos.</string>
-    <string name="audio_format_media_apps_need_restart">Você precisa reiniciar todos os aplicativos de mídia ativos após alterar esta configuração para retomar o processamento do áudio.</string>
-    <string name="audio_format_summary">Codificação de áudio preferida, tamanho de buffer</string>
-    <string name="audio_format_summary_root">Modo Legacy, processamento aprimorado</string>
     <string name="audio_format_encoding">Codificação de áudio</string>
     <string name="audio_format_encoding_int16">PCM integer de 16 bits</string>
     <string name="audio_format_encoding_float">PCM ponto flutuante de 32-bit</string>
@@ -283,7 +266,6 @@
     <string name="audio_format_buffer_size_unit">&#xa0;amostras</string>
     <string name="audio_format_buffer_size_warning_low_value">Atenção: Tamanho baixo de buffer pode causar problemas de áudio como o clipping!</string>
     <string name="profiles_section_header">Perfis de dispositivo</string>
-    <string name="profiles_summary">Perfis por dispositivo, mudança automática</string>
     <string name="profiles_enable">Perfis por dispositivo</string>
     <string name="profiles_enable_summary_on">Perfis por dispositivo habilitados</string>
     <string name="profiles_enable_summary_off">Perfis por dispositivo desabilitados</string>
@@ -301,13 +283,10 @@
     <string name="autostart_service_at_boot">Executar após a inicialização</string>
     <string name="autostart_service_at_boot_off">Não iniciar serviço automaticamente após a inicialização</string>
     <string name="autostart_service_at_boot_on">Iniciar o serviço automaticamente após a inicialização</string>
-    <string name="powersave">Economia de energia</string>
     <string name="powersave_suspend">Suspender pipeline de áudio quando estiver ocioso</string>
     <string name="powersave_suspend_off">Mantenha o processamento mesmo quando nenhum conteúdo estiver sendo reproduzido</string>
     <string name="powersave_suspend_on">Pausar pipeline de áudio para economizar o consumo de energia</string>
     <string name="troubleshooting">Resolução de problemas</string>
-    <string name="troubleshooting_summary">Opções avançadas, documentação, diagnósticos</string>
-    <string name="troubleshooting_docs">Documentação</string>
     <string name="troubleshooting_actions">Opções diversas</string>
     <string name="troubleshooting_dump">Exportar dump da sessão de áudio…</string>
     <string name="troubleshooting_dump_summary">Coletar e salvar dados de resolução de problemas</string>
@@ -319,15 +298,12 @@
     <string name="troubleshooting_repair_assets">Restaurar empacotados de IRS, DC e scripts</string>
     <string name="troubleshooting_repair_assets_summary">Descompactar os arquivos pré-carregados se você os perder</string>
     <string name="troubleshooting_repair_assets_success">Os itens empacotados foram restaurados</string>
-    <string name="misc_settings">Diversos</string>
-    <string name="misc_settings_summary">Relatórios de erros, outras ações</string>
     <string name="misc_permission_skip_prompt">Ignorar solicitação de permissão de captura</string>
     <string name="misc_permission_auto_start">Auto-iniciar o mecanismo de efeito na inicialização</string>
     <string name="misc_permission_restart_setup">Reiniciar assistente de instalação</string>
     <string name="misc_permission_restart_setup_summary">Conceder permissões opcionais faltantes</string>
     <string name="misc_permission_header">Permissões opcionais</string>
     <string name="assets">Itens</string>
-    <string name="network_services">Serviços de rede</string>
     <string name="network_autoeq_api_url">URL de API AutoEQ</string>
     <string name="network_invalid_url">Formato de URL inválido</string>
     <string name="network_autoeq_conntest_running">Testando a conexão ao servidor…</string>
@@ -346,16 +322,12 @@
     <string name="credits_dsp">Biblioteca do algoritmo core do JamesDSP desenvolvida por</string>
     <string name="credits_project_page">Visitar site do projeto no GitHub</string>
     <string name="credits_project_page_summary">Relatar problemas, mantenha-se atualizado e leia o código-fonte</string>
-    <string name="credits_project_play_page">Acesse RootlessJamesDSP no Google Play</string>
-    <string name="credits_project_play_page_summary">Procurar por novas atualizações</string>
     <string name="credits_project_check_update">Verificar se há novas atualizações…</string>
     <string name="credits_project_check_update_summary">Baixar e instalar atualizações se disponível</string>
     <string name="credits_project_translate">Contribuir com traduções</string>
     <string name="credits_project_translate_summary">Ajude-nos a traduzir este aplicativo para o seu idioma</string>
     <string name="credits_version">Versão do aplicativo</string>
     <string name="credits_build_info">Informações do build</string>
-    <string name="appearance_section_header">Aparência</string>
-    <string name="appearance_summary">Tema do aplicativo, modo escuro puro AMOLED</string>
     <string name="appearance_title">Tema</string>
     <string name="appearance_theme_mode">Modo escuro</string>
     <string name="appearance_theme_mode_default">Seguir tema do sistema</string>
@@ -363,7 +335,6 @@
     <string name="appearance_theme_mode_dark">Ativado</string>
     <string name="appearance_pure_black_mode">Modo escuro preto puro AMOLED</string>
     <string name="appearance_app_theme">Tema do aplicativo</string>
-    <string name="appearance_navigation_title">Navegação</string>
     <string name="appearance_nav_hide">Ocultar barra de navegação ao rolar</string>
     <string name="appearance_show_icons">Mostrar ícones de categorias</string>
     <string name="backup_settings">Backup e restauração</string>
@@ -378,19 +349,9 @@
     <string name="backup_weekly">Semanalmente</string>
     <string name="backup_select_location">Por favor, crie e selecione um diretório de backup…</string>
     <!-- Theme names -->
-    <string name="theme_default">Padrão</string>
-    <string name="theme_monet">Dinâmico</string>
-    <string name="theme_greenapple">Maçã Verde</string>
-    <string name="theme_strawberrydaiquiri">Morango Daiquiri</string>
-    <string name="theme_honey">Honey</string>
-    <string name="theme_tealturquoise">Azul-petróleo &amp; Turquesa</string>
-    <string name="theme_yinyang">Yin &amp; Yang</string>
-    <string name="theme_yotsuba">Yotsuba</string>
-    <string name="theme_tidalwave">Tidal Wave</string>
     <!-- File library preference -->
     <string name="action_import">Importar</string>
     <string name="filelibrary_hint_tap_and_hold">Toque e segure qualquer item para mais opções</string>
-    <string name="filelibrary_context_load">Carregar</string>
     <string name="filelibrary_context_edit">Editar</string>
     <string name="filelibrary_context_overwrite">Sobrescrever</string>
     <string name="filelibrary_context_rename">Renomear</string>
@@ -440,9 +401,6 @@
     <string name="geq_node_list">Lista de bandas</string>
     <string name="geq_no_nodes_defined">Nenhuma banda definida</string>
     <string name="geq_delete_node">Excluir nó</string>
-    <string name="geq_go_back_to_node_list">Retornar para lista de edição</string>
-    <string name="geq_next_node">Próxima banda</string>
-    <string name="geq_previous_node">Banda anterior</string>
     <string name="geq_done_spaced">&#160;&#160;Concluído&#160;</string>
     <string name="geq_done">Concluído</string>
     <string name="geq_cancel_spaced">&#160;&#160;Descartar&#160;</string>
@@ -513,9 +471,6 @@
     <string name="translation_notice">Contribuir com traduções</string>
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">Falha ao atualizar</string>
-    <string name="self_update_download_fail">Falha ao baixar o pacote de atualização. Por favor, verifique sua conexão com a internet. Detalhes: %1$s</string>
-    <string name="self_update_install_fail">Falha na instalação. %1$s</string>
-    <string name="self_update_finished">Atualização instalada. O aplicativo sera reinicializado…</string>
     <string name="self_update_no_updates">Não há atualizações disponíveis no momento</string>
     <string name="self_update_notice">Nova atualização disponível (%1$s)</string>
     <string name="self_update_notice_summary">Toque aqui para baixar e instalar a atualização.</string>
@@ -523,7 +478,6 @@
     <string name="self_update_notice_dismiss_snooze">Lembrar depois</string>
     <string name="self_update_notice_dismiss_skip">Ignorar atualização</string>
     <string name="self_update_state_downloading">Baixando…</string>
-    <string name="self_update_state_installing">Instalando…</string>
     <!-- Backups -->
     <string name="backup_restore_progress">Restaurando backup</string>
     <string name="backup_restore_error">Falha ao restaurar backup</string>
@@ -558,7 +512,4 @@
     <string name="device_profile_manage_copy_select">Selecione perfil para copiar</string>
     <string name="device_profile_manage_paste_select">Selecione perfis para sobrescrever</string>
     <!-- Root version check -->
-    <string name="version_mismatch_root">Pacote magisk JamesDSP requer uma atualização</string>
-    <string name="version_mismatch_root_description">O pacote de magisk JamesDSP instalado no seu dispositivo está desatualizado e não é mais suportado por este aplicativo.\n\nPor favor, obtenha o mais recente ZIP do JamesDSP magisk e instale-o via Magisk.\nNote que o pacote magisk pode substituir este app pelo aplicativo oficial JamesDSP\n\nVocê quer visitar o site de download para os pacotes Magisk agora?</string>
-    <string name="version_mismatch_root_toast">Falha ao iniciar. O pacote de magisk JamesDSP instalado é muito antigo e não é mais suportado por este aplicativo.</string>
 </resources>

@@ -24,7 +24,6 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.get
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppIcon
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getAppNameFromUidSafe
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.getPackageNameFromUid
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.notifications.Notifications
 import timber.log.Timber
 import java.util.Timer
@@ -80,7 +79,7 @@ class AppCompatibilityFragment : Fragment() {
             Timber.d("Requesting retry")
 
             projectIntent?.let {
-                if (isRootless() && SdkCheck.isQ)
+                if (SdkCheck.isQ)
                     RootlessAudioProcessorService.start(requireContext(), it)
             }
 
@@ -100,7 +99,7 @@ class AppCompatibilityFragment : Fragment() {
 
             Timer("Reboot", false).schedule(100L) {
                 projectIntent?.let {
-                    if (isRootless() && SdkCheck.isQ)
+                    if (SdkCheck.isQ)
                         RootlessAudioProcessorService.start(requireContext(), it)
                 }
 

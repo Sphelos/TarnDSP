@@ -9,21 +9,32 @@ import timber.log.Timber
 
 abstract class BaseSessionDatabase(protected val context: Context) {
 
+    protected val sessionLock = Any()
     val sessionList = hashMapOf<Int, IEffectSession>()
+    @Volatile
     private var isDisposing = false
     private val changeCallbacks = mutableListOf<OnSessionChangeListener>()
     private var excludedUids = arrayOf<Int>()
     private var whitelistMode = false
     private var allowedUids = arrayOf<Int>()
 
-    fun isUidCurrentlyAllowed(uid: Int): Boolean = isUidAllowed(uid)
+    fun isUidCurrentlyAllowed(uid: Int): Boolean = synchronized(sessionLock) {
+        isUidAllowedLocked(uid)
+    }
 
-    private fun isUidAllowed(uid: Int): Boolean {
+    private fun isUidAllowedLocked(uid: Int): Boolean {
         return if (whitelistMode) {
             allowedUids.contains(uid)
         } else {
             !excludedUids.contains(uid)
         }
+    }
+
+    private fun notifySessionChanged() {
+        val (snapshot, callbacks) = synchronized(sessionLock) {
+            HashMap(sessionList) to changeCallbacks.toList()
+        }
+        callbacks.forEach { it.onSessionChanged(snapshot) }
     }
 
     protected open val excludedPackages = arrayOf(
@@ -41,8 +52,12 @@ abstract class BaseSessionDatabase(protected val context: Context) {
     }
 
     fun clearSessions(){
-        sessionList.forEach { (_, session) -> onSessionRemoved(session) }
-        sessionList.clear()
+        val removed = synchronized(sessionLock) {
+            val copy = sessionList.values.toList()
+            sessionList.clear()
+            copy
+        }
+        removed.forEach { session -> onSessionRemoved(session) }
     }
 
     fun update(dump: ISessionInfoDump)
@@ -52,11 +67,12 @@ abstract class BaseSessionDatabase(protected val context: Context) {
             return
         }
 
-        val removedSessions = sessionList.filter {
-            !dump.sessions.contains(it.key)
-        }
-        val addedSessions = dump.sessions.filter {
-            !sessionList.contains(it.key) && isUidAllowed(it.value.uid)
+        val (removedSessions, addedSessions) = synchronized(sessionLock) {
+            val removed = sessionList.filter { !dump.sessions.contains(it.key) }.keys.toList()
+            val added = dump.sessions.filter {
+                !sessionList.contains(it.key) && isUidAllowedLocked(it.value.uid)
+            }
+            removed to added
         }
 
         addedSessions.forEach next@ {
@@ -77,7 +93,7 @@ abstract class BaseSessionDatabase(protected val context: Context) {
             }
         }
 
-        removedSessions.forEach { removeSession(it.key) }
+        removedSessions.forEach { removeSession(it) }
     }
 
     fun addSession(sid: Int, uid: Int, packageName: String, replace: Boolean = false){
@@ -85,34 +101,47 @@ abstract class BaseSessionDatabase(protected val context: Context) {
             return
         }
 
-        if(!isUidAllowed(uid)) {
-            Timber.d("Rejected session $sid from filtered uid $uid ($packageName, whitelist=$whitelistMode)")
+        val allowed = synchronized(sessionLock) {
+            isUidAllowedLocked(uid)
+        }
+        if(!allowed) {
+            Timber.d("Rejected session $sid from filtered uid $uid ($packageName)")
             return
         }
 
         if(replace) {
             // Remove old sessions from package
-            sessionList
-                .filter { it.value.packageName == packageName }
-                .keys
-                .forEach(::removeSession)
-            changeCallbacks.forEach { it.onSessionChanged(sessionList) }
+            val oldKeys = synchronized(sessionLock) {
+                sessionList
+                    .filter { it.value.packageName == packageName }
+                    .keys
+                    .toList()
+            }
+            oldKeys.forEach(::removeSession)
+            notifySessionChanged()
         }
 
         Timber.d("Found new session: sid=$sid; $packageName")
-        sessionList[sid] = createSession(sid, uid, packageName) ?: return
+        val created = createSession(sid, uid, packageName) ?: return
+        synchronized(sessionLock) {
+            if (isDisposing || !isUidAllowedLocked(uid)) {
+                onSessionRemoved(created)
+                return
+            }
+            sessionList[sid] = created
+        }
         Timber.d("Successfully added session $sid")
 
-        changeCallbacks.forEach { it.onSessionChanged(sessionList) }
+        notifySessionChanged()
     }
 
     fun removeSession(sid: Int) {
-        sessionList[sid]?.let { it ->
-            Timber.d("Removed session: session ${sid}; data: $it")
-            onSessionRemoved(it)
+        val removed = synchronized(sessionLock) {
             sessionList.remove(sid)
-            changeCallbacks.forEach { it.onSessionChanged(sessionList) }
-        }
+        } ?: return
+        Timber.d("Removed session: session ${sid}; data: $removed")
+        onSessionRemoved(removed)
+        notifySessionChanged()
     }
 
     fun setExcludedUids(uids: Array<Int>) {
@@ -120,32 +149,37 @@ abstract class BaseSessionDatabase(protected val context: Context) {
     }
 
     fun setAppFilter(whitelist: Boolean, uids: Array<Int>) {
-        whitelistMode = whitelist
-        if (whitelist) {
-            allowedUids = uids
-            excludedUids = emptyArray()
-        } else {
-            excludedUids = uids
-            allowedUids = emptyArray()
-        }
+        val disallowedSessions = synchronized(sessionLock) {
+            whitelistMode = whitelist
+            if (whitelist) {
+                allowedUids = uids
+                excludedUids = emptyArray()
+            } else {
+                excludedUids = uids
+                allowedUids = emptyArray()
+            }
 
-        val disallowedSessions = sessionList.filter {
-            !isUidAllowed(it.value.uid)
+            val disallowed = sessionList.filter { !isUidAllowedLocked(it.value.uid) }
+            disallowed.keys.forEach { sid -> sessionList.remove(sid) }
+            disallowed.values.toList()
         }
-        val notify = disallowedSessions.isNotEmpty()
-        disallowedSessions.forEach { (_, session) -> onSessionRemoved(session) }
-        disallowedSessions.map { it.key }.forEach { sid -> sessionList.remove(sid) }
-        if(notify)
-            changeCallbacks.forEach { it.onSessionChanged(sessionList) }
+        disallowedSessions.forEach { session -> onSessionRemoved(session) }
+        if(disallowedSessions.isNotEmpty())
+            notifySessionChanged()
     }
 
     fun registerOnSessionChangeListener(changeListener: OnSessionChangeListener) {
-        changeCallbacks.add(changeListener)
-        changeListener.onSessionChanged(sessionList)
+        val snapshot = synchronized(sessionLock) {
+            changeCallbacks.add(changeListener)
+            HashMap(sessionList)
+        }
+        changeListener.onSessionChanged(snapshot)
     }
 
     fun unregisterOnSessionChangeListener(changeListener: OnSessionChangeListener) {
-        changeCallbacks.remove(changeListener)
+        synchronized(sessionLock) {
+            changeCallbacks.remove(changeListener)
+        }
     }
 
     interface OnSessionChangeListener {

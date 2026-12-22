@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matte architectural palette: Harbour & Lotus (Lotus Paper: Soft Sage #DFE6DF, Cerulean Teal #61B0C3/#2E7C8F, Mint #A0CAB8, Coral #E48C70, Warm Sand #F2CD94) — Light -->
+<resources>
+    <color name="harbourlotus_primary">#276C7E</color>
+    <color name="harbourlotus_onPrimary">#F4F8F7</color>
+    <color name="harbourlotus_primaryContainer">#CBE4E9</color>
+    <color name="harbourlotus_onPrimaryContainer">#0E343E</color>
+    <color name="harbourlotus_secondary">#9C4C33</color>
+    <color name="harbourlotus_onSecondary">#FFFFFF</color>
+    <color name="harbourlotus_secondaryContainer">#F6D8CE</color>
+    <color name="harbourlotus_onSecondaryContainer">#3B180D</color>
+    <color name="harbourlotus_tertiary">#7A5B2A</color>
+    <color name="harbourlotus_onTertiary">#FFFFFF</color>
+    <color name="harbourlotus_tertiaryContainer">#F2CD94</color>
+    <color name="harbourlotus_onTertiaryContainer">#2F210A</color>
+    <color name="harbourlotus_background">#DFE6DF</color>
+    <color name="harbourlotus_onBackground">#172524</color>
+    <color name="harbourlotus_surface">#EAF0EA</color>
+    <color name="harbourlotus_onSurface">#172524</color>
+    <color name="harbourlotus_surfaceVariant">#D4DFD6</color>
+    <color name="harbourlotus_onSurfaceVariant">#3F504E</color>
+    <color name="harbourlotus_surfaceContainerHigh">#D2DDD4</color>
+    <color name="harbourlotus_outline">#5E706C</color>
+    <color name="harbourlotus_outlineVariant">#BCC9BF</color>
+    <color name="harbourlotus_inverseOnSurface">#E8EFE9</color>
+    <color name="harbourlotus_inverseSurface">#1A292A</color>
+    <color name="harbourlotus_primaryInverse">#61B0C3</color>
+    <color name="harbourlotus_elevationOverlay">#2E7C8F</color>
+</resources>

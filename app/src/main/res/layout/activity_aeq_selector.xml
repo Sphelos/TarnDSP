@@ -107,6 +107,29 @@
                 app:bodyText="@string/autoeq_partial_results_warning"
                 app:cardMargin="8dp"/>
 
+            <LinearLayout
+                android:id="@+id/sort_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical|end"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/sort_toggle_chip"
+                    style="@style/Widget.Material3.Chip.Assist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checkable="false"
+                    android:contentDescription="@string/autoeq_sort_toggle_desc"
+                    android:text="@string/autoeq_sort_best_rig"
+                    app:ensureMinTouchTargetSize="true" />
+
+            </LinearLayout>
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/profile_list"
                 android:layout_width="match_parent"

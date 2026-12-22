@@ -22,6 +22,21 @@
     </FrameLayout>
 
     <FrameLayout
+        android:id="@+id/onboarding_page_surface"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="620dp">
+        <include
+            android:id="@+id/surface_page"
+            layout="@layout/onboarding_page_surface" />
+    </FrameLayout>
+
+    <FrameLayout
         android:id="@+id/onboarding_page_mode"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -95,7 +110,7 @@
     </FrameLayout>
 
     <FrameLayout
-        android:id="@+id/onboarding_page6"
+        android:id="@+id/onboarding_page_privacy"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="gone"
@@ -104,11 +119,13 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintWidth_max="620dp">
-        <include layout="@layout/onboarding_page6" />
+        <include
+            android:id="@+id/privacy_page"
+            layout="@layout/onboarding_page_privacy" />
     </FrameLayout>
 
     <FrameLayout
-        android:id="@+id/onboarding_page7"
+        android:id="@+id/onboarding_page6"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="gone"

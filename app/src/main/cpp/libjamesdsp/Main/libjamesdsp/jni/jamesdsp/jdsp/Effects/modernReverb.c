@@ -40,7 +40,9 @@ static float mr_clampf(float v, float lo, float hi)
 
 static float mr_flush_denormal(float v)
 {
-    return (fabsf(v) < 1e-20f) ? 0.0f : v;
+    if (!(fabsf(v) >= 1e-20f))
+        return 0.0f;
+    return v;
 }
 
 static int mr_is_prime(int n)
@@ -204,6 +206,8 @@ void modernReverbConfigure(ModernReverbState *st, int sampleRate, int preset)
 
 void modernReverbProcess(ModernReverbState *st, float inputL, float inputR, float *outputL, float *outputR)
 {
+    if (!isfinite(inputL)) inputL = 0.0f;
+    if (!isfinite(inputR)) inputR = 0.0f;
     if (!st)
     {
         *outputL = inputL;
@@ -263,11 +267,19 @@ void modernReverbProcess(ModernReverbState *st, float inputL, float inputR, floa
     m[3] = (b3 + b7) * INV_SQRT8;
     m[7] = (b3 - b7) * INV_SQRT8;
 
-    /* Feed diffused stereo input into FDN using orthogonal H8 rows (rows 1 & 2). */
+    /* Feed diffused stereo input into FDN using orthogonal H8 rows (rows 1 & 2)
+     * rotated by atan(1/2) so pure mono (driveL == driveR) excites all 8 lines
+     * on the first bounce while keeping exact unit energy and orthogonality to output rows. */
     float driveL = 0.5f * (st->inLpfL + erL) * INV_SQRT8;
     float driveR = 0.5f * (st->inLpfR + erR) * INV_SQRT8;
-    static const float inSignL[MODERN_REVERB_LINES] = { 1.0f, -1.0f,  1.0f, -1.0f, 1.0f, -1.0f,  1.0f, -1.0f };
-    static const float inSignR[MODERN_REVERB_LINES] = { 1.0f,  1.0f, -1.0f, -1.0f, 1.0f,  1.0f, -1.0f, -1.0f };
+    static const float inSignL[MODERN_REVERB_LINES] = {
+         1.34164079f, -0.44721360f,  0.44721360f, -1.34164079f,
+         1.34164079f, -0.44721360f,  0.44721360f, -1.34164079f
+    };
+    static const float inSignR[MODERN_REVERB_LINES] = {
+         0.44721360f,  1.34164079f, -1.34164079f, -0.44721360f,
+         0.44721360f,  1.34164079f, -1.34164079f, -0.44721360f
+    };
 
     for (int i = 0; i < MODERN_REVERB_LINES; i++)
     {

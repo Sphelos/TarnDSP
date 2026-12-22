@@ -7,12 +7,26 @@
         <item name="android:divider">@color/divider_default</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
 
-        <item name="android:fontFamily">@font/liberation_sans</item>
-        <item name="fontFamily">@font/liberation_sans</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="fontFamily">sans-serif</item>
+        <item name="android:textAppearanceListItem">@style/TextAppearance.TarnDSP.ListItemTitle</item>
+        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.TarnDSP.ListItemSecondary</item>
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
         <item name="alertDialogTheme">@style/AppTheme.AlertDialogTheme</item>
         <item name="materialCardViewStyle">@style/Theme.RootlessJamesDSP.CardView</item>
         <item name="cardCornerRadius">@dimen/corner_radius</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.ListItemTitle" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.ListItemSecondary" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="Theme.Transparent" parent="Theme.AppCompat">
@@ -52,17 +66,96 @@
     <style name="ThemeOverlay.RootlessJamesDSP.MonoFont" parent="">
         <item name="android:fontFamily">@font/turbo_mono</item>
         <item name="fontFamily">@font/turbo_mono</item>
+        <item name="android:letterSpacing">-0.04</item>
+        <item name="android:lineSpacingMultiplier">1.04</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.TarnDSP.Mono.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.TarnDSP.Mono.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.TarnDSP.Mono.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.TarnDSP.Mono.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.TarnDSP.Mono.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.TarnDSP.Mono.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.TarnDSP.Mono.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.TarnDSP.Mono.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.TarnDSP.Mono.LabelSmall</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.Base" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">@font/turbo_mono</item>
+        <item name="fontFamily">@font/turbo_mono</item>
+        <item name="android:letterSpacing">-0.04</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.TitleLarge" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">19sp</item>
+        <item name="android:lineSpacingMultiplier">1.04</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.TitleMedium" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingMultiplier">1.04</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.TitleSmall" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:lineSpacingMultiplier">1.04</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.BodyLarge" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingMultiplier">1.06</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.BodyMedium" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:lineSpacingMultiplier">1.06</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.BodySmall" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">11sp</item>
+        <item name="android:lineSpacingMultiplier">1.05</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.LabelLarge" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">12.5sp</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.LabelMedium" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.Mono.LabelSmall" parent="TextAppearance.TarnDSP.Mono.Base">
+        <item name="android:textSize">10sp</item>
+    </style>
+
+    <style name="ThemeOverlay.RootlessJamesDSP.ReykFont" parent="">
+        <item name="android:fontFamily">@font/reyk</item>
+        <item name="fontFamily">@font/reyk</item>
+    </style>
+
+    <style name="ThemeOverlay.RootlessJamesDSP.HighClarity" parent="">
+        <item name="android:fontFamily">@font/atkinson_hyperlegible</item>
+        <item name="fontFamily">@font/atkinson_hyperlegible</item>
+        <item name="android:letterSpacing">0.025</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:lineSpacingMultiplier">1.12</item>
     </style>
 
     <style name="AppTheme.AlertDialogTheme" parent="@style/ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="dialogCornerRadius">22dp</item>
+        <item name="dialogCornerRadius">@dimen/corner_radius</item>
         <item name="colorBackgroundFloating">?attr/colorSurface</item>
+        <item name="dialogPreferredPadding">20dp</item>
+        <item name="buttonBarPositiveButtonStyle">@style/AppTheme.AlertDialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/AppTheme.AlertDialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/AppTheme.AlertDialogButton</item>
     </style>
 
-    <style name="Theme.RootlessJamesDSP.SearchButton" parent="Widget.AppCompat.ImageButton">
-        <item name="android:minWidth" tools:ignore="PrivateResource">@dimen/mtrl_min_touch_target_size</item>
-        <item name="android:minHeight" tools:ignore="PrivateResource">@dimen/mtrl_min_touch_target_size</item>
-        <item name="android:background">?attr/actionBarItemBackground</item>
+    <style name="AppTheme.AlertDialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:maxLines">1</item>
     </style>
 
     <style name="Theme.RootlessJamesDSP.CardView" parent="Widget.Material3.CardView.Outlined">
@@ -71,6 +164,11 @@
         <item name="strokeColor">?attr/colorOutlineVariant</item>
         <item name="cardBackgroundColor">?attr/colorSurface</item>
         <item name="cardCornerRadius">@dimen/corner_radius</item>
+    </style>
+
+    <style name="ShapeAppearance.TarnDSP.Control" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/control_corner_radius</item>
     </style>
 
     <!-- === Matte Mineral Studio Palettes === -->
@@ -240,6 +338,34 @@
         <item name="colorSurfaceInverse">@color/hydrangea_inverseSurface</item>
         <item name="colorPrimaryInverse">@color/hydrangea_primaryInverse</item>
         <item name="elevationOverlayColor">@color/hydrangea_elevationOverlay</item>
+    </style>
+
+    <style name="Theme.RootlessJamesDSP.HarbourLotus">
+        <item name="colorPrimary">@color/harbourlotus_primary</item>
+        <item name="colorOnPrimary">@color/harbourlotus_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/harbourlotus_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/harbourlotus_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/harbourlotus_secondary</item>
+        <item name="colorOnSecondary">@color/harbourlotus_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/harbourlotus_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/harbourlotus_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/harbourlotus_tertiary</item>
+        <item name="colorOnTertiary">@color/harbourlotus_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/harbourlotus_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/harbourlotus_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/harbourlotus_background</item>
+        <item name="colorOnBackground">@color/harbourlotus_onBackground</item>
+        <item name="colorSurface">@color/harbourlotus_surface</item>
+        <item name="colorOnSurface">@color/harbourlotus_onSurface</item>
+        <item name="colorSurfaceVariant">@color/harbourlotus_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/harbourlotus_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/harbourlotus_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/harbourlotus_outline</item>
+        <item name="colorOutlineVariant">@color/harbourlotus_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/harbourlotus_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/harbourlotus_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/harbourlotus_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/harbourlotus_elevationOverlay</item>
     </style>
 
     <!-- === Single Customizable & Saveable Studio Palette === -->

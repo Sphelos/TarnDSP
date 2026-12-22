@@ -24,6 +24,7 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.FileProvider
 import androidx.core.content.getSystemService
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.DialogPreference.TargetFragment
 import androidx.preference.ListPreferenceDialogFragmentCompat
 import androidx.preference.Preference
@@ -38,6 +39,7 @@ import me.timschneeberger.rootlessjamesdsp.interop.JdspImpResToolbox
 import me.timschneeberger.rootlessjamesdsp.liveprog.EelParser
 import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
+import me.timschneeberger.rootlessjamesdsp.utils.AudioSampleRateDetector
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showAlert
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showInputAlert
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
@@ -132,14 +134,13 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                             var targetRate = (requireActivity().application as MainApplication).engineSampleRate.roundToInt()
                             if (targetRate <= 0) {
                                 targetRate = requireContext().getSystemService<AudioManager>()
-                                    ?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)
-                                    ?.let { str -> Integer.parseInt(str).takeUnless { it == 0 } } ?: 48000
+                                    ?.let(AudioSampleRateDetector::getActiveOutputSampleRate) ?: 48000
                                 Timber.w("resample: engine sample rate is zero, using HAL rate instead")
                             }
 
                             Timber.d("resample: Resampling ${selectedFile.name} to ${targetRate}Hz")
 
-                            CoroutineScope(Dispatchers.IO).launch {
+                            lifecycleScope.launch(Dispatchers.IO) {
                                 val newName = JdspImpResToolbox.OfflineAudioResample(
                                     (selectedFile.absoluteFile.parentFile?.absolutePath + "/"),
                                     selectedFile.name,
@@ -147,6 +148,7 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                                 )
 
                                 withContext(Dispatchers.Main) {
+                                    if (!isAdded || !::dialog.isInitialized) return@withContext
                                     try {
                                         if (newName == "Invalid")
                                             requireContext().toast(getString(R.string.filelibrary_resample_failed))
@@ -161,7 +163,6 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                                 }
                             }
                         }
-                        refresh()
                     }
                     R.id.overwrite_selection -> {
                         if(fileLibPreference.isPreset()) {
@@ -247,12 +248,19 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                 return@registerForActivityResult
 
             result?.data?.data?.let { uri ->
-                val correctType = fileLibPreference.hasCorrectExtension(
-                    StorageUtils.queryName(
-                        requireContext(),
-                        uri
-                    ) ?: "INVALID"
-                )
+                val rawName = StorageUtils.queryName(requireContext(), uri) ?: "INVALID"
+                val lowerName = rawName.lowercase()
+                if (fileLibPreference.isPreset() &&
+                    (lowerName.endsWith(".tar.gz") || lowerName.endsWith(".tgz") || lowerName.contains(".tar.gz."))
+                ) {
+                    requireContext().showAlert(
+                        R.string.filelibrary_unsupported_format_title,
+                        R.string.filelibrary_is_backup_not_preset
+                    )
+                    return@let
+                }
+
+                val correctType = fileLibPreference.hasCorrectExtension(rawName)
                 if(!correctType)
                 {
                     requireContext().showAlert(R.string.filelibrary_unsupported_format_title,
@@ -277,9 +285,11 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                     return@let
                 }
 
-                CoroutineScope(Dispatchers.Main).launch {
+                lifecycleScope.launch {
                     delay(150L)
-                    refresh()
+                    if (isAdded && ::dialog.isInitialized) {
+                        refresh()
+                    }
                 }
             }
         }
@@ -297,6 +307,11 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                 fileLibPreference.value = value
             }
         }
+    }
+
+    override fun onDestroy() {
+        scriptScannerScope.cancel()
+        super.onDestroy()
     }
 
     private fun showFileNamePrompt(
@@ -362,8 +377,6 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
             return
 
         scriptScannerScope.launch {
-            binding.tags.removeAllViews()
-
             val untaggedScripts = mutableListOf<String>()
             val foundTags = mutableMapOf<String /* tag */, MutableList<String> /* scripts */>()
 
@@ -396,6 +409,7 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                 foundTags["Untagged"] = ((foundTags["Untagged"] ?: listOf()) + untaggedScripts).toMutableList()
 
             withContext(Dispatchers.Main) {
+                binding.tags.removeAllViews()
                 val sorted = foundTags.entries
                     .sortedWith(compareByDescending<Map.Entry<String, List<String>>> { it.value.size }
                         .thenBy { it.key })

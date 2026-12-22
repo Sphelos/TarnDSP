@@ -13,6 +13,7 @@ import rikka.shizuku.Shizuku
 import timber.log.Timber
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Manages binding to [ShizukuSubmixUserService] and opening/closing the
@@ -30,18 +31,27 @@ class ShizukuSubmixClient(
     @Volatile
     private var remoteBinder: IBinder? = null
     private var boundArgs: Shizuku.UserServiceArgs? = null
+    @Volatile
     private var connectLatch: CountDownLatch? = null
     private val clientToken = Binder()
+    private val remoteDiedNotified = AtomicBoolean(false)
+
+    private fun notifyRemoteDied() {
+        if (remoteDiedNotified.compareAndSet(false, true)) {
+            onRemoteDied()
+        }
+    }
 
     private val deathRecipient = IBinder.DeathRecipient {
         Timber.w("ShizukuSubmixClient: remote UserService died")
         remoteBinder = null
-        onRemoteDied()
+        notifyRemoteDied()
     }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             Timber.i("ShizukuSubmixClient: UserService connected")
+            remoteDiedNotified.set(false)
             remoteBinder = service
             try {
                 service?.linkToDeath(deathRecipient, 0)
@@ -52,10 +62,11 @@ class ShizukuSubmixClient(
         override fun onServiceDisconnected(name: ComponentName?) {
             Timber.w("ShizukuSubmixClient: UserService disconnected")
             remoteBinder = null
-            onRemoteDied()
+            notifyRemoteDied()
         }
     }
 
+    @Synchronized
     fun ensureConnected(timeoutMs: Long = 5000L): Boolean {
         if (remoteBinder?.isBinderAlive == true) return true
         if (!isShizukuReady()) return false
@@ -74,10 +85,23 @@ class ShizukuSubmixClient(
         boundArgs = args
         return try {
             Shizuku.bindUserService(args, connection)
-            latch.await(timeoutMs, TimeUnit.MILLISECONDS) && remoteBinder?.isBinderAlive == true
+            val connected = latch.await(timeoutMs, TimeUnit.MILLISECONDS) && remoteBinder?.isBinderAlive == true
+            if (!connected) {
+                Timber.w("ShizukuSubmixClient: bindUserService timed out after ${timeoutMs}ms; unbinding")
+                try {
+                    Shizuku.unbindUserService(args, connection, false)
+                } catch (t: Throwable) {
+                    Timber.w(t, "ShizukuSubmixClient: unbind after timeout failed")
+                }
+                boundArgs = null
+            }
+            connected
         } catch (t: Throwable) {
             Timber.e(t, "ShizukuSubmixClient: bindUserService failed")
+            boundArgs = null
             false
+        } finally {
+            connectLatch = null
         }
     }
 

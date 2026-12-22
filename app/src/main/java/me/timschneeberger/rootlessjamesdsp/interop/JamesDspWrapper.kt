@@ -66,6 +66,8 @@ object JamesDspWrapper {
     external fun loadHrtfBlobs(shortFlac: ByteArray, longFlac: ByteArray): Boolean
     external fun setCrossfeed(self: JamesDspHandle, enable: Boolean, mode: Int, customFcut: Int, customFeed: Int): Boolean
     external fun setBassBoost(self: JamesDspHandle, enable: Boolean, maxGain: Float): Boolean
+    external fun setVirtualBass(self: JamesDspHandle, enable: Boolean, strength: Float, cutoffHz: Float): Boolean
+    external fun setHearingMatch(self: JamesDspHandle, enable: Boolean, strength: Float, leftDb: FloatArray, rightDb: FloatArray): Boolean
     external fun setStereoEnhancement(self: JamesDspHandle, enable: Boolean, level: Float): Boolean
     external fun setVacuumTube(self: JamesDspHandle, enable: Boolean, level: Float): Boolean
     external fun setLiveprog(self: JamesDspHandle, enable: Boolean, id: String, liveprogContent: String): Boolean

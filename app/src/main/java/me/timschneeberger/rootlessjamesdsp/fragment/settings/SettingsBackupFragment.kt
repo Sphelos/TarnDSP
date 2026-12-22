@@ -1,9 +1,12 @@
 package me.timschneeberger.rootlessjamesdsp.fragment.settings
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.EditText
+import android.widget.FrameLayout
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
@@ -17,12 +20,15 @@ import me.timschneeberger.rootlessjamesdsp.backup.BackupCreatorJob
 import me.timschneeberger.rootlessjamesdsp.backup.BackupManager
 import me.timschneeberger.rootlessjamesdsp.backup.BackupRestoreService
 import me.timschneeberger.rootlessjamesdsp.backup.LegacyImportManager
+import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.showAlert
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
 import timber.log.Timber
+import java.io.File
 
 class SettingsBackupFragment : SettingsBaseFragment() {
 
@@ -53,7 +59,7 @@ class SettingsBackupFragment : SettingsBaseFragment() {
 
         create?.setOnPreferenceClickListener {
             if (!BackupCreatorJob.isManualJobRunning(requireContext())) {
-                openSaveFileSelection()
+                maybePromptSavePresetBeforeBackup()
             } else {
                 requireContext().toast(R.string.backup_in_progress)
             }
@@ -90,6 +96,86 @@ class SettingsBackupFragment : SettingsBaseFragment() {
         catch(ex: ActivityNotFoundException) {
             requireContext().toast(getString(R.string.no_activity_found))
         }
+    }
+
+    private fun maybePromptSavePresetBeforeBackup() {
+        val ctx = requireContext()
+        val presetsDir = File(ctx.getExternalFilesDir(null), "Presets")
+        val existingPresets = presetsDir.listFiles { f -> f.isFile && f.name.endsWith(".tar", ignoreCase = true) }
+            .orEmpty()
+        val hasActiveEffects = hasAnyActiveDspEffects(ctx)
+        if (!hasActiveEffects || existingPresets.isNotEmpty()) {
+            openSaveFileSelection()
+            return
+        }
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.backup_save_preset_prompt_title)
+            .setMessage(R.string.backup_save_preset_prompt_body)
+            .setPositiveButton(R.string.backup_save_preset_prompt_save) { _, _ ->
+                showQuickSavePresetDialog {
+                    openSaveFileSelection()
+                }
+            }
+            .setNeutralButton(R.string.backup_save_preset_prompt_skip) { _, _ ->
+                openSaveFileSelection()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun hasAnyActiveDspEffects(ctx: Context): Boolean {
+        val checks = listOf(
+            Constants.PREF_CONVOLVER to R.string.key_convolver_enable,
+            Constants.PREF_PEQ to R.string.key_peq_enable,
+            Constants.PREF_PEQ to R.string.key_hearing_match_enable,
+            Constants.PREF_LOUDNESS to R.string.key_loudness_enable,
+            Constants.PREF_EAR_SAFETY to R.string.key_earsafety_enable,
+            Constants.PREF_BASS to R.string.key_bass_enable,
+            Constants.PREF_BASS to R.string.key_bass_virtual_enable,
+            Constants.PREF_REVERB to R.string.key_reverb_enable,
+            Constants.PREF_CROSSFEED to R.string.key_crossfeed_enable,
+            Constants.PREF_EQ to R.string.key_eq_enable,
+            Constants.PREF_GEQ to R.string.key_geq_enable,
+            Constants.PREF_COMPANDER to R.string.key_compander_enable,
+            Constants.PREF_TUBE to R.string.key_tube_enable,
+            Constants.PREF_STEREOWIDE to R.string.key_stereowide_enable,
+            Constants.PREF_DDC to R.string.key_ddc_enable,
+            Constants.PREF_LIVEPROG to R.string.key_liveprog_enable,
+        )
+        return checks.any { (ns, keyRes) ->
+            ctx.getSharedPreferences(ns, Context.MODE_PRIVATE).getBoolean(ctx.getString(keyRes), false)
+        }
+    }
+
+    private fun showQuickSavePresetDialog(onDone: () -> Unit) {
+        val ctx = requireContext()
+        val input = EditText(ctx).apply {
+            hint = ctx.getString(R.string.backup_save_preset_name_hint)
+            setSingleLine(true)
+        }
+        val wrap = FrameLayout(ctx).apply {
+            val padH = 24.dpToPx
+            val padV = 8.dpToPx
+            setPadding(padH, padV, padH, padV)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.backup_save_preset_dialog_title)
+            .setView(wrap)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val raw = input.text?.toString()?.trim().orEmpty()
+                val safe = raw.replace(Regex("[^a-zA-Z0-9._ -]"), "_").trim()
+                if (safe.isNotEmpty()) {
+                    val fileName = if (safe.endsWith(".tar", ignoreCase = true)) safe else "$safe.tar"
+                    if (Preset(fileName).save()) {
+                        ctx.toast(ctx.getString(R.string.backup_save_preset_saved, safe))
+                    }
+                }
+                onDone()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun openSaveFileSelection() {

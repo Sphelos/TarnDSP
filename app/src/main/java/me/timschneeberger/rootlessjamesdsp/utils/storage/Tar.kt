@@ -21,6 +21,9 @@ import java.io.OutputStream
 
 object Tar {
     private const val FILE_METADATA = "metadata"
+    private const val MAX_ENTRIES = 5_000
+    private const val MAX_TOTAL_BYTES = 512L * 1024L * 1024L
+    private const val MAX_METADATA_BYTES = 64L * 1024L
 
     /**
      * Create tar composer
@@ -81,7 +84,12 @@ object Tar {
         private fun process(onNextEntry: (tis: TarInputStream, entryName: String) -> Unit) {
             TarInputStream(BufferedInputStream(inStream)).use { tis ->
                 var entry: TarEntry?
+                var entryCount = 0
                 while (tis.nextEntry.also { entry = it } != null) {
+                    entryCount++
+                    if (entryCount > MAX_ENTRIES) {
+                        throw IOException("Archive exceeds maximum entry limit ($MAX_ENTRIES)")
+                    }
                     val entryName = entry?.name
                     entryName ?: break
 
@@ -118,24 +126,45 @@ object Tar {
 
         fun extract(targetFolder: File) : Map<String, String>? {
             if(targetFolder.exists())
-                targetFolder.delete()
+                targetFolder.deleteRecursively()
             targetFolder.mkdirs()
 
+            val baseDir = targetFolder.canonicalFile
+            val basePrefix = baseDir.path + File.separator
             val metadataBytes = ByteArrayOutputStream()
+            var totalBytes = 0L
             try {
                 process { stream, name ->
                     var count: Int
                     val data = ByteArray(2048)
-                    // create subdirectories in archive entry name
-                    File(targetFolder.absolutePath + "/" + name).parentFile?.mkdirs()
-                    BufferedOutputStream(FileOutputStream(
-                        targetFolder.absolutePath + "/" + name
-                    )).use { dest ->
+                    val outFile = File(baseDir, name).canonicalFile
+                    if (!outFile.path.startsWith(basePrefix)) {
+                        throw IOException("Blocked path traversal entry in archive: $name")
+                    }
+                    if (name == FILE_METADATA) {
+                        var metaSize = 0L
                         while (stream.read(data).also { count = it } != -1) {
-                            if (name == FILE_METADATA)
-                                metadataBytes.write(data, 0, count)
-                            else
-                                dest.write(data, 0, count)
+                            metaSize += count
+                            totalBytes += count
+                            if (metaSize > MAX_METADATA_BYTES) {
+                                throw IOException("Archive metadata exceeds maximum size ($MAX_METADATA_BYTES bytes)")
+                            }
+                            if (totalBytes > MAX_TOTAL_BYTES) {
+                                throw IOException("Archive exceeds maximum extracted size ($MAX_TOTAL_BYTES bytes)")
+                            }
+                            metadataBytes.write(data, 0, count)
+                        }
+                        return@process
+                    }
+                    // create subdirectories in archive entry name
+                    outFile.parentFile?.mkdirs()
+                    BufferedOutputStream(FileOutputStream(outFile)).use { dest ->
+                        while (stream.read(data).also { count = it } != -1) {
+                            totalBytes += count
+                            if (totalBytes > MAX_TOTAL_BYTES) {
+                                throw IOException("Archive exceeds maximum extracted size ($MAX_TOTAL_BYTES bytes)")
+                            }
+                            dest.write(data, 0, count)
                         }
                         dest.flush()
                     }
@@ -145,11 +174,13 @@ object Tar {
             catch(ex: ErrnoException) {
                 Timber.e("Extraction failed; errno=${ex.errno}")
                 Timber.w(ex)
+                targetFolder.deleteRecursively()
                 return null
             }
             catch(ex: IOException) {
                 Timber.e("Extraction failed")
                 Timber.w(ex)
+                targetFolder.deleteRecursively()
                 return null
             }
 

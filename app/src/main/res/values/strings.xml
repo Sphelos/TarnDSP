@@ -85,10 +85,10 @@
     <string name="compander_granularity_high">High</string>
     <string name="compander_granularity_extreme">Extreme</string>
     <string name="compander_tftransforms">Time-frequency transform</string>
-    <string name="compander_tftransforms_stft">Uniform (Short-time Fourier)</string>
-    <string name="compander_tftransforms_continuous_wavelet">Multiresolution (Continuous wavelet, incomplete dual frame)</string>
-    <string name="compander_tftransforms_undersampling">Pseudo multiresolution (Undersampling frame)</string>
-    <string name="compander_tftransforms_time_domain">Pseudo multiresolution (Time domain, zero latency)</string>
+    <string name="compander_tftransforms_stft">Uniform (STFT)</string>
+    <string name="compander_tftransforms_continuous_wavelet">Multiresolution (Wavelet)</string>
+    <string name="compander_tftransforms_undersampling">Pseudo-multiresolution (Undersampling)</string>
+    <string name="compander_tftransforms_time_domain">Pseudo-multiresolution (Time domain, 0 latency)</string>
     <string name="eq_enable">Multimodal equalizer</string>
     <string name="eq_filter_type">Filter type</string>
     <string name="eq_interpolator">Interpolator</string>
@@ -120,7 +120,7 @@
     <string name="eq_preset_vocal">Vocal Booster</string>
 
     <string name="peq_enable">Parametric equalizer</string>
-    <string name="peq_bands">Parametric EQ bands</string>
+    <string name="peq_bands">Frequency bands</string>
     <string name="title_activity_peq">Parametric equalizer</string>
     <string name="peq_add_band">Add</string>
     <string name="peq_import">Import</string>
@@ -136,7 +136,7 @@
     <string name="audio_format_bypass_speaker">Auto-bypass on speaker</string>
     <string name="audio_format_bypass_speaker_summary">Pass audio straight through when using built-in speakers</string>
     <string name="hud_status_active">Active</string>
-    <string name="hud_status_idle">Idle • 0% DSP</string>
+    <string name="hud_status_idle" formatted="false">Idle • 0% DSP</string>
     <string name="hud_status_bypassed">Bypassed</string>
     <string name="hud_clip_badge">CLIP</string>
     <string name="peq_reset">Reset</string>
@@ -200,16 +200,10 @@
     <string name="convolver_sample_rate_files">Sample-rate impulse responses</string>
     <string name="convolver_sample_rate_files_summary">Assign a different impulse response to each output sample rate</string>
     <string name="convolver_sample_rate_files_count">%1$d sample-rate assignments</string>
-    <string name="convolver_processing_rate">Current processing</string>
-    <string name="convolver_processing_rate_status">%1$s kHz • Selected IR: %2$s</string>
     <string name="convolver_sample_rate_select_file">Impulse response for %1$s kHz</string>
     <string name="convolver_sample_rate_use_default">None (use default impulse response)</string>
     <string name="convolver_sample_rate_unassigned">None (default)</string>
-    <string name="convolver_sample_rate_processing_status">Processing: %1$s kHz • Selected IR: %2$s</string>
-    <string name="convolver_sample_rate_processing_inactive">Processing inactive</string>
     <string name="convolver_sample_rate_label">%1$s kHz - %2$s</string>
-    <string name="convolver_sample_rate_disabled">Convolver disabled</string>
-    <string name="convolver_sample_rate_no_file">No impulse response</string>
     <string name="convolver_advanced_editing">Advanced waveform editing</string>
     <string name="convolver_convolution_mode">Impulse response optimization</string>
     <string name="convolver_convolution_mode_original">Original</string>
@@ -259,14 +253,21 @@
     <string name="onboarding_back">Back</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_finish">Finish</string>
-    <string name="onboarding_greeting">Welcome to TarnDSP!</string>
-    <string name="onboarding_caption">This assistant will help you to set-up this app.</string>
-    <string name="onboarding_warning">Currently, this application is unfinished and unstable. Please note that it may not work on some devices as expected since it uses Android APIs not designed for use by third parties.</string>
+    <string name="onboarding_greeting">Welcome to TarnDSP</string>
+    <string name="onboarding_warning">Everything stays on your device — you can change your finish, font, and layout anytime in Settings.</string>
     <string name="onboarding_fix_permissions_title">User action required</string>
     <string name="onboarding_fix_permissions">One or more permissions were revoked by you or the system.\nIn order to ensure that this app behaves correctly, you need to grant these permissions again.\n\nPlease redo the setup wizard to re-grant these permissions.</string>
 
-    <string name="onboarding_limitations_title">Limitations</string>
-    <string name="onboarding_limitations_unstable">Important! Please read the notes carefully before continuing.</string>
+    <string name="onboarding_capture_title">How audio capture works</string>
+    <string name="onboarding_capture_subtitle">A quick heads-up before setup.</string>
+    <string name="onboarding_capture_modes_title">Normal mode vs. Shizuku Submix</string>
+    <string name="onboarding_capture_modes_body">Normal covers YouTube and podcasts. Shizuku Submix adds Spotify with no Screen Share icon (falls back on reboot).</string>
+    <string name="onboarding_capture_eq_title">Disable built-in equalizers</string>
+    <string name="onboarding_capture_eq_body">Turn off other EQ apps and Spotify\'s built-in EQ to avoid double processing or volume swings.</string>
+    <string name="onboarding_capture_calls_title">Calls &amp; low-latency gaming</string>
+    <string name="onboarding_capture_calls_body">Calls bypass automatically. Exclude games or tune delay with Settings\' Stability Tuner.</string>
+    <string name="onboarding_methods_subtitle">Choose how to grant one-time setup permissions.</string>
+    <string name="onboarding_methods_tap_hint">Tap a setup method above to continue</string>
 
     <string name="onboarding_methods_title">Choose setup method</string>
     <string name="onboarding_methods_root_title">Root</string>
@@ -274,27 +275,21 @@
     <string name="onboarding_methods_unsupported_append">incompatible</string>
     <string name="onboarding_methods_adb_title">ADB</string>
     <!-- Rootless flavor -->
-    <string name="onboarding_methods_rootless_shizuku">\u25CF Recommended\n\u25CF No external computer required\n\u25CF Android 11+ only</string>
-    <string name="onboarding_methods_rootless_adb">\u25CF For advanced users\n\u25CF Computer and USB cable required\n\u25CF Android 10+ supported</string>
+    <string name="onboarding_methods_rootless_shizuku">• No computer needed — right on your phone\n• Grants setup permissions in one tap\n• Adds Spotify Submix, no Screen Share icon\n• Android 11+ (Wireless Debugging)</string>
+    <string name="onboarding_methods_rootless_adb">• One-time USB setup via WebADB in Chrome\n• Android 10+ supported\n• Normal mode (add Shizuku anytime later)</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF Recommended\n\u25CF No external computer required\n\u25CF All Android versions</string>
-    <string name="onboarding_methods_root_shizuku">\u25CF Recommended, if root is not set-up\n\u25CF No external computer required\n\u25CF Android 11+ only</string>
-    <string name="onboarding_methods_root_adb">\u25CF For advanced users\n\u25CF Computer and USB cable required\n\u25CFAll Android versions</string>
-    <string name="onboarding_root_shell_fail_title">No root access</string>
-    <string name="onboarding_root_shell_fail">No root access available. Please use another setup method.</string>
-    <string name="onboarding_root_shell_fail_unknown">Failed to grant permission via root. Please use another setup method.</string>
-    <string name="onboarding_root_enhanced_processing_setup_success">Enhanced processing is set-up</string>
 
     <string name="onboarding_adb_shizuku_title">Shizuku setup</string>
     <string name="onboarding_adb_adb_title">ADB setup</string>
-    <string name="onboarding_adb_caption">This app requires special permissions for dumping your device\'s audio policy. Please follow the instructions below.</string>
+    <string name="onboarding_adb_caption">One-time permissions so TarnDSP can process audio.</string>
     <string name="onboarding_adb_shizuku_install_button">Install Shizuku</string>
     <string name="onboarding_adb_shizuku_install_button_done">Already installed</string>
-    <string name="onboarding_adb_shizuku_install_instruction">Install \'Shizuku\' from Google Play.</string>
-    <string name="onboarding_adb_shizuku_open_instruction">Launch \'Shizuku\' and look for \'<b>Start via Wireless Debugging</b>\'. Tap the \'Pairing\' button and follow the in-app instructions. After pairing Shizuku with your device, start the Shizuku server by pressing the \'Start\' button in their app. If you run into problems while setting up Shizuku, please refer to their setup tutorial linked in their app.</string>
+    <string name="onboarding_adb_shizuku_install_instruction">Install Shizuku from Google Play.</string>
+    <string name="onboarding_adb_shizuku_open_instruction">Open Shizuku, tap &lt;b&gt;Start via Wireless Debugging&lt;/b&gt;, pair, and press Start.</string>
     <string name="onboarding_adb_shizuku_open_button">Launch Shizuku</string>
     <string name="onboarding_adb_shizuku_open_button_done">Already active</string>
-    <string name="onboarding_adb_shizuku_grant_instruction">Tap the button and grant this app access to Shizuku.</string>
+    <string name="onboarding_adb_shizuku_grant_instruction">Tap below to grant TarnDSP access to Shizuku.</string>
     <string name="onboarding_adb_shizuku_grant_button">Grant access</string>
     <string name="onboarding_adb_shizuku_not_installed">Shizuku is not yet installed. Please download and install it from Google Play first.</string>
     <string name="onboarding_adb_shizuku_not_installed_title">Shizuku is not yet installed</string>
@@ -309,31 +304,45 @@
     <string name="onboarding_adb_not_granted_title">Permission not yet granted</string>
     <string name="onboarding_adb_dump_permission_not_granted">Please follow the instructions first and try again. The DUMP permission has not been granted.</string>
     <string name="onboarding_adb_project_media_not_granted">Please follow the instructions first and try again. The PROJECT_MEDIA permission has not been granted.</string>
-    <string name="onboarding_adb_manual_step1">Go to Android\'s hidden development settings and enable USB debugging. You need to unlock these settings by tapping the build number in the system settings several times.</string>
-    <string name="onboarding_adb_manual_step2">Open https://app.webadb.com in your computer\'s browser (works best in Chrome) and connect your device using USB to the computer.</string>
-    <string name="onboarding_adb_manual_step3">Add and connect the USB device in WebADB.</string>
-    <string name="onboarding_adb_manual_step4">Navigate to \'Interactive Shell\' and execute the following command in the shell: \'pm grant %s android.permission.DUMP\'</string>
-    <string name="onboarding_adb_manual_step5">Tap \'Next\' in this app to continue.</string>
-    <string name="onboarding_adb_manual_step5b_required">Execute the following command to grant permanent permission to project audio: \'appops set %s PROJECT_MEDIA allow\'</string>
-    <string name="onboarding_adb_manual_step5c">(Optional) In addition to the previous step, you can also enable auto-start by executing the following command: \'appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
-    <string name="onboarding_adb_manual_step1_button">Open development settings</string>
+    <string name="onboarding_adb_manual_step1">Turn on USB debugging (tap Build number 7× to unlock).</string>
+    <string name="onboarding_adb_manual_step2">Open https://app.webadb.com in Chrome and connect via USB.</string>
+    <string name="onboarding_adb_manual_step3">Add and connect your device in WebADB.</string>
+    <string name="onboarding_adb_manual_step4">Interactive Shell — run:\npm grant %s android.permission.DUMP</string>
+    <string name="onboarding_adb_manual_step5">Tap Next below to continue.</string>
+    <string name="onboarding_adb_manual_step5b_required">Required — run:\nappops set %s PROJECT_MEDIA allow</string>
+    <string name="onboarding_adb_manual_step5c">Optional (auto-start) — run:\nappops set %s SYSTEM_ALERT_WINDOW allow</string>
+    <string name="onboarding_adb_manual_step1_button">Open developer settings</string>
 
-    <string name="onboarding_perm_title">Other permissions</string>
-    <string name="onboarding_perm_caption">Additional permissions are required to use this application. Please review them and tap \'Next\' to grant them.</string>
+    <string name="onboarding_perm_title">Final permissions</string>
+    <string name="onboarding_perm_caption">Almost done. Review these permissions and tap Next to grant what Android needs.</string>
     <string name="onboarding_perm_microphone_title">Audio recording permission</string>
-    <string name="onboarding_perm_microphone_caption">Required to record internal audio. The hardware microphone is not activated.</string>
+    <string name="onboarding_perm_microphone_caption">Required by Android to read internal app audio. Your physical microphone is never turned on.</string>
     <string name="onboarding_perm_notification_title">Notification permission</string>
-    <string name="onboarding_perm_notification_caption">Required to receive important status updates and information about JamesDSP\'s processing state.</string>
-    <string name="onboarding_perm_cast_title">Cast/recording permission</string>
-    <string name="onboarding_perm_cast_caption">You need to explicitly grant this app permission to record audio content every time it launches.</string>
+    <string name="onboarding_perm_notification_caption">Shows TarnDSP\'s live status, quick controls, and important processing alerts.</string>
+    <string name="onboarding_perm_cast_title">Screen Share prompt (Normal mode only)</string>
+    <string name="onboarding_perm_cast_caption">In Normal mode, Android asks for capture consent when processing starts. Shizuku Submix skips this prompt and hides the status bar icon.</string>
     <string name="onboarding_perm_missing_title">Runtime permissions not granted</string>
     <string name="onboarding_perm_missing">Please grant all requested runtime permissions to continue.\nIf you repeatedly denied the permissions, you need to grant them manually in the system settings.</string>
     <string name="onboarding_perm_diag">Auto-send anonymous crash reports</string>
     <string name="onboarding_perm_diag_caption">Off by default. When enabled, sends only the crash trace so bugs can be fixed faster. No ads, no analytics, and no personal data.</string>
     <string name="onboarding_perm_diag_device">Include device &amp; setup details</string>
     <string name="onboarding_perm_diag_device_caption">Off by default. Optionally adds phone model, Android version, audio mode, and active DSP switches to crash reports.</string>
-    <string name="onboarding_finish_header">JamesDSP is set-up!</string>
-    <string name="onboarding_finish_caption">If you encounter any issues, please visit the troubleshooting options.</string>
+    <string name="onboarding_privacy_title">Privacy &amp; diagnostics</string>
+    <string name="onboarding_privacy_caption">No ads and no tracking IDs. Choose what TarnDSP is allowed to share.</string>
+    <string name="onboarding_privacy_badge_on">DEFAULT ON</string>
+    <string name="onboarding_privacy_badge_off">OPT-IN</string>
+    <string name="onboarding_privacy_counter_body">Sends only the app version once a day (zero device IDs or personal data) so I know how many people use TarnDSP.</string>
+    <string name="onboarding_privacy_crash_body">Off by default. Sends only the crash trace when something breaks so bugs get fixed faster.</string>
+    <string name="onboarding_privacy_device_body">Adds phone model, Android version, audio mode, and active DSP switches to crash reports.</string>
+    <string name="onboarding_privacy_footnote">You can change these choices anytime in Settings → Misc → Privacy.</string>
+    <string name="onboarding_finish_header">TarnDSP is ready</string>
+    <string name="onboarding_finish_caption">Plug in your headphones, press play, and make the sound yours.</string>
+    <string name="onboarding_finish_tip_dock_title">Frosted dock &amp; More menu</string>
+    <string name="onboarding_finish_tip_dock_body">Filter effects right from the bottom dock. Open the 3-dot More menu anytime for presets, blocked apps, visible effects, or reset.</string>
+    <string name="onboarding_finish_tip_tuner_title">30-second Stability Tuner</string>
+    <string name="onboarding_finish_tip_tuner_body">Hear crackles or want tighter delay? Run the built-in Stability Tuner in Settings to find your phone\'s smoothest buffer size.</string>
+    <string name="onboarding_finish_tip_backup_title">Presets &amp; AutoEQ ready</string>
+    <string name="onboarding_finish_tip_backup_body">Open Convolver to browse 5,000+ AutoEQ headphone profiles, or save your own setups right from the bottom dock.</string>
 
     <string name="limit_session_control_conflict_title">Disable other audio effect apps</string>
     <string name="limit_session_control_conflict">Audio effect apps using Android\'s built-in Dynamic Processing effect interfere with this app.</string>
@@ -367,7 +376,6 @@
     <string name="session_loss_ignore_on">Don\'t take any action (may cause duplicated audio)</string>
     <string name="session_loss_ignore_warning">Enabling this setting can cause duplicated audio when another audio effects app takes control of an audio session.\nPlease keep this setting disabled unless you encounter false-positive session loss events.</string>
     <string name="audio_format_header">Audio processing</string>
-    <string name="audio_format_section_header">Preferred audio format</string>
     <string name="audio_format_processing_header">Audio processing options</string>
     <string name="audio_format_processing_legacy">Legacy mode</string>
     <string name="audio_format_processing_legacy_on">Attach globally to session 0 (deprecated)</string>
@@ -377,30 +385,50 @@
     <string name="audio_format_enhanced_processing_off">Enhanced processing disabled</string>
     <string name="audio_format_enhanced_processing_info_title">What is enhanced processing?</string>
     <string name="audio_format_enhanced_processing_info">Tap to view documentation</string>
-    <string name="audio_format_enhanced_processing_info_content">When enhanced processing is enabled, you can selectively exclude certain apps from being processed by JamesDSP. Use the 3-dot menu on the bottom right corner and select \'Excluded apps\' to access this feature.\n\nWhile legacy mode is disabled, JamesDSP relies on media apps to send a system broadcast when they start playback. This is an advantage over legacy mode because each app gets its own JamesDSP effect engine assigned to it, which allows for more fine-grained control. Otherwise, with legacy mode turned on, all apps would share a single processing engine, which Android deprecates and should not be used anymore.\n\nUnfortunately, not all media apps do this correctly and, therefore, would not function correctly with legacy mode disabled. To solve this issue, you can enable enhanced processing. Instead of relying on system broadcasts about new media sessions, JamesDSP will proactively scan for media sessions by itself and allow proper support for uncooperative media apps.</string>
-    <string name="audio_format_media_apps_need_restart">You need to restart all active media apps after changing this setting to resume audio processing.</string>
-    <string name="audio_format_summary">Preferred audio encoding, buffer size</string>
-    <string name="audio_format_summary_root">Legacy mode, enhanced processing</string>
-    <string name="audio_format_summary_plugin">Convolver optimizations</string>
     <string name="audio_format_encoding">Audio encoding</string>
     <string name="audio_format_encoding_int16">16-bit integer PCM</string>
     <string name="audio_format_encoding_float">32-bit float PCM</string>
     <string name="audio_format_buffer_size">Buffer size</string>
     <string name="audio_format_buffer_size_unit">&#xa0;samples</string>
     <string name="audio_format_buffer_size_warning_low_value">Warning: Low buffer sizes may cause audio issues such as clipping!</string>
-    <string name="audio_format_optimization_header">Convolver module optimizations</string>
     <string name="audio_format_optimization_refresh">Refresh benchmarking data</string>
     <string name="audio_format_optimization_benchmark">Convolver speed calibration</string>
     <string name="audio_format_optimization_benchmark_summary">Tests your processor once to tune Convolver math speed</string>
     <string name="audio_format_optimization_benchmark_ongoing">Benchmark in progress…</string>
+    <string name="stability_tuner_title">Real-world stability &amp; buffer tuner</string>
+    <string name="stability_tuner_summary_idle">Test 30 seconds of real playback to find your sweet spot</string>
+    <string name="stability_tuner_summary_running">Testing live playback… %1$ds left</string>
+    <string name="stability_tuner_summary_last">Last result: %1$s</string>
+    <string name="stability_tuner_intro">Pick the heaviest thing you normally do while listening, tap Start, then play music and use your phone normally (or lock the screen) for 30 seconds.</string>
+    <string name="stability_tuner_scenario_pocket">Pocket / Screen-off</string>
+    <string name="stability_tuner_scenario_pocket_desc">Music keeps playing while your screen is locked</string>
+    <string name="stability_tuner_scenario_scrolling">Everyday Scrolling</string>
+    <string name="stability_tuner_scenario_scrolling_desc">Messaging, browsing, and switching between apps</string>
+    <string name="stability_tuner_scenario_gaming">Gaming / Heavy Multitasking</string>
+    <string name="stability_tuner_scenario_gaming_desc">Games, video, camera, or lots of heavy apps open</string>
+    <string name="stability_tuner_start">Start 30s Test</string>
+    <string name="stability_tuner_view_last">View Last Result</string>
+    <string name="stability_tuner_run_again">Run Again</string>
+    <string name="stability_tuner_run_in_background">Run in Background</string>
+    <string name="stability_tuner_stop_cancel">Stop / Cancel</string>
+    <string name="stability_tuner_apply_buffer">Apply %1$s samples</string>
+    <string name="stability_tuner_applied_toast">Buffer size set to %1$s samples</string>
+    <string name="stability_tuner_done">Done</string>
+    <string name="stability_tuner_running_title">Listening for stability…</string>
+    <string name="stability_tuner_running_subtitle">Play music and use your phone normally. You can lock the screen or switch apps—this test keeps running in the background.</string>
+    <string name="stability_tuner_running_countdown">%1$ds left</string>
+    <string name="stability_tuner_running_blocks">Active audio blocks captured: %1$d</string>
+    <string name="stability_tuner_running_waiting">Waiting for audio playback…</string>
+    <string name="stability_tuner_service_off_title">Turn TarnDSP on first</string>
+    <string name="stability_tuner_service_off_body">This test measures real playback through TarnDSP\'s sound engine. Turn TarnDSP on from the home screen, press play on a track, and try again.</string>
+    <string name="notification_channel_stability_tuner">Stability tuner results</string>
     <string name="profiles_section_header">Device profiles</string>
-    <string name="profiles_summary">Per-device profiles, automatic switching</string>
     <string name="profiles_enable">Per-device profiles</string>
     <string name="profiles_enable_summary_on">Per-device profiles enabled</string>
     <string name="profiles_enable_summary_off">Per-device profiles disabled</string>
     <string name="profiles_info_title">What are per-device profiles?</string>
     <string name="profiles_info">Tap to view documentation</string>
-    <string name="profiles_info_content">While this setting is enabled, each audio device is assigned a separate audio configuration. This app will automatically switch between device profiles when the output device changes. \n\nEach new device that is connected starts with a blank profile. You can then configure it or copy settings from another device profile.\n\nNote: Presets are only applied to the active profile while this feature is enabled. Inactive profiles remain untouched.</string>
+    <string name="profiles_info_content">Each headphones/output device gets its own saved preset and switches automatically when connected.\n\nNew devices start blank—tweak them or copy from another profile. Presets only change the active device.</string>
     <string name="profiles_manage_hint">Tap the \'Active device profile\' button on the main screen to copy or delete profiles.</string>
     <string name="app_behavior">App behavior</string>
     <string name="exclude_app_from_recents">Exclude app from recents</string>
@@ -412,13 +440,10 @@
     <string name="autostart_service_at_boot">Launch after boot</string>
     <string name="autostart_service_at_boot_off">Don\'t start service automatically after boot</string>
     <string name="autostart_service_at_boot_on">Start service automatically after boot</string>
-    <string name="powersave">Power-saving</string>
     <string name="powersave_suspend">Sleep when silent</string>
     <string name="powersave_suspend_off">Audio engine stays awake even when nothing plays</string>
     <string name="powersave_suspend_on">Put the audio engine to sleep when nothing plays to save battery</string>
     <string name="troubleshooting">Troubleshooting</string>
-    <string name="troubleshooting_summary">Advanced options, documentation, diagnostics</string>
-    <string name="troubleshooting_docs">Documentation</string>
     <string name="troubleshooting_actions">Miscellaneous actions</string>
     <string name="troubleshooting_dump">Export audio session dump…</string>
     <string name="troubleshooting_dump_summary">Collect and save troubleshooting data</string>
@@ -430,15 +455,12 @@
     <string name="troubleshooting_repair_assets">Restore bundled IRS, DDC, and scripts</string>
     <string name="troubleshooting_repair_assets_summary">Unpack preloaded assets if you lost them</string>
     <string name="troubleshooting_repair_assets_success">Bundled assets have been restored</string>
-    <string name="misc_settings">Miscellaneous</string>
-    <string name="misc_settings_summary">Crash reports, other actions</string>
     <string name="misc_permission_skip_prompt">Skip capture permission prompt</string>
     <string name="misc_permission_auto_start">Auto-start effect engine on boot</string>
     <string name="misc_permission_restart_setup">Restart setup wizard</string>
     <string name="misc_permission_restart_setup_summary">Grant missing optional permissions</string>
     <string name="misc_permission_header">Optional permissions</string>
     <string name="assets">Assets</string>
-    <string name="network_services">Network services</string>
     <string name="network_autoeq_api_url">AutoEQ API backend URL</string>
     <string name="network_invalid_url">Invalid URL format</string>
     <string name="network_autoeq_conntest_running">Testing connection to server…</string>
@@ -457,6 +479,9 @@
     <string name="privacy_crash_preview">Preview sample report</string>
     <string name="privacy_crash_preview_summary">See the exact JSON data that would be sent if a crash happens</string>
     <string name="privacy_crash_preview_title">Sample crash report</string>
+    <string name="privacy_anonymous_install_counter">Anonymous daily install count</string>
+    <string name="privacy_anonymous_install_counter_on">Sends only the app version once a day (zero device IDs or personal data) so I know how many people use TarnDSP.</string>
+    <string name="privacy_anonymous_install_counter_off">Off — no daily count is sent</string>
     <string name="crash_prompt_title">Help fix crashes?</string>
     <string name="crash_prompt_body">TarnDSP can optionally send anonymous crash reports when something breaks. Everything is off by default, contains no personal data, and can be changed anytime in Settings → Misc.</string>
     <string name="crash_prompt_save">Save choice</string>
@@ -465,13 +490,13 @@
     <string name="translators">Translators</string>
     <string name="credits_app">App &amp; rootless implementation developed by</string>
     <string name="credits_dsp">JamesDSP core algorithm library developed by</string>
+    <string name="credits_reyk_font">Reyk typeface (SIL OFL-1.1)</string>
     <string name="credits_project_page">Visit project website on GitHub</string>
     <string name="credits_project_page_summary">Report issues, keep yourself updated, and read the source code</string>
-    <string name="credits_project_play_page">Visit RootlessJamesDSP on Google Play</string>
-    <string name="credits_project_play_page_summary">Search for new updates</string>
     <string name="credits_project_check_update">Check for new updates…</string>
     <string name="credits_project_check_update_summary">Download and install updates if available</string>
-    <string name="credits_project_check_update_github_summary">Checks GitHub Releases (%1$s)</string>
+    <string name="credits_project_updates_and_changelog">Updates &amp; what\'s new</string>
+    <string name="credits_project_updates_and_changelog_summary">Check GitHub Releases (%1$s) and view release notes</string>
     <string name="self_update_checking">Checking GitHub Releases…</string>
     <string name="self_update_check_failed">Update check failed: %1$s</string>
     <string name="self_update_repo_not_configured">GitHub repository not linked yet — set githubUpdateRepo in AndroidConfig.kt</string>
@@ -481,11 +506,29 @@
     <string name="self_update_permission_title">Allow installing updates</string>
     <string name="self_update_permission_message">Grant permission to install app updates from this app, then tap Download &amp; install again.</string>
     <string name="credits_project_translate">Contribute translations</string>
-    <string name="credits_project_translate_summary">Help us to translate this app into your language</string>
+    <string name="credits_project_translate_summary">Open a GitHub pull request to add or improve a language</string>
+    <string name="credits_send_feedback">Send feedback</string>
+    <string name="credits_send_feedback_summary">Share an idea, report a bug, or send a note to the developer</string>
+    <string name="feedback_dialog_title">Send feedback</string>
+    <string name="feedback_category_label">Category</string>
+    <string name="feedback_category_idea">Idea / Suggestion</string>
+    <string name="feedback_category_bug">Bug / Glitch</string>
+    <string name="feedback_category_general">General feedback</string>
+    <string name="feedback_message_hint">Share an idea, bug, or general note</string>
+    <string name="feedback_include_device">Include basic device &amp; TarnDSP setup info</string>
+    <string name="feedback_include_device_summary">Android version, device model, capture mode &amp; active effects — no personal info</string>
+    <string name="feedback_preview">Preview</string>
+    <string name="feedback_preview_title">Review feedback details</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_sending">Sending feedback...</string>
+    <string name="feedback_message_too_short">Please write at least five characters before sending.</string>
+    <string name="feedback_sent">Feedback sent — thank you!</string>
+    <string name="feedback_send_offline">Could not send feedback. Check your connection and try again.</string>
+    <string name="feedback_send_rate_limited">The feedback inbox is busy. Please try again later.</string>
+    <string name="feedback_send_not_ready">Feedback sending is not available yet. Please try again after a later update.</string>
+    <string name="feedback_send_failed">Feedback could not be sent right now. Please try again later.</string>
     <string name="credits_version">Application version</string>
     <string name="credits_build_info">Build info</string>
-    <string name="appearance_section_header">Appearance</string>
-    <string name="appearance_summary">App theme, pure black dark mode</string>
     <string name="appearance_title">Theme</string>
     <string name="appearance_theme_mode">Dark mode</string>
     <string name="appearance_theme_mode_default">Follow system theme</string>
@@ -493,7 +536,6 @@
     <string name="appearance_theme_mode_dark">On</string>
     <string name="appearance_pure_black_mode">Pure black dark mode</string>
     <string name="appearance_app_theme">App theme</string>
-    <string name="appearance_navigation_title">Navigation</string>
     <string name="appearance_nav_hide">Hide navigation bar on scroll</string>
     <string name="appearance_show_icons">Show category icons</string>
     <string name="backup_settings">Backup and restore</string>
@@ -515,6 +557,7 @@
     <string name="theme_river_delta">River Delta</string>
     <string name="theme_amethyst">Amethyst Mineral</string>
     <string name="theme_hydrangea">Hydrangea Matte</string>
+    <string name="theme_harbour_lotus">Harbour &amp; Lotus</string>
     <string name="theme_custom">Custom Studio</string>
 
     <!-- Custom Studio Palette -->
@@ -530,7 +573,7 @@
     <string name="custom_theme_hue">Hue</string>
     <string name="custom_theme_saturation">Chroma</string>
     <string name="custom_theme_lightness">Tone</string>
-    <string name="custom_theme_saved_header">Saved palettes</string>
+    <string name="custom_theme_saved_header">Studio and saved palettes</string>
     <string name="custom_theme_save_preset">Save…</string>
     <string name="custom_theme_preset_name_hint">Palette name (e.g. Warm Espresso)</string>
     <string name="custom_theme_saved_toast">Saved palette \"%1$s\"</string>
@@ -551,6 +594,7 @@
     <string name="bg_texture_marble">Marble vein</string>
     <string name="bg_texture_film">Film grain</string>
     <string name="bg_texture_rock">Rock grain</string>
+    <string name="bg_texture_bauhaus">Bauhaus arcs</string>
     <string name="bg_texture_intensity_subtle">Subtle</string>
     <string name="bg_texture_intensity_balanced">Balanced</string>
     <string name="bg_texture_intensity_expressive">Expressive</string>
@@ -566,39 +610,40 @@
     <string name="bg_texture_seed_saved_header">Saved seeds (tap to apply, × to remove)</string>
     <string name="bg_texture_seed_saved_toast">Saved seed #%1$d</string>
     <string name="info_bg_texture_seed_title">Pattern seed &amp; randomization</string>
-    <string name="info_bg_texture_seed_body">Every texture is generated mathematically from its seed number. Changing the seed creates a completely fresh layout for marble veins, silk waves, brushed aluminum, dot rhythm, fabric weave, and grain.\n\nSave your favorite seed numbers so you can switch back anytime, or turn on Randomize on app open for a fresh look before the app even appears.</string>
+    <string name="info_bg_texture_seed_body">Each seed number generates a unique texture pattern. Save favorites to switch back anytime, or turn on Randomize on open for a fresh look.</string>
 
     <!-- Angular Effect Group Switch Bank & Profile Pad Matrix -->
-    <string name="dsp_groups_tile_label">Effect groups</string>
-    <string name="dsp_groups_tile_tag">Switch</string>
     <string name="dsp_seg_all">ALL</string>
     <string name="dsp_seg_dyn">DYN</string>
     <string name="dsp_seg_eq">EQ</string>
     <string name="dsp_seg_spc">SPC</string>
     <string name="dsp_seg_lab">LAB</string>
-    <string name="dsp_readout_all">All modules · Full DSP signal chain</string>
-    <string name="dsp_readout_dynamics">Dynamics · Output, Loudness, Ear Safety, Bass</string>
-    <string name="dsp_readout_tone">Tone &amp; EQ · Parametric EQ, Convolver &amp; AutoEQ, Tube</string>
-    <string name="dsp_readout_space">Space &amp; Imaging · Soundstage, Crossfeed, Reverb</string>
-    <string name="dsp_readout_studio">Studio &amp; Labs · Compander, GEQ, DDC, Liveprog</string>
     <string name="dsp_profiles_tile_label">Profiles</string>
     <string name="dsp_profiles_sort_hint">Hold &amp; drag to sort</string>
+    <string name="dock_preset_empty">No presets yet</string>
+    <string name="dock_preset_add">Manage presets</string>
+    <string name="hud_meter_left">L</string>
+    <string name="hud_meter_right">R</string>
+    <string name="hud_state_stby">STBY</string>
+    <string name="hud_state_idle">IDLE</string>
+    <string name="hud_state_live">LIVE</string>
+    <string name="hud_state_byp">BYP</string>
 
     <!-- Audio Stream Guard & Duplicate Effect Detector -->
     <string name="action_dismiss">Dismiss</string>
     <string name="conflict_open_audio_settings">Open Audio settings</string>
     <string name="conflict_dupe_fx_title">Conflicting audio effect detected</string>
-    <string name="conflict_dupe_fx_body">%1$s is running its own %2$s effect while TarnDSP is active, which can cause doubled or echoed sound (especially over Bluetooth). Turn it off inside %1$s or enable Shizuku Submix mode in Audio settings.</string>
+    <string name="conflict_dupe_fx_body">%1$s is running %2$s alongside TarnDSP, which can double or echo sound. Turn it off in %1$s or try Shizuku Submix mode.</string>
     <string name="conflict_unmuted_stream_title">Doubled audio stream detected</string>
-    <string name="conflict_unmuted_stream_body">%1$s is still playing an unmuted audio stream alongside TarnDSP (Android could not keep it muted after routing). Pause &amp; resume playback, or switch to Shizuku Submix mode in Audio settings for zero-echo capture.</string>
+    <string name="conflict_unmuted_stream_body">%1$s is playing unmuted alongside TarnDSP. Pause and resume playback, or switch to Shizuku Submix mode for clean capture.</string>
 
     <!-- In-App Live HUD & Notification Shade Monitor -->
     <string name="settings_monitor_title">Monitor &amp; alerts</string>
     <string name="settings_monitor_summary">In-app live HUD, level meters &amp; shade notification</string>
 
     <string name="hud_monitor_section_header">In-app live monitor</string>
-    <string name="hud_enable_title">Show live monitor card</string>
-    <string name="hud_enable_summary">Display live status, meters, and controls at the top of the home screen</string>
+    <string name="hud_enable_title">Expand live monitor in top bar</string>
+    <string name="hud_enable_summary">Expand the top glass bar while audio plays to show meters, format, and Bypass</string>
     <string name="hud_show_meters_title">Show L/R peak dB meters</string>
     <string name="hud_show_meters_summary">Live left and right loudness peak readout while audio plays</string>
     <string name="hud_show_format_title">Show sample rate &amp; latency</string>
@@ -606,9 +651,9 @@
     <string name="hud_show_drops_title">Show drop &amp; Submix badges</string>
     <string name="hud_show_drops_summary">Show audio buffer drop counter and active Submix indicator</string>
     <string name="hud_show_bypass_btn_title">Show quick Bypass button</string>
-    <string name="hud_show_bypass_btn_summary">1-tap Bypass / Resume button inside the monitor card</string>
-    <string name="hud_show_preset_strip_title">Show quick preset strip</string>
-    <string name="hud_show_preset_strip_summary">1-tap preset chips underneath the live monitor when presets exist</string>
+    <string name="hud_show_bypass_btn_summary">1-tap Bypass / Resume button inside the expanded top monitor</string>
+    <string name="hud_show_preset_strip_title">Show dock preset rail</string>
+    <string name="hud_show_preset_strip_summary">1-tap preset switcher row inside the bottom glass dock</string>
 
     <string name="notif_monitor_section_header">Notification shade monitor</string>
     <string name="notif_live_monitor_title">Live notification monitor</string>
@@ -627,10 +672,8 @@
     <string name="settings_experimental_header">Experimental</string>
     <string name="shizuku_submix_title">Shizuku Submix mode</string>
     <string name="shizuku_submix_summary">Capture all media apps via Shizuku without Screen Share</string>
-    <string name="shizuku_submix_explainer">Routes media audio directly through Shizuku\'s AudioPolicy loopback instead of Android\'s Screen Share capture.\n\n• Works on unpatched Play Store Spotify and other apps that normally block audio capture.\n• Needs no Screen Share dialog and shows no casting icon in your status bar.\n• Hardware volume buttons, Bluetooth/USB/speaker switching, App filter (Blacklist &amp; Exclusive), and phone calls work normally.\n• Sleeps at 0% CPU after 3 seconds of silence and wakes automatically when playback starts.\n\nRequires Shizuku running in the background. After a phone reboot (before Shizuku is started again), TarnDSP automatically falls back to normal capture.</string>
+    <string name="shizuku_submix_explainer">Captures media audio through Shizuku instead of Android\'s Screen Share prompt.\n\n• Works with Play Store Spotify and other restricted apps\n• No Screen Share popup or casting icon\n• Volume buttons, Bluetooth switching, App filter, and calls work normally\n• Sleeps at 0% CPU when silent; falls back automatically after reboot until Shizuku runs</string>
     <string name="shizuku_submix_unavailable">Shizuku is not running or permission not granted — falling back to normal capture</string>
-    <string name="info_shizuku_submix_title">Shizuku Submix mode</string>
-    <string name="info_shizuku_submix_body">Uses Shizuku\'s elevated audio capture to grab the master output stream directly.</string>
 
     <!-- Simplified Settings Labels -->
     <string name="settings_look_title">Look &amp; feel</string>
@@ -652,7 +695,7 @@
     <string name="info_button_cd">Explain %1$s</string>
 
     <string name="info_buffer_title">Buffer size (delay vs. smoothness)</string>
-    <string name="info_buffer_body">Controls how much audio the app prepares ahead of time.\n\n• Smaller (1024–2048): Snappier response and lower delay — best for videos and everyday listening.\n• Larger (4096+): Safer against crackles on busy or older phones, with slightly more delay.\n\n2048 is the sweet spot for most phones.</string>
+    <string name="info_buffer_body">Controls how much audio TarnDSP prepares ahead.\n\n• Smaller (1024–2048): Lower delay—best for videos.\n• Larger (4096+): Smoother playback on busy phones, slightly more delay.\n\n2048 suits most phones.</string>
 
     <string name="info_encoding_title">Audio format (Float vs. 16-bit)</string>
     <string name="info_encoding_body">Chooses the number precision used inside the sound engine.\n\n• 32-bit Float (recommended): Highest accuracy with zero clipping distortion inside effects.\n• 16-bit Integer: Uses slightly less memory; only switch if an older phone has trouble with Float.</string>
@@ -664,13 +707,13 @@
     <string name="info_bypass_speaker_body">Pauses your headphone EQ and effects whenever sound plays through the built-in phone speakers, then turns them right back on as soon as you plug in or connect headphones.</string>
 
     <string name="info_suspend_title">Sleep when silent (Battery saver)</string>
-    <string name="info_suspend_body">Puts the audio engine completely to sleep whenever no music is playing, dropping background CPU usage to 0%. Turn this off only if an app loses sound after pausing.</string>
+    <string name="info_suspend_body" formatted="false">Puts the audio engine completely to sleep whenever no music is playing, dropping background CPU usage to 0%. Turn this off only if an app loses sound after pausing.</string>
 
     <string name="info_benchmark_title">Convolver speed calibration</string>
     <string name="info_benchmark_body">Runs a quick 3-second test on your phone\'s processor to pick the fastest math path for Convolver impulse files. Safe to leave off on modern phones since the built-in NEON engine is already fast.</string>
 
     <string name="info_hud_enable_title">In-app live monitor card</string>
-    <string name="info_hud_enable_body">Shows a compact studio telemetry strip at the top of the home screen while the audio engine is running — including live playback status, peak loudness, sample rate, latency, and a quick Bypass button.\n\nTurn off individual items below if you prefer a quieter card.</string>
+    <string name="info_hud_enable_body">Expands the top glass bar while music plays to show live meters, sample rate, latency, and a quick Bypass button. Toggle individual items below.</string>
 
     <string name="info_hud_presets_title">Quick preset strip</string>
     <string name="info_hud_presets_body">Displays 1-tap preset chips right below the live monitor whenever you have saved presets, so you can switch sound profiles without opening the presets dialog.</string>
@@ -694,7 +737,7 @@
     <string name="info_notif_pinned_body">Marks the notification as persistent so you cannot accidentally swipe it away from your shade. Note: Android 14+ still lets you hide notifications from system notification settings if you prefer.</string>
 
     <string name="info_bg_texture_title">Surface background textures</string>
-    <string name="info_bg_texture_body">Adds a stationary, edge-to-edge procedural texture behind your cards — from brushed anodized aluminum, studio speaker grille, and silk waves to fabric weave, dot grid, velvet matte, marble vein, film grain, and rock speckle.\n\nEvery texture is tinted to match your chosen theme, rendered once, and cached in GPU memory for zero extra battery drain while scrolling.</string>
+    <string name="info_bg_texture_body">Adds a subtle, theme-tinted pattern behind your cards. Rendered once and cached on the GPU for zero scrolling battery drain.</string>
 
     <string name="info_advanced_mode_title">Full DSP studio mode</string>
     <string name="info_advanced_mode_body">Easy mode shows the everyday tools (Bass, Parametric EQ, Convolver + AutoEQ, Tube, Soundstage, Crossfeed) so the screen stays calm.\n\nTurn this on to reveal 6 deeper studio modules: Compander, Multimodal EQ, Graphic EQ, ViPER-DDC, Liveprog scripts, and Reverb.</string>
@@ -724,46 +767,121 @@
     <string name="info_device_profiles_body">Remembers a separate preset for each pair of headphones, Bluetooth earbuds, car stereo, or USB DAC — and switches automatically the moment you connect them.</string>
 
     <string name="appearance_mono_font">Full monospace typography</string>
-    <string name="appearance_mono_font_summary">Use JetBrains Mono across the entire interface instead of Swiss Sans + Mono readouts</string>
+    <string name="appearance_mono_font_summary">Use tuned JetBrains Mono across the app instead of your system font</string>
+    <string name="appearance_custom_font_title">Custom font (.ttf / .otf)</string>
+    <string name="appearance_custom_font_summary_idle">Import a font file from your phone (max 10 MB)</string>
+    <string name="appearance_custom_font_summary_active">Active: %1$s — tap to replace</string>
+    <string name="appearance_custom_font_active_fallback">Imported font</string>
+    <string name="appearance_custom_font_reset_title">Reset to System font</string>
+    <string name="appearance_custom_font_reset_summary">Remove your imported font and follow your phone font again</string>
+    <string name="custom_font_imported_toast">Applied font: %1$s</string>
+    <string name="custom_font_reset_toast">Switched back to System font</string>
+    <string name="custom_font_error_invalid">Not a valid .ttf, .otf, or .ttc font file.</string>
+    <string name="custom_font_error_too_large">Font file is too large (max 10 MB).</string>
+    <string name="custom_font_error_missing_glyphs">Font is missing basic letters or numbers (A, a, e, T, 0–9).</string>
+    <string name="custom_font_error_corrupt">Couldn\'t load that font — keeping your current font.</string>
+    <string name="custom_font_error_io">Couldn\'t read or save that font file.</string>
+    <string name="hyperos_misound_category">HyperOS / MIUI audio</string>
+    <string name="hyperos_misound_title">Open MiSound / Dolby settings</string>
+    <string name="hyperos_misound_summary">Turn off MiSound and Dolby Atmos so they don\'t fight TarnDSP.</string>
+    <string name="hyperos_misound_onboarding_chip">Turn off MiSound / Dolby Atmos</string>
+    <string name="appearance_high_clarity">High-clarity font</string>
+    <string name="appearance_high_clarity_summary">Atkinson Hyperlegible with extra spacing and steady numbers for easier reading</string>
+    <string name="appearance_reyk_font">Reyk font</string>
+    <string name="appearance_reyk_font_summary">Reyk Regular &amp; SemiBold by Noah Burney (SIL OFL-1.1) — crisp at small UI sizes</string>
+    <string name="appearance_active_first_sort">Active effects first (A–Z)</string>
+    <string name="appearance_active_first_sort_summary">Float enabled effects into an Active section above Inactive · A–Z within the selected dock filter</string>
     <string name="appearance_advanced_mode">Full DSP studio mode</string>
     <string name="appearance_advanced_mode_summary">Show Compander, Multimodal EQ, Graphic EQ, ViPER-DDC, Liveprog scripts, and Reverb</string>
 
-    <string name="onboarding_turbo_subtitle">Precision matte audio processing for your headphones — zero root required.</string>
-    <string name="onboarding_pick_palette">Choose a matte finish</string>
+    <string name="onboarding_turbo_subtitle">Clean, studio-grade audio tuning for your headphones — no root required.</string>
+    <string name="onboarding_pick_palette">Choose a finish</string>
+    <string name="onboarding_pick_font">Reading font</string>
+    <string name="onboarding_font_standard">System</string>
+    <string name="onboarding_font_clarity">High clarity</string>
+    <string name="onboarding_font_reyk">Reyk</string>
+    <string name="onboarding_font_mono">Mono</string>
+    <string name="onboarding_amoled_title">Pure black (AMOLED)</string>
+    <string name="onboarding_amoled_summary">True pitch-black background in dark mode</string>
+    <string name="onboarding_surface_title">Texture &amp; reading</string>
+    <string name="onboarding_surface_subtitle">Pick a subtle background canvas and the clearest typeface for your eyes.</string>
+    <string name="onboarding_pick_texture">Background texture</string>
+    <string name="onboarding_randomize_texture_title">Randomize pattern on open</string>
+    <string name="onboarding_randomize_texture_summary">Quietly rolls a fresh pattern variation each time you open TarnDSP</string>
     <string name="onboarding_mode_title">Choose your workspace</string>
-    <string name="onboarding_mode_subtitle">Keep things calm for everyday listening, or open every studio DSP module right away.</string>
+    <string name="onboarding_mode_subtitle">Start calm with everyday essentials, or unlock every studio tool right away.</string>
     <string name="onboarding_mode_easy_title">Easy listening</string>
     <string name="onboarding_mode_recommended">Recommended</string>
-    <string name="onboarding_mode_easy_body">Focused daily essentials without lab clutter. Hides 6 deep DSP modules until you want them.</string>
-    <string name="onboarding_mode_easy_modules">HUD · Bass · PEQ · Convolver + AutoEQ · Tube · Stereo</string>
+    <string name="onboarding_mode_easy_body">Focused daily essentials without lab clutter. Hides 6 studio-only tools until you want them.</string>
+    <string name="onboarding_mode_easy_modules">Output &amp; Limiter · Loudness · Ear Safety · Bass · Parametric EQ · Convolver + AutoEq · Tube · Soundstage · Crossfeed</string>
     <string name="onboarding_mode_advanced_title">Full DSP studio</string>
-    <string name="onboarding_mode_advanced_body">Every effect unlocked from the start, including EEL2 scripting, ViPER-DDC, Compander, and low-level tuning.</string>
-    <string name="onboarding_mode_advanced_modules">All 13 DSP modules · Liveprog · DDC · Compander · Reverb</string>
-    <string name="onboarding_mode_footnote">You can switch between Easy and Full studio anytime in Settings → Appearance or at the bottom of the DSP screen.</string>
+    <string name="onboarding_mode_advanced_body">Unlocks all 15 effects from the start, including extra EQs, room reverb, headphone calibration, and custom scripts.</string>
+    <string name="onboarding_mode_advanced_modules">Adds Multimodal EQ · Graphic EQ · Virtual Room Reverb · Compander · ViPER-DDC · Liveprog</string>
+    <string name="onboarding_mode_footnote">You can switch modes anytime in Settings → Appearance, or hide individual effects anytime from the dock\'s More menu.</string>
 
     <string name="easy_mode_footer_text">6 studio modules hidden in Easy mode</string>
     <string name="easy_mode_footer_action">Show all</string>
 
     <string name="convolver_autoeq_title">Browse AutoEQ headphones</string>
-    <string name="convolver_autoeq_summary">Search 5,000+ headphones and generate a minimum-phase FIR impulse automatically</string>
+    <string name="convolver_autoeq_summary">Search 5,000+ headphones and build a clean correction filter</string>
     <string name="convolver_autoeq_generating">Synthesizing 48 kHz minimum-phase impulse…</string>
     <string name="convolver_autoeq_applied">Loaded AutoEQ impulse: %1$s</string>
     <string name="convolver_autoeq_failed">Could not generate impulse response from AutoEQ profile</string>
-    <string name="convolver_autoeq_tune_title">Tune %1$s</string>
-    <string name="convolver_autoeq_tune_subtitle">Optional warmth &amp; air baked directly into one clean impulse file with automatic headroom.</string>
-    <string name="convolver_autoeq_tune_warmth">Warmth (105 Hz bass shelf)</string>
-    <string name="convolver_autoeq_tune_air">Air (8 kHz treble shelf)</string>
-    <string name="convolver_autoeq_tune_apply">Generate &amp; load</string>
-    <string name="convolver_autoeq_tune_flat">Stock target</string>
-    <string name="theme_tealturquoise">Teal &amp; Turquoise</string>
-    <string name="theme_yinyang">Yin &amp; Yang</string>
-    <string name="theme_yotsuba">Yotsuba</string>
-    <string name="theme_tidalwave">Tidal Wave</string>
+    <string name="convolver_autoeq_tune_pref_title">Target blend &amp; treble smoothing</string>
+    <string name="convolver_autoeq_tune_pref_empty">Pick an AutoEQ headphone first to tune tilt, bass, and treble smoothing</string>
+    <string name="convolver_autoeq_tune_pref_summary">%1$s · Tilt %2$+.2f dB/oct · Bass %3$+.1f dB · Smooth %4$d%%</string>
+    <string name="convolver_autoeq_tune_title">Blend %1$s</string>
+    <string name="convolver_autoeq_tune_subtitle">Tweak warmth, tilt, and treble smoothness right inside the impulse file — 0% extra playback CPU.</string>
+    <string name="convolver_autoeq_tune_preset_harman">Harman Default</string>
+    <string name="convolver_autoeq_tune_preset_warm">Warm &amp; Relaxed</string>
+    <string name="convolver_autoeq_tune_preset_studio">Studio Flat</string>
+    <string name="convolver_autoeq_tune_preset_silky">Silky Treble</string>
+    <string name="convolver_autoeq_tune_tilt">Preference tilt (pivot 1 kHz)</string>
+    <string name="convolver_autoeq_tune_warmth">Bass shelf (105 Hz)</string>
+    <string name="convolver_autoeq_tune_air">Treble shelf (8 kHz)</string>
+    <string name="convolver_autoeq_tune_smooth">Treble smoothing (&gt;4 kHz)</string>
+    <string name="convolver_autoeq_tune_loudness_match">Match mid-band loudness (never exceeds −0.3 dBFS)</string>
+    <string name="convolver_autoeq_tune_apply">Apply</string>
+    <string name="convolver_autoeq_tune_flat">Stock</string>
+
+    <!-- Virtual Bass (3B) -->
+    <string name="bass_virtual_enable">Sub-bass illusion (Virtual Bass)</string>
+    <string name="bass_virtual_summary">Makes small earbuds feel deeper and fuller, even at 0 dB Bass Boost</string>
+    <string name="bass_virtual_strength">Illusion strength</string>
+    <string name="bass_virtual_cutoff">Sub-bass cutoff</string>
+
+    <!-- Per-Ear Hearing Match (3C) -->
+    <string name="hearing_match_enable">Per-ear hearing match</string>
+    <string name="hearing_match_summary">Personal L/R comfort curve (keeps your own EQ bands untouched)</string>
+    <string name="hearing_match_strength">Match strength</string>
+    <string name="hearing_match_calibrate_title">Run 2-minute ear match…</string>
+    <string name="hearing_match_not_calibrated">Not calibrated yet</string>
+    <string name="hearing_match_summary_calibrated">L: %1$s  ·  R: %2$s</string>
+    <string name="hearing_match_dialog_title">Per-ear hearing match</string>
+    <string name="hearing_match_intro_body">Comfort check only — not a medical hearing test.\n\nPut on headphones at a normal volume in a quiet spot. Soft tones play one ear at a time (250 Hz–8 kHz), starting at −72 dBFS and capped at −18 dBFS.</string>
+    <string name="hearing_match_start">Start check</string>
+    <string name="hearing_match_ear_left">Left ear</string>
+    <string name="hearing_match_ear_right">Right ear</string>
+    <string name="hearing_match_step_header">%1$s · %2$d of %3$d · %4$s</string>
+    <string name="hearing_match_step_hint">Adjust until you can just barely hear the gentle pulse, then tap continue.</string>
+    <string name="hearing_match_softer">Softer (−3 dB)</string>
+    <string name="hearing_match_louder">Louder (+3 dB)</string>
+    <string name="hearing_match_heard">I can barely hear it →</string>
+    <string name="hearing_match_skip">Skip</string>
+    <string name="hearing_match_result_title">Your comfort curve</string>
+    <string name="hearing_match_result_hint">Capped at +8 dB with automatic headroom so audio never clips.</string>
+    <string name="hearing_match_result_empty">No tones were recorded, so nothing changed. Try again in a quieter room whenever you like.</string>
+    <string name="hearing_match_save_apply">Save &amp; apply</string>
+    <string name="hearing_match_retry">Run again</string>
+    <string name="hearing_match_applied">Per-ear hearing match saved &amp; enabled</string>
+    <string name="hearing_match_audio_unavailable">Could not start tone playback on this device</string>
+    <string name="hearing_match_volume_high">Phone volume is high (%1$d%%). Lower to a normal listening level before starting.</string>
+    <string name="hearing_match_volume_lower_50" formatted="false">Lower to 50%</string>
+    <string name="hearing_match_volume_muted">Phone volume is muted — turn it up to a normal listening level so you can hear the tones.</string>
 
     <!-- File library preference -->
     <string name="action_import">Import</string>
     <string name="filelibrary_hint_tap_and_hold">Tap and hold any item for more options</string>
-    <string name="filelibrary_context_load">Load</string>
     <string name="filelibrary_context_edit">Edit</string>
     <string name="filelibrary_context_overwrite">Overwrite</string>
     <string name="filelibrary_context_rename">Rename</string>
@@ -815,9 +933,6 @@
     <string name="geq_node_list">Node list</string>
     <string name="geq_no_nodes_defined">No nodes defined</string>
     <string name="geq_delete_node">Delete node</string>
-    <string name="geq_go_back_to_node_list">Go back to node list</string>
-    <string name="geq_next_node">Next node</string>
-    <string name="geq_previous_node">Previous node</string>
     <string name="geq_done_spaced">&#160;&#160;Done&#160;</string>
     <string name="geq_done">Done</string>
     <string name="geq_cancel_spaced">&#160;&#160;Discard&#160;</string>
@@ -836,6 +951,9 @@
     <string name="autoeq_enter_model">Enter your headphone model…</string>
     <string name="autoeq_partial_results_warning">Showing the first %1$d results. Please fine-tune your search to get more relevant results.</string>
     <string name="autoeq_no_results">No results found</string>
+    <string name="autoeq_sort_best_rig">Best rig</string>
+    <string name="autoeq_sort_az">A–Z</string>
+    <string name="autoeq_sort_toggle_desc">Switch AutoEQ result sort order</string>
 
     <!-- Customizable liveprog script parameters -->
     <string name="title_activity_liveprog_params">Customizable script parameters</string>
@@ -872,7 +990,6 @@
     <string name="app_filter_hint_whitelist">Process only the apps listed below. Everything else plays untouched.</string>
     <string name="app_filter_hint_whitelist_empty">Add at least one app below — right now all apps play untouched.</string>
     <string name="blocklist_add_exclusion_alt">Add app to filter list</string>
-    <string name="blocklist_add_allowed_alt">Add app to exclusive list</string>
     <string name="blocklist_delete_title">Remove selected app?</string>
     <string name="blocklist_delete">Remove this app from the excluded list?</string>
     <string name="blocklist_delete_whitelist">Remove this app from the exclusive list?</string>
@@ -903,9 +1020,6 @@
     <string name="load_fail_arch_card">If you already installed the magisk module, you may have chosen the wrong settings during installation. Please re-install and try to enable Huawei compatibility (even if your phone is not from that manufacturer).</string>
 
     <!-- Enhanced processing -->
-    <string name="enhanced_processing_feature_unavailable">Feature unavailable</string>
-    <string name="enhanced_processing_feature_unavailable_content">This feature is only available when \'enhanced processing\' is enabled in the settings. Please go to \'Settings > Audio processing > Enhanced processing\' and enable that option to access this menu.\n\nNote: \'Enhanced processing\' can not be used while legacy mode is enabled.</string>
-    <string name="enhanced_processing_missing_perm">Enhanced processing has been disabled due to a missing permission. Please re-setup it in settings.</string>
 
     <!-- App list -->
     <string name="app_list_loading">Loading apps…</string>
@@ -919,7 +1033,6 @@
     <!-- Slider widget -->
     <string name="slider_dialog_title">Edit value</string>
     <string name="slider_dialog_format_error">Invalid number format. Changes not applied.</string>
-    <string name="slider_dialog_step_error">Value must be a multiple of %1$d. Changes not applied.</string>
 
     <!-- Revert confirmation -->
     <string name="revert_confirmation_title">Are you sure?</string>
@@ -938,19 +1051,14 @@
     <string name="intent_import_error_file_uri">Failed to import file. Unsupported file URI.</string>
 
     <!-- Translation notice box -->
-    <string name="translation_notice_summary">Please help us to translate this app into your language! Tap here to visit the project site on Crowdin.</string>
+    <string name="translation_notice_summary">Please help us translate TarnDSP into your language! Tap here to open a pull request on GitHub (Sphelos/TarnDSP).</string>
     <string name="translation_notice">Contribute translations</string>
 
     <!-- Self-updates (Root) -->
     <string name="self_update_install_error">Update failed</string>
-    <string name="self_update_download_fail">Failed to download update package. Please check your internet connection. Details: %1$s</string>
-    <string name="self_update_install_fail">Installation failed. %1$s</string>
-    <string name="self_update_finished">Update installed. The app is now restarting…</string>
     <string name="self_update_no_updates">No new updates available at the moment</string>
     <string name="self_update_notice">New update available (%1$s)</string>
     <string name="self_update_critical_notice">Security / critical update (%1$s)</string>
-    <string name="self_update_changelog_pref">What\'s new (changelog)</string>
-    <string name="self_update_changelog_pref_summary">View a short summary of the latest release notes</string>
     <string name="self_update_changelog_title">Changelog — %1$s</string>
     <string name="self_update_loading_changelog">Loading release notes…</string>
     <string name="self_update_notice_summary">Tap here to download and install the new update.</string>
@@ -958,7 +1066,6 @@
     <string name="self_update_notice_dismiss_snooze">Remind me later</string>
     <string name="self_update_notice_dismiss_skip">Skip this update</string>
     <string name="self_update_state_downloading">Downloading…</string>
-    <string name="self_update_state_installing">Installing…</string>
 
     <!-- Backups -->
     <string name="backup_restore_progress">Restoring backup</string>
@@ -994,6 +1101,13 @@
     <string name="backup_restore_mode_clean">Clean restore (delete all existing files)</string>
     <string name="backup_restore_mode_dirty">Dirty restore (overwrite only)</string>
     <string name="backup_in_progress">Backup already in progress</string>
+    <string name="backup_save_preset_prompt_title">Save current setup as a preset?</string>
+    <string name="backup_save_preset_prompt_body">You have active DSP effects, but no saved presets yet. Your active settings will still be backed up, and saving a named preset makes it easy to switch back to this tuning anytime.</string>
+    <string name="backup_save_preset_prompt_save">Save preset &amp; back up</string>
+    <string name="backup_save_preset_prompt_skip">Back up without preset</string>
+    <string name="backup_save_preset_dialog_title">Preset name</string>
+    <string name="backup_save_preset_name_hint">e.g. Daily Headphones</string>
+    <string name="backup_save_preset_saved">Saved preset “%1$s”</string>
 
     <!-- Multi-device profiles -->
     <string name="group_wired_headphones">Wired headphones</string>
@@ -1010,17 +1124,10 @@
     <string name="device_profile_manage_paste_select">Select profiles to overwrite</string>
 
     <!-- Root version check -->
-    <string name="version_mismatch_root">JamesDSP magisk package requires an update</string>
-    <string name="version_mismatch_root_description">The JamesDSP magisk package installed on your device is outdated and not supported by this app anymore.\n\nPlease retrieve the latest JamesDSP magisk package ZIP and install it via Magisk.\nNote that the magisk package may replace this app with the official JamesDSP app.\n\nDo you want to visit the download website for the Magisk packages now?</string>
-    <string name="version_mismatch_root_toast">Failed to start. The installed JamesDSP magisk package is too old and not supported by this app anymore.</string>
 
     <!-- Android 15 screenshare restriction warning -->
     <string name="android_15_screenshare_warning_title">Android 15 compatibility notice</string>
-    <string name="android_15_screenshare_warning">Android 15 introduces a new screen recording restriction that will redact all sensitive information (e.g. in your notifications) while an app is using the screen record permission.
-Even though this app only records system audio, it is still affected by this restriction.
-
-To workaround this issue, you can enable \'Disable screen share protections\' in the system developer settings.
-Tap on \'Tutorial\' below for detailed instructions.</string>
+    <string name="android_15_screenshare_warning">Android 15 hides sensitive notification details during Screen Share capture, even for audio-only apps.\n\nWorkaround: enable \'Disable screen share protections\' in Developer options, or use Shizuku Submix mode.</string>
     <string name="android_15_screenshare_keyguard_warning">Android 15 introduces a restriction that stops screen sharing when the device is locked. To workaround this issue, the \'PROJECT_MEDIA\' permission must be granted using Shizuku or ADB.
 
 Please press \'Continue\' below to re-do the setup wizard.</string>
@@ -1034,31 +1141,28 @@ Please press \'Continue\' below to re-do the setup wizard.</string>
     <string name="loudness_reference_spl">Normal listening level</string>
 
     <!-- DSP Navigation Categories -->
-    <string name="dsp_cat_all">All</string>
-    <string name="dsp_cat_tone">Tone &amp; EQ</string>
-    <string name="dsp_cat_dynamics">Dynamics</string>
-    <string name="dsp_cat_space">Space</string>
-    <string name="dsp_cat_studio">Studio</string>
     <string name="dsp_section_dynamics">Output &amp; dynamics</string>
     <string name="dsp_section_tone">Tone &amp; equalization</string>
     <string name="dsp_section_space">Space &amp; imaging</string>
     <string name="dsp_section_studio">Studio &amp; labs</string>
+    <string name="dsp_section_active">Active · %1$d</string>
+    <string name="dsp_section_inactive">Inactive · A–Z</string>
 
     <!-- Plain-English DSP Card Explainers -->
     <string name="info_dsp_output_title">Output control &amp; true-peak limiter</string>
-    <string name="info_dsp_output_body">Sets your final output loudness and protects your headphones from harsh digital clipping.\n\nWith Lookahead True-Peak Limiting on, TarnDSP peeks 3 ms ahead and checks 4× between digital samples (ITU-R BS.1770-5) so sudden drums stay punchy and Bluetooth AAC/LDAC codecs do not clip.\n\nTurn True-Peak off only if you want 0 ms limiter delay for rhythm games.</string>
+    <string name="info_dsp_output_body">Sets final volume and prevents harsh clipping.\n\nTrue-Peak Limiting looks 3 ms ahead to catch hidden peaks between samples (great for Bluetooth). Turn it off only for 0 ms rhythm-game delay.</string>
     <string name="info_dsp_true_peak_title">Lookahead true-peak limiting</string>
-    <string name="info_dsp_true_peak_body">Even when digital audio stays under 0 dBFS, the smooth analog wave reconstructed by your DAC or Bluetooth codec can overshoot between samples by 1–3 dB.\n\nThis mode adds a tiny 3 ms lookahead buffer and 4× cubic peak detection so gain ramps down smoothly before a transient hits — cleaner kicks, zero crunch, and zero inter-sample clipping.</string>
+    <string name="info_dsp_true_peak_body">Audio under 0 dBFS can still clip slightly inside your DAC or Bluetooth codec.\n\nA tiny 3 ms lookahead smooths sudden peaks early for cleaner drums and zero crunch.</string>
     <string name="info_dsp_loudness_title">Dynamic loudness (ISO 226:2023)</string>
-    <string name="info_dsp_loudness_body">Human ears lose sensitivity to deep bass and airy highs when you turn the volume down — that is why music sounds thin late at night.\n\nTarnDSP watches your phone\'s real-time media volume and gently adds smooth bass (85 Hz) and subtle air (9.5 kHz) following the ISO 226:2023 equal-loudness curves, using click-free Zavalishin state-variable filters. At full volume it stays completely flat (0 dB).</string>
+    <string name="info_dsp_loudness_body">Music sounds thin at low volume. TarnDSP tracks your media volume and gently adds bass and air following ISO 226:2023—completely flat (0 dB) at full volume.</string>
     <string name="info_dsp_peq_title">Parametric EQ (Vicanek matched)</string>
-    <string name="info_dsp_peq_body">Precision 64-bit equalizer supporting up to 64 bands, EqualizerAPO imports, and 1-tap Auto-Preamp.\n\nTarnDSP uses Vicanek (2016) matched digital biquads instead of basic bilinear filters, eliminating high-frequency cramping above 8 kHz so treble and AutoEQ air bands stay accurate all the way to 20 kHz with zero extra CPU.</string>
+    <string name="info_dsp_peq_body">Precision 64-band EQ with EqualizerAPO import and 1-tap Auto-Preamp.\n\nMatched biquad filters keep high treble accurate all the way to 20 kHz with zero extra CPU.</string>
     <string name="info_dsp_tube_title">Analog modelling (ADAA-1 tube)</string>
-    <string name="info_dsp_tube_body">Adds warm, subtle even-order (2nd harmonic) glow across midrange bands like a class-A triode preamp.\n\nUses first-order Antiderivative Antialiasing (Parker, Zavalishin &amp; Le Bivic, DAFx-16) so harmonics stay smooth and alias-free without needing heavy oversampling — cutting CPU roughly in half.</string>
+    <string name="info_dsp_tube_body">Adds subtle, warm midrange glow like a tube preamp.\n\nAnti-aliased math (ADAA-1) keeps highs smooth and cuts CPU roughly in half.</string>
     <string name="info_dsp_bass_title">Dynamic bass boost</string>
-    <string name="info_dsp_bass_body">Boosts low-end punch automatically when bass is quiet and eases off on heavy hits so vocals stay clean and headphones do not distort.</string>
+    <string name="info_dsp_bass_body">Adds punch when bass is quiet and eases off on heavy hits so vocals stay clean.</string>
     <string name="info_dsp_convolver_title">Convolver &amp; built-in AutoEQ</string>
-    <string name="info_dsp_convolver_body">Applies studio impulse responses or AutoEQ headphone correction curves using an ARM64 NEON PFFFT engine.\n\nTap Browse AutoEQ headphones to search 5,000+ measured IEMs and headphones and synthesize a 4096-tap minimum-phase correction filter right on your phone.</string>
+    <string name="info_dsp_convolver_body">Applies headphone correction curves or room impulse files fast on your phone.\n\nTap Browse AutoEQ headphones to search 5,000+ measured models.</string>
     <string name="info_dsp_stereowide_title">Soundstage wideness</string>
     <string name="info_dsp_stereowide_body">Adjusts stereo side-channel width across five frequency bands. Higher values open up the soundstage; lower values focus vocals closer to the center.</string>
     <string name="info_dsp_crossfeed_title">Headphone crossfeed</string>
@@ -1120,11 +1224,12 @@ Please press \'Continue\' below to re-do the setup wizard.</string>
     <string name="earsafety_notif_break_body">You have been listening continuously for %1$d minutes. A 5-minute pause helps prevent listening fatigue.</string>
 
     <string name="info_dsp_earsafety_title">Ear safety &amp; hearing guard</string>
-    <string name="info_dsp_earsafety_body" formatted="false">Protects your hearing using real audio energy (IEC 61672 A-weighting) combined with your live phone volume — instead of Android\'s blind volume-slider nag.\n\n• Instant Spike Guard catches sudden screams, loud ads, and accidental hot presets even without calibration.\n• WHO / ITU-T H.870 Dose tracks your 7-day listening budget (80 dBA for 40h/week = 100%; every +3 dB halves safe time).\n• Completely optional: flip this switch off for zero CPU and zero tracking.</string>
+    <string name="info_dsp_earsafety_body" formatted="false">Tracks real audio energy and phone volume to help protect your hearing (estimates only, not a medical device).\n\n• Spike Guard softens sudden loud jumps\n• WHO weekly dose tracks safe listening time\n• Fully optional — off means 0% CPU</string>
     <string name="info_dsp_earsafety_mode_title">Protection modes</string>
-    <string name="info_dsp_earsafety_mode_body" formatted="false">• Monitor only: quietly measures estimated dBA &amp; weekly dose without ever altering audio or sending alerts.\n• Gentle nudge: sends at most one quiet notification per day if you reach 80% or 100% of your weekly safe budget.\n• Smart Auto-Guard: smoothly and gently trims output when sustained listening stays above your Safe Ceiling, keeping bass rich if Dynamic Loudness is on.</string>
+    <string name="info_dsp_earsafety_mode_body" formatted="false">• Monitor only: shows ~dBA &amp; dose, never touches audio\n• Gentle nudge: warns once a day at 80% / 100% weekly dose\n• Smart Auto-Guard: smoothly holds volume below your ceiling</string>
     <string name="info_dsp_earsafety_spike_title">Instant spike &amp; surprise guard</string>
-    <string name="info_dsp_earsafety_spike_body">Uses a fast 125 ms A-weighted detector to smoothly duck sudden ear-blasters (Discord mic screams, loud ads, hot tracks, or extreme EQ boosts) while leaving normal music dynamics completely untouched.</string>
+    <string name="info_dsp_earsafety_spike_body">Quickly softens sudden screams, loud ads, or hot EQ jumps while leaving normal music untouched.</string>
     <string name="info_dsp_earsafety_spl_title">Headphone max SPL calibration</string>
-    <string name="info_dsp_earsafety_spl_body">Different headphones produce very different loudness at the same phone volume (sensitive IEMs can be 15+ dB louder than over-ear planars).\n\nPick the closest preset or fine-tune the slider once — TarnDSP remembers this calibration automatically for each connected Bluetooth or wired headphone. Readings are always labeled as estimates (~dBA).</string>
+    <string name="info_dsp_earsafety_spl_body">Sensitivity varies by headphone. Pick the closest preset once—TarnDSP saves it per device and labels readings as estimates (~dBA).</string>
+
 </resources>

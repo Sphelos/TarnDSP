@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
     android:fillViewport="true">
 
     <LinearLayout
@@ -39,7 +40,7 @@
             android:clickable="true"
             android:focusable="true"
             app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="@dimen/corner_radius"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorPrimary"
             app:strokeWidth="2dp">
@@ -65,17 +66,25 @@
                         android:textColor="?attr/colorOnSurface"
                         android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/mode_easy_badge"
+                    <com.google.android.material.card.MaterialCardView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="?attr/colorPrimaryContainer"
-                        android:fontFamily="@font/turbo_mono"
-                        android:paddingHorizontal="8dp"
-                        android:paddingVertical="3dp"
-                        android:text="@string/onboarding_mode_recommended"
-                        android:textColor="?attr/colorOnPrimaryContainer"
-                        android:textSize="11sp" />
+                        app:cardBackgroundColor="?attr/colorPrimaryContainer"
+                        app:cardCornerRadius="@dimen/control_corner_radius"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <TextView
+                            android:id="@+id/mode_easy_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/turbo_mono"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="3dp"
+                            android:text="@string/onboarding_mode_recommended"
+                            android:textColor="?attr/colorOnPrimaryContainer"
+                            android:textSize="11sp" />
+                    </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
                 <TextView
@@ -92,6 +101,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:fontFamily="@font/turbo_mono"
+                    android:lineSpacingExtra="2dp"
                     android:text="@string/onboarding_mode_easy_modules"
                     android:textColor="?attr/colorPrimary"
                     android:textSize="11sp" />
@@ -107,7 +117,7 @@
             android:clickable="true"
             android:focusable="true"
             app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="@dimen/corner_radius"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="1dp">
@@ -140,6 +150,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:fontFamily="@font/turbo_mono"
+                    android:lineSpacingExtra="2dp"
                     android:text="@string/onboarding_mode_advanced_modules"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="11sp" />
@@ -150,6 +161,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
+            android:lineSpacingExtra="2dp"
             android:text="@string/onboarding_mode_footnote"
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:textColor="?attr/colorOnSurfaceVariant" />

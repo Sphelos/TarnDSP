@@ -30,6 +30,7 @@ import android.os.PowerManager
 import android.os.Process
 import java.io.FileInputStream
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.math.MathUtils.clamp
 import androidx.lifecycle.Observer
@@ -58,6 +59,9 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_HARD_R
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_RELOAD_LIVEPROG
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_SOFT_REBOOT_CORE
 import me.timschneeberger.rootlessjamesdsp.utils.Constants.ACTION_SERVICE_TOGGLE_BYPASS
+import me.timschneeberger.rootlessjamesdsp.utils.AudioSampleRateDetector
+import me.timschneeberger.rootlessjamesdsp.utils.AudioStabilityAdvisor
+import me.timschneeberger.rootlessjamesdsp.utils.AudioStabilityMonitor
 import me.timschneeberger.rootlessjamesdsp.utils.EarSafetyManager
 import me.timschneeberger.rootlessjamesdsp.utils.RoutingObserver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.CompatExtensions.getInstalledApplicationsCompat
@@ -156,6 +160,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     // Processing
     @Volatile
     private var recreateRecorderRequested = false
+    @Volatile
     private var recorderThread: Thread? = null
     @Volatile
     private var activeRecorder: AudioRecord? = null
@@ -200,7 +205,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         )
         var bypassUpdated = false
         if (routed != null && routed.type != AudioDeviceInfo.TYPE_REMOTE_SUBMIX) {
+            liveOutputRouteType = AudioStabilityMonitor.mapDeviceTypeToRoute(routed.type)
             val nowSpeaker = routed.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            val routedName = if (!nowSpeaker) routed.productName?.toString()?.takeIf { it.isNotBlank() } else null
+            liveOutputDeviceName = routedName
+            if (!nowSpeaker) {
+                syncHeadphoneEarSafetySpl(routedName)
+            }
             if (nowSpeaker != speakerActive) {
                 speakerBypassOverridden = false
                 speakerActive = nowSpeaker
@@ -260,6 +271,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     private val routingCallback = object : RoutingObserver.RoutingChangedCallback {
         override fun onRoutingDeviceChanged(device: RoutingObserver.Device?) {
             val nowSpeaker = device?.group == RoutingObserver.DeviceGroup.SPEAKER
+            if (device != null) {
+                liveOutputRouteType = AudioStabilityMonitor.mapDeviceGroupToRoute(device.group)
+            }
             if (nowSpeaker != speakerActive) {
                 speakerBypassOverridden = false
             }
@@ -267,14 +281,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             val isHeadphone = device != null && device.group != RoutingObserver.DeviceGroup.SPEAKER
             liveOutputDeviceName = if (isHeadphone) device?.name else null
             if (isHeadphone) {
-                val savedSpl = EarSafetyManager.loadDeviceMaxSpl(applicationContext, device?.name)
-                if (savedSpl != null && savedSpl != earSafetyConfig.maxSplDb) {
-                    getSharedPreferences(Constants.PREF_EAR_SAFETY, Context.MODE_PRIVATE)
-                        .edit()
-                        .putFloat(getString(R.string.key_earsafety_max_spl), savedSpl)
-                        .apply()
-                    refreshEarSafetyConfig(syncEngine = true)
-                }
+                syncHeadphoneEarSafetySpl(device?.name)
             }
             applyEffectiveBypassState()
             if (!submixModeActive && isRunning && !isServiceDisposing) {
@@ -316,13 +323,15 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         notificationManager = getSystemService<NotificationManager>()!!
         powerManager = getSystemService<PowerManager>()
         isScreenInteractive = powerManager?.isInteractive ?: true
-        registerReceiver(
+        ContextCompat.registerReceiver(
+            this,
             screenStateReceiver,
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction("android.media.VOLUME_CHANGED_ACTION")
-            }
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
         // Determine whether starting in Shizuku Submix mode (no MediaProjection or AudioEffect muting needed)
@@ -403,9 +412,15 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         )
     }
 
-    override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
 
         Timber.d("onStartCommand")
+
+        if (intent == null) {
+            Timber.w("onStartCommand: null intent received")
+            if (!isRunning) stopSelf()
+            return START_NOT_STICKY
+        }
 
         // Handle intent action
         when (intent.action) {
@@ -481,6 +496,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         EarSafetyManager.flushNow(applicationContext)
         liveBypassed = false
         liveSubmixActive = false
+        liveBufferSamples = 0
+        liveOutputRouteType = AudioStabilityAdvisor.OutputRouteType.OTHER
+        AudioStabilityMonitor.cancel()
         liveEarSafetyActive = false
         liveEarSafetyDba = 0f
         liveEarSafetyReductionDb = 0f
@@ -649,17 +667,35 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         } catch (_: Exception) {
             Float.NaN
         }
-        val attenuationDb = if (rawDb.isFinite() && rawDb <= 0f && rawDb >= -60f && curVol < maxVol) {
-            (-rawDb).toDouble().coerceIn(0.0, 45.0)
-        } else if (curVol >= maxVol) {
-            0.0
-        } else {
-            val ratio = curVol.toDouble() / maxVol.toDouble()
-            ((1.0 - ratio) * 40.0).coerceIn(0.0, 45.0)
+        val isMuted = curVol == 0 || (rawDb.isInfinite() && rawDb < 0f)
+        val (loudnessAttenDb, earSafetyAttenDb) = when {
+            isMuted -> 0.0 to 90.0
+            curVol >= maxVol -> 0.0 to 0.0
+            rawDb.isFinite() && rawDb <= 0f -> {
+                val atten = (-rawDb).toDouble()
+                atten.coerceIn(0.0, 45.0) to atten.coerceIn(0.0, 90.0)
+            }
+            else -> {
+                val ratio = curVol.toDouble() / maxVol.toDouble()
+                val est = (1.0 - ratio) * 40.0
+                est.coerceIn(0.0, 45.0) to est.coerceIn(0.0, 90.0)
+            }
         }
-        engine.setDynamicLoudnessVolumeAttenuation(attenuationDb)
-        engine.setEarSafetyVolume(-attenuationDb)
+        engine.setDynamicLoudnessVolumeAttenuation(loudnessAttenDb)
+        engine.setEarSafetyVolume(-earSafetyAttenDb)
         engine.setEarSafetySpeakerPaused(earSafetyConfig.skipSpeaker && speakerActive)
+    }
+
+    private fun syncHeadphoneEarSafetySpl(deviceName: String?) {
+        val targetSpl = EarSafetyManager.loadDeviceMaxSpl(applicationContext, deviceName)
+            ?: DEFAULT_EAR_SAFETY_MAX_SPL_DB
+        if (targetSpl != earSafetyConfig.maxSplDb) {
+            getSharedPreferences(Constants.PREF_EAR_SAFETY, Context.MODE_PRIVATE)
+                .edit()
+                .putFloat(getString(R.string.key_earsafety_max_spl), targetSpl)
+                .apply()
+            refreshEarSafetyConfig(syncEngine = true)
+        }
     }
 
     private fun refreshEarSafetyConfig(syncEngine: Boolean) {
@@ -880,6 +916,13 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         }
     }
 
+    private fun setLiveIdleGated(gated: Boolean) {
+        if (liveIdleGated != gated) {
+            liveIdleGated = gated
+            sendLocalBroadcast(Intent(Constants.ACTION_IDLE_STATE_CHANGED))
+        }
+    }
+
     private fun signalAudioThread() {
         idleLock.withLock {
             idleCondition.signalAll()
@@ -950,6 +993,18 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val frameSizeBytes = if (encoding == AudioEncoding.PcmShort) 4 else 8
         val chunkFrames = (bufferSizeBytes / frameSizeBytes).coerceAtLeast(64)
         liveSampleRate = sampleRate
+        liveBufferSamples = bufferSize
+        liveOutputRouteType = try {
+            val routedType = track.routedDevice?.type
+            if (routedType != null && routedType != AudioDeviceInfo.TYPE_REMOTE_SUBMIX) {
+                AudioStabilityMonitor.mapDeviceTypeToRoute(routedType)
+            } else {
+                AudioStabilityMonitor.detectOutputRoute(audioManager)
+            }
+        } catch (_: Exception) {
+            AudioStabilityMonitor.detectOutputRoute(audioManager)
+        }
+        AudioStabilityMonitor.onTrackReset()
         // Note: processing block duration only (not full HAL/Bluetooth end-to-end latency).
         liveLatencyMs = (chunkFrames * 1000f) / sampleRate.toFloat()
         liveUnderruns = 0
@@ -1006,7 +1061,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         activeRecorder = recorder
                         silentFramesAccum = 0
                         silenceGated = false
-                        liveIdleGated = recorder == null
+                        setLiveIdleGated(recorder == null)
                         Timber.d("Recorder recreated (active=${recorder != null})")
                     }
 
@@ -1019,7 +1074,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                             track.flush()
                             track.stop()
                         }
-                        liveIdleGated = true
+                        setLiveIdleGated(true)
                         livePeakLeftDb = -96f
                         livePeakRightDb = -96f
                         liveClipping = false
@@ -1050,7 +1105,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         silentFramesAccum = 0
                         silenceGated = false
                         val wasActive = !liveIdleGated
-                        liveIdleGated = true
+                        setLiveIdleGated(true)
                         livePeakLeftDb = -96f
                         livePeakRightDb = -96f
                         liveClipping = false
@@ -1102,11 +1157,14 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     val maxInAbs = frameProcessor.scanInputPeakAbs(framesRead)
 
                     if (maxInAbs < 1e-6f) {
+                        if (AudioStabilityMonitor.isRunning) {
+                            AudioStabilityMonitor.recordSilentBlock()
+                        }
                         silentFramesAccum += framesRead
                         if (silentFramesAccum >= silenceGateFramesThreshold) {
                             if (!silenceGated) {
                                 silenceGated = true
-                                liveIdleGated = true
+                                setLiveIdleGated(true)
                                 livePeakLeftDb = -96f
                                 livePeakRightDb = -96f
                                 liveClipping = false
@@ -1126,7 +1184,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         val wasIdle = liveIdleGated
                         silentFramesAccum = 0
                         silenceGated = false
-                        liveIdleGated = false
+                        setLiveIdleGated(false)
                         if (wasIdle) {
                             frameProcessor.requestFadeIn()
                             if (notifLiveMonitor && isScreenInteractive) {
@@ -1152,6 +1210,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     writeBuf.position(0)
                     writeBuf.limit(writeBytes)
                     val written = track.write(writeBuf, writeBytes, AudioTrack.WRITE_BLOCKING)
+                    if (AudioStabilityMonitor.isRunning) {
+                        val curUnderruns = try { track.underrunCount } catch (_: Exception) { -1 }
+                        if (curUnderruns >= 0) AudioStabilityMonitor.recordUnderruns(curUnderruns)
+                    }
                     if (written < 0) {
                         Timber.w("AudioTrack.write returned $written")
                         if (written == AudioTrack.ERROR_DEAD_OBJECT) {
@@ -1168,12 +1230,16 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 Timber.e(e)
                 stopSelf()
             } finally {
-                liveIdleGated = true
-                livePeakLeftDb = -96f
-                livePeakRightDb = -96f
-                liveClipping = false
-                activeRecorder = null
-                activeTrack = null
+                val self = Thread.currentThread()
+                val isCurrentThread = recorderThread === self
+                if (isCurrentThread) {
+                    setLiveIdleGated(true)
+                    livePeakLeftDb = -96f
+                    livePeakRightDb = -96f
+                    liveClipping = false
+                    activeRecorder = null
+                    activeTrack = null
+                }
                 // Clean up recorder and track
                 try {
                     if(recorder != null && recorder!!.state != AudioRecord.STATE_UNINITIALIZED) {
@@ -1189,6 +1255,12 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 try { track.removeOnRoutingChangedListener(mediaProjectionRoutingListener) } catch (_: Exception) {}
                 try { recorder?.release() } catch (_: Exception) {}
                 track.release()
+                if (!isProcessorDisposing && recorderThread === self) {
+                    recorderThread = null
+                    mainHandler.post {
+                        if (!isServiceDisposing && recorderThread == null) stopSelf()
+                    }
+                }
             }
         }, "JamesDSP-Audio")
         recorderThread!!.start()
@@ -1199,13 +1271,23 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         fun firstOf(vararg types: Int): AudioDeviceInfo? =
             devices.firstOrNull { d -> d.isSink && types.any { it == d.type } }
 
+        val btTypes = buildList {
+            add(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(AudioDeviceInfo.TYPE_BLE_HEADSET)
+                add(AudioDeviceInfo.TYPE_BLE_SPEAKER)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(AudioDeviceInfo.TYPE_BLE_BROADCAST)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(AudioDeviceInfo.TYPE_HEARING_AID)
+            }
+        }.toIntArray()
+
         // Priority: Bluetooth -> USB DAC/Headset -> Wired Headphones -> HDMI -> Built-in Speaker
         // Explicitly never returns TYPE_REMOTE_SUBMIX (prevents feedback loop!)
-        return firstOf(
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-            AudioDeviceInfo.TYPE_BLE_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_SPEAKER,
-        ) ?: firstOf(
+        return firstOf(*btTypes) ?: firstOf(
             AudioDeviceInfo.TYPE_USB_HEADSET,
             AudioDeviceInfo.TYPE_USB_DEVICE,
             AudioDeviceInfo.TYPE_USB_ACCESSORY,
@@ -1227,12 +1309,25 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val best = findBestPhysicalOutputDevice()
         if (best != null) {
             if (!submixPolicyMode) {
-                val ok = try { activeTrack?.setPreferredDevice(best) } catch (_: Exception) { null }
+                val track = activeTrack
+                val ok = if (track != null) {
+                    try { track.setPreferredDevice(best) } catch (_: Exception) { false }
+                } else {
+                    true
+                }
                 Timber.i("Submix fallback preferred output -> type=${best.type} name=${best.productName} ok=$ok")
+                if (!ok) {
+                    Timber.e("Submix fallback setPreferredDevice returned false during route change — stopping service to prevent feedback loop")
+                    if (!isServiceDisposing) {
+                        mainHandler.post { stopSelf() }
+                    }
+                    return
+                }
             } else {
                 Timber.d("Submix AudioPolicy active output -> type=${best.type} name=${best.productName}")
             }
             val nowSpeaker = best.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            liveOutputRouteType = AudioStabilityMonitor.mapDeviceTypeToRoute(best.type)
             if (nowSpeaker != speakerActive) {
                 speakerBypassOverridden = false
             }
@@ -1310,9 +1405,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         val frameSizeBytes = if (encoding == AudioEncoding.PcmShort) 4 else 8
         val chunkFrames = (bufferSizeBytes / frameSizeBytes).coerceAtLeast(64)
         liveSampleRate = sampleRate
+        liveBufferSamples = bufferSize
         // Note: processing block duration only (not full HAL/Bluetooth end-to-end latency).
         liveLatencyMs = (chunkFrames * 1000f) / sampleRate.toFloat()
         liveUnderruns = 0
+        AudioStabilityMonitor.onTrackReset()
 
         recorderThread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -1323,9 +1420,11 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
             fun releasePipe() {
                 try { inStream?.close() } catch (_: Exception) {}
                 try { readFd?.close() } catch (_: Exception) {}
+                if (activeSubmixReadFd === readFd) {
+                    activeSubmixReadFd = null
+                }
                 inStream = null
                 readFd = null
-                activeSubmixReadFd = null
             }
 
             try {
@@ -1349,6 +1448,9 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 activeTrack = track
                 logAudioTrackDiagnostics("submix_init", track)
                 val bestOutInit = findBestPhysicalOutputDevice()
+                if (bestOutInit != null) {
+                    liveOutputRouteType = AudioStabilityMonitor.mapDeviceTypeToRoute(bestOutInit.type)
+                }
                 speakerActive = bestOutInit?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                 applyEffectiveBypassState()
 
@@ -1384,7 +1486,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                                 track.pause()
                                 track.flush()
                             }
-                            liveIdleGated = true
+                            setLiveIdleGated(true)
                         }
                         try { Thread.sleep(250) } catch (_: InterruptedException) { break }
                         continue
@@ -1400,7 +1502,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                             track.pause()
                             track.flush()
                         }
-                        liveIdleGated = true
+                        setLiveIdleGated(true)
                         livePeakLeftDb = -96f
                         livePeakRightDb = -96f
                         liveLimiterGrDb = 0f
@@ -1454,7 +1556,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                                 track.pause()
                                 track.flush()
                             }
-                            liveIdleGated = true
+                            setLiveIdleGated(true)
                             livePeakLeftDb = -96f
                             livePeakRightDb = -96f
                             liveLimiterGrDb = 0f
@@ -1547,11 +1649,14 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     val maxInAbs = frameProcessor.scanInputPeakAbs(framesRead)
 
                     if (maxInAbs < 1e-6f) {
+                        if (AudioStabilityMonitor.isRunning) {
+                            AudioStabilityMonitor.recordSilentBlock()
+                        }
                         silentFramesAccum += framesRead
                         if (silentFramesAccum >= silenceGateFramesThreshold) {
                             if (!silenceGated) {
                                 silenceGated = true
-                                liveIdleGated = true
+                                setLiveIdleGated(true)
                                 livePeakLeftDb = -96f
                                 livePeakRightDb = -96f
                                 liveLimiterGrDb = 0f
@@ -1577,7 +1682,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                         val wasIdle = liveIdleGated
                         silentFramesAccum = 0
                         silenceGated = false
-                        liveIdleGated = false
+                        setLiveIdleGated(false)
                         if (wasIdle) {
                             frameProcessor.requestFadeIn()
                             if (notifLiveMonitor && isScreenInteractive) {
@@ -1602,6 +1707,10 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                     writeBuf.position(0)
                     writeBuf.limit(writeBytes)
                     val written = track.write(writeBuf, writeBytes, AudioTrack.WRITE_BLOCKING)
+                    if (AudioStabilityMonitor.isRunning) {
+                        val curUnderruns = try { track.underrunCount } catch (_: Exception) { -1 }
+                        if (curUnderruns >= 0) AudioStabilityMonitor.recordUnderruns(curUnderruns)
+                    }
                     if (written < 0) {
                         Timber.w("Submix AudioTrack.write returned $written")
                         if (written == AudioTrack.ERROR_DEAD_OBJECT) break
@@ -1614,19 +1723,29 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
                 Timber.e(e, "Exception in Submix recorderThread")
                 mainHandler.post { stopSelf() }
             } finally {
-                liveIdleGated = true
-                livePeakLeftDb = -96f
-                livePeakRightDb = -96f
-                liveLimiterGrDb = 0f
-                liveClipping = false
+                val self = Thread.currentThread()
+                val isCurrentThread = recorderThread === self
                 releasePipe()
-                submixClient?.stopCapture()
-                activeTrack = null
+                if (isCurrentThread) {
+                    setLiveIdleGated(true)
+                    livePeakLeftDb = -96f
+                    livePeakRightDb = -96f
+                    liveLimiterGrDb = 0f
+                    liveClipping = false
+                    submixClient?.stopCapture()
+                    activeTrack = null
+                }
                 track?.let { t ->
                     try {
                         if (t.state != AudioTrack.STATE_UNINITIALIZED) t.stop()
                     } catch (_: Exception) {}
                     try { t.release() } catch (_: Exception) {}
+                }
+                if (!isProcessorDisposing && recorderThread === self) {
+                    recorderThread = null
+                    mainHandler.post {
+                        if (!isServiceDisposing && recorderThread == null) stopSelf()
+                    }
                 }
             }
         }, "JamesDSP-Audio")
@@ -1786,8 +1905,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
 
     // Determine HAL sampling rate
     private fun determineSamplingRate(): Int {
-        val sampleRateStr: String? = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)
-        val srate = sampleRateStr?.let { str -> Integer.parseInt(str).takeUnless { it == 0 } } ?: 48000
+        val srate = AudioSampleRateDetector.getActiveOutputSampleRate(audioManager)
         Timber.i("Real HAL sampling rate is $srate")
         return srate
     }
@@ -1801,6 +1919,7 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
     companion object {
         const val SESSION_LOSS_MAX_RETRIES = 1
         private const val LIVE_NOTIF_INTERVAL_MS = 2000L
+        private const val DEFAULT_EAR_SAFETY_MAX_SPL_DB = 100f
         @Volatile private var liveServiceInstance: RootlessAudioProcessorService? = null
 
         val liveSubmixPolicyMode: Boolean
@@ -1826,6 +1945,8 @@ class RootlessAudioProcessorService : BaseAudioProcessorService() {
         // Processing block duration (ms), not full HAL/Bluetooth end-to-end latency.
         @Volatile var liveLatencyMs: Float = 0f
         @Volatile var liveSampleRate: Int = 0
+        @Volatile var liveBufferSamples: Int = 0
+        @Volatile var liveOutputRouteType: AudioStabilityAdvisor.OutputRouteType = AudioStabilityAdvisor.OutputRouteType.OTHER
         @Volatile var liveIdleGated: Boolean = true
         @Volatile var liveBypassed: Boolean = false
         @Volatile var liveSubmixActive: Boolean = false

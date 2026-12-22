@@ -255,6 +255,23 @@ object CustomThemeDialog {
         fun rebuildSavedChips() {
             savedRow.removeAllViews()
             val presets = CustomThemeEngine.loadSavedPresets(prefs)
+            CustomThemeEngine.CURATED_PRESETS.forEach { preset ->
+                val chip = Chip(context).apply {
+                    text = preset.name
+                    isCheckable = false
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginEnd = 6.dpToPx }
+                    setOnClickListener {
+                        colors[0] = CustomThemeEngine.parseHexSafe(preset.accentHex, colors[0])
+                        colors[1] = CustomThemeEngine.parseHexSafe(preset.secondaryHex, colors[1])
+                        colors[2] = CustomThemeEngine.parseHexSafe(preset.canvasHex, colors[2])
+                        updatePreviewAndControls(syncSliders = true, syncHex = true)
+                    }
+                }
+                savedRow.addView(chip)
+            }
             val saveBtn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 text = context.getString(R.string.custom_theme_save_preset)
                 textSize = 12f

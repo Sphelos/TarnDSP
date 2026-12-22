@@ -23,8 +23,6 @@
 -dontobfuscate
 -keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,*Annotation*
 
--keep class dev.doubledot.doki.** { *; }
-
 -keep class me.timschneeberger.hiddenapi_impl.** { *; }
 -keep class dev.rikka.shizuku.** { *; }
 -keep class rikka.shizuku.** { *; }

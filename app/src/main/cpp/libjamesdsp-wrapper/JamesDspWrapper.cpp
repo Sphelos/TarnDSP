@@ -868,6 +868,51 @@ Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setBassBoost(JN
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setVirtualBass(
+        JNIEnv *env, jobject obj, jlong self,
+        jboolean enable, jfloat strength, jfloat cutoffHz)
+{
+    DECLARE_DSP_B
+    VirtualBassSetParams(dsp, strength, cutoffHz);
+    if (enable && strength > 0.001f)
+        VirtualBassEnable(dsp);
+    else
+        VirtualBassDisable(dsp);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setHearingMatch(
+        JNIEnv *env, jobject obj, jlong self,
+        jboolean enable, jfloat strength,
+        jfloatArray jleftDb, jfloatArray jrightDb)
+{
+    DECLARE_DSP_B
+    if (!enable || jleftDb == nullptr || jrightDb == nullptr ||
+        env->GetArrayLength(jleftDb) < HEARING_MATCH_BANDS ||
+        env->GetArrayLength(jrightDb) < HEARING_MATCH_BANDS)
+    {
+        HearingMatchDisable(dsp);
+        return true;
+    }
+
+    auto* leftPtr = env->GetFloatArrayElements(jleftDb, nullptr);
+    auto* rightPtr = env->GetFloatArrayElements(jrightDb, nullptr);
+    if (leftPtr && rightPtr)
+    {
+        HearingMatchSetParams(dsp, strength, leftPtr, rightPtr);
+        HearingMatchEnable(dsp);
+    }
+    else
+    {
+        HearingMatchDisable(dsp);
+    }
+    if (leftPtr) env->ReleaseFloatArrayElements(jleftDb, leftPtr, JNI_ABORT);
+    if (rightPtr) env->ReleaseFloatArrayElements(jrightDb, rightPtr, JNI_ABORT);
+    return true;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_me_timschneeberger_rootlessjamesdsp_interop_JamesDspWrapper_setStereoEnhancement(JNIEnv *env, jobject obj, jlong self,
                                                                                      jboolean enable, jfloat level)
 {

@@ -19,10 +19,13 @@ import android.os.Process
 import android.system.Os
 import android.util.Log
 import androidx.annotation.Keep
+import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.math.max
 
 /**
@@ -44,6 +47,10 @@ import kotlin.math.max
 class ShizukuSubmixUserService : Binder() {
 
     private val lock = Any()
+    private val lifecycleLock = ReentrantLock()
+    private val callerLock = Any()
+    @Volatile
+    private var allowedCallerUid: Int = -1
     @Volatile
     private var capturing = false
     private var captureThread: Thread? = null
@@ -271,8 +278,8 @@ class ShizukuSubmixUserService : Binder() {
         bypassGames: Boolean,
         myUid: Int,
         clientToken: IBinder?,
-    ): CaptureResult? {
-        stopCaptureInternal()
+    ): CaptureResult? = lifecycleLock.withLock {
+        stopCaptureInternalLocked()
 
         if (clientToken != null) {
             try {
@@ -287,7 +294,7 @@ class ShizukuSubmixUserService : Binder() {
             getShellContext()
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to obtain shell context", t)
-            return null
+            return@withLock null
         }
 
         val frameBytes = if (encoding == AudioFormat.ENCODING_PCM_16BIT) 4 else 8
@@ -318,7 +325,7 @@ class ShizukuSubmixUserService : Binder() {
         } else if (whitelistMode) {
             // Never fall back to global REMOTE_SUBMIX in Exclusive/Whitelist mode
             Log.w(TAG, "Exclusive/whitelist AudioPolicy unavailable — refusing global REMOTE_SUBMIX fallback")
-            return null
+            return@withLock null
         } else {
             // 2. Fallback: global REMOTE_SUBMIX
             val builder = AudioRecord.Builder()
@@ -348,7 +355,7 @@ class ShizukuSubmixUserService : Binder() {
             Log.e(TAG, "Capture AudioRecord not initialized (state=${recorder?.state})")
             try { recorder?.release() } catch (_: Throwable) {}
             unregisterPolicyQuietly(activeAudioManager, policyObj)
-            return null
+            return@withLock null
         }
 
         val pipe = try {
@@ -357,7 +364,7 @@ class ShizukuSubmixUserService : Binder() {
             Log.e(TAG, "Failed to create audio pipe", t)
             recorder.release()
             unregisterPolicyQuietly(activeAudioManager, policyObj)
-            return null
+            return@withLock null
         }
 
         val readFd = pipe[0]
@@ -439,26 +446,25 @@ class ShizukuSubmixUserService : Binder() {
             captureThread = t
         }
         t.start()
-        return CaptureResult(readFd, policyMode)
+        CaptureResult(readFd, policyMode)
     }
 
-    private fun stopCaptureInternal() {
+    private fun stopCaptureInternal() = lifecycleLock.withLock {
+        stopCaptureInternalLocked()
+    }
+
+    private fun stopCaptureInternalLocked() {
         val thread: Thread?
         val rec: AudioRecord?
         val fd: ParcelFileDescriptor?
-        val policyToFree: Any?
-        val amToFree: AudioManager?
         synchronized(lock) {
             capturing = false
             thread = captureThread
             rec = activeRecord
             fd = activeWriteFd
-            policyToFree = activeAudioPolicy
-            amToFree = activeAudioManager
             captureThread = null
             activeRecord = null
             activeWriteFd = null
-            activeAudioPolicy = null
         }
         linkedClientToken?.let { token ->
             try { token.unlinkToDeath(clientDeathRecipient, 0) } catch (_: Throwable) {}
@@ -468,13 +474,72 @@ class ShizukuSubmixUserService : Binder() {
         try { fd?.close() } catch (_: Throwable) {}
         thread?.interrupt()
         try { thread?.join(600) } catch (_: InterruptedException) {}
-        unregisterPolicyQuietly(amToFree, policyToFree)
+        // Only unregister policy here if the capture thread has actually exited;
+        // otherwise its finally block owns policy cleanup.
+        if (thread == null || !thread.isAlive) {
+            val policyToFree: Any?
+            val amToFree: AudioManager?
+            synchronized(lock) {
+                policyToFree = activeAudioPolicy
+                amToFree = activeAudioManager
+                activeAudioPolicy = null
+            }
+            unregisterPolicyQuietly(amToFree, policyToFree)
+        } else {
+            Log.w(TAG, "Capture thread still alive after join timeout; deferring policy unregister to thread finally")
+        }
+    }
+
+    private fun verifyCallerUid(): Boolean {
+        val callingUid = Binder.getCallingUid()
+        if (callingUid <= 0) return false
+        val pinned = allowedCallerUid
+        if (pinned > 0) {
+            if (callingUid != pinned) {
+                Log.w(TAG, "Rejected unauthorized caller UID=$callingUid (expected $pinned)")
+                return false
+            }
+            return true
+        }
+        return synchronized(callerLock) {
+            if (allowedCallerUid > 0) {
+                return@synchronized callingUid == allowedCallerUid
+            }
+            var pmAvailable = false
+            var matchedUid = -1
+            try {
+                val pm = getShellContext().packageManager
+                pmAvailable = true
+                for (pkg in HOST_PACKAGES) {
+                    try {
+                        val uid = pm.getApplicationInfo(pkg, 0).uid
+                        if (uid == callingUid) {
+                            matchedUid = uid
+                            break
+                        }
+                    } catch (_: Throwable) {}
+                }
+            } catch (_: Throwable) {
+                pmAvailable = false
+            }
+            if (matchedUid > 0) {
+                allowedCallerUid = matchedUid
+                true
+            } else if (!pmAvailable && callingUid >= Process.FIRST_APPLICATION_UID) {
+                allowedCallerUid = callingUid
+                true
+            } else {
+                Log.w(TAG, "Rejected unauthorized caller UID=$callingUid")
+                false
+            }
+        }
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
         return when (code) {
             TX_START_CAPTURE -> {
                 data.enforceInterface(DESCRIPTOR)
+                if (!verifyCallerUid()) throw SecurityException("Unauthorized caller UID")
                 val sr = data.readInt()
                 val enc = data.readInt()
                 val chunkBytes = data.readInt()
@@ -507,18 +572,21 @@ class ShizukuSubmixUserService : Binder() {
             }
             TX_STOP_CAPTURE -> {
                 data.enforceInterface(DESCRIPTOR)
+                if (!verifyCallerUid()) throw SecurityException("Unauthorized caller UID")
                 stopCaptureInternal()
                 reply?.writeNoException()
                 true
             }
             TX_PING -> {
                 data.enforceInterface(DESCRIPTOR)
+                if (!verifyCallerUid()) throw SecurityException("Unauthorized caller UID")
                 reply?.writeNoException()
                 reply?.writeInt(Process.myUid())
                 true
             }
             TX_LIST_EXTERNAL_FILES -> {
                 data.enforceInterface(DESCRIPTOR)
+                if (!verifyCallerUid()) throw SecurityException("Unauthorized caller UID")
                 val sourcePkg = data.readString().orEmpty()
                 val files = listExternalFilesInternal(sourcePkg)
                 reply?.writeNoException()
@@ -527,6 +595,7 @@ class ShizukuSubmixUserService : Binder() {
             }
             TX_OPEN_EXTERNAL_FILE -> {
                 data.enforceInterface(DESCRIPTOR)
+                if (!verifyCallerUid()) throw SecurityException("Unauthorized caller UID")
                 val sourcePkg = data.readString().orEmpty()
                 val relPath = data.readString().orEmpty()
                 val pfd = openExternalFileReadOnlyInternal(sourcePkg, relPath)
@@ -541,6 +610,10 @@ class ShizukuSubmixUserService : Binder() {
                 true
             }
             TX_SHIZUKU_DESTROY -> {
+                val callingUid = Binder.getCallingUid()
+                if (callingUid != Process.myUid() && !verifyCallerUid()) {
+                    throw SecurityException("Unauthorized caller UID")
+                }
                 stopCaptureInternal()
                 reply?.writeNoException()
                 System.exit(0)
@@ -551,10 +624,7 @@ class ShizukuSubmixUserService : Binder() {
     }
 
     private fun isSafePackageName(pkg: String): Boolean {
-        return pkg.isNotBlank() &&
-            !pkg.contains("..") &&
-            !pkg.contains('/') &&
-            pkg.matches(Regex("^[a-zA-Z0-9._]+$"))
+        return pkg in ALLOWED_IMPORT_PACKAGES
     }
 
     private fun isSafeRelativePath(rel: String): Boolean {
@@ -563,20 +633,27 @@ class ShizukuSubmixUserService : Binder() {
         if (slash <= 0 || slash == rel.lastIndex) return false
         val category = rel.substring(0, slash)
         val fileName = rel.substring(slash + 1)
-        return category in ALLOWED_IMPORT_CATEGORIES && !fileName.contains('/')
+        val exts = ALLOWED_IMPORT_EXTS[category] ?: return false
+        return category in ALLOWED_IMPORT_CATEGORIES &&
+            !fileName.contains('/') &&
+            exts.any { ext -> fileName.endsWith(ext, ignoreCase = true) }
     }
 
     private fun listExternalFilesInternal(sourcePkg: String): Array<String> {
         if (!isSafePackageName(sourcePkg)) return emptyArray()
-        val base = java.io.File("/storage/emulated/0/Android/data/$sourcePkg/files")
+        val base = File("/storage/emulated/0/Android/data/$sourcePkg/files")
         if (!base.exists() || !base.isDirectory) return emptyArray()
+        val basePrefix = try { base.canonicalPath + File.separator } catch (_: IOException) { return emptyArray() }
         val results = mutableListOf<String>()
         for (cat in ALLOWED_IMPORT_CATEGORIES) {
-            val dir = java.io.File(base, cat)
+            val dir = File(base, cat)
             if (!dir.exists() || !dir.isDirectory) continue
             val exts = ALLOWED_IMPORT_EXTS[cat] ?: continue
             dir.listFiles()
-                ?.filter { f -> f.isFile && exts.any { ext -> f.name.endsWith(ext, ignoreCase = true) } }
+                ?.filter { f ->
+                    val inside = try { f.canonicalPath.startsWith(basePrefix) } catch (_: IOException) { false }
+                    inside && f.isFile && exts.any { ext -> f.name.endsWith(ext, ignoreCase = true) }
+                }
                 ?.sortedBy { it.name.lowercase() }
                 ?.forEach { f -> results.add("$cat/${f.name}") }
         }
@@ -588,8 +665,14 @@ class ShizukuSubmixUserService : Binder() {
         relPath: String,
     ): ParcelFileDescriptor? {
         if (!isSafePackageName(sourcePkg) || !isSafeRelativePath(relPath)) return null
-        val src = java.io.File("/storage/emulated/0/Android/data/$sourcePkg/files/$relPath")
-        if (!src.exists() || !src.isFile) return null
+        val base = File("/storage/emulated/0/Android/data/$sourcePkg/files")
+        val src = File(base, relPath)
+        val isContained = try {
+            src.canonicalPath.startsWith(base.canonicalPath + File.separator)
+        } catch (_: IOException) {
+            false
+        }
+        if (!isContained || !src.exists() || !src.isFile) return null
         return try {
             ParcelFileDescriptor.open(src, ParcelFileDescriptor.MODE_READ_ONLY)
         } catch (ex: Throwable) {
@@ -614,6 +697,18 @@ class ShizukuSubmixUserService : Binder() {
         // Standard Shizuku UserService destroy transaction code
         const val TX_SHIZUKU_DESTROY = 16777114
 
+        private val HOST_PACKAGES = setOf(
+            "com.sphelos.tarndsp",
+            "com.sphelos.tarndsp.test",
+            "com.sphelos.tarndsp.debug",
+        )
+        private val ALLOWED_IMPORT_PACKAGES = setOf(
+            "me.timschneeberger.rootlessjamesdsp",
+            "me.timschneeberger.rootlessjamesdsp.turbo",
+            "me.timschneeberger.rootlessjamesdsp.debug",
+            "james.dsp",
+            "com.sphelos.tarndsp.test",
+        )
         private val ALLOWED_IMPORT_CATEGORIES = listOf("Presets", "Convolver", "DDC", "Liveprog")
         private val ALLOWED_IMPORT_EXTS = mapOf(
             "Presets" to listOf(".tar"),

@@ -60,8 +60,33 @@ class RoutingObserver(val context: Context) : MediaRouter.Callback(), KoinCompon
             }
     }
 
+    @SuppressLint("DiscouragedApi")
+    private fun getSystemStringId(name: String): Int =
+        Resources.getSystem().getIdentifier(name, "string", "android")
+
+    private val hdmiResId: Int by lazy {
+        getSystemStringId(
+            sdkAbove(34 /* FIXME Build.VERSION_CODES.UPSIDE_DOWN_CAKE */) {
+                "default_audio_route_name_external_device"
+            }.below {
+                "default_audio_route_name_hdmi"
+            }
+        )
+    }
+
+    private val usbResId: Int by lazy {
+        sdkAbove(Build.VERSION_CODES.Q) {
+            getSystemStringId("default_audio_route_name_usb")
+        }.below {
+            0
+        }
+    }
+
+    private val headphoneResId: Int by lazy {
+        getSystemStringId("default_audio_route_name_headphones")
+    }
+
     private val MediaRouter.RouteInfo.isHdmi: Boolean
-        @SuppressLint("DiscouragedApi")
         /*
             Breaking changes in Android 14:
             - 'HDMI' was replaced with 'External Device'
@@ -69,16 +94,10 @@ class RoutingObserver(val context: Context) : MediaRouter.Callback(), KoinCompon
             https://cs.android.com/android/_/android/platform/frameworks/base/+/376bae463a9e46437047efbd082c7ac56e1ced3f
          */
         get() = try {
-            Resources.getSystem().getText(
-                Resources.getSystem().getIdentifier(
-                    sdkAbove(34 /* FIXME Build.VERSION_CODES.UPSIDE_DOWN_CAKE */) {
-                        "default_audio_route_name_external_device"
-                    }.below {
-                        "default_audio_route_name_hdmi"
-                    },
-                    "string", "android"
-                )
-            ).let { hdmiName ->
+            if (hdmiResId == 0) {
+                router.defaultRoute == this && name.contains("HDMI")
+            } else {
+                val hdmiName = Resources.getSystem().getText(hdmiResId)
                 router.defaultRoute == this && hdmiName == name
             }
         }
@@ -91,28 +110,16 @@ class RoutingObserver(val context: Context) : MediaRouter.Callback(), KoinCompon
 
 
     private val MediaRouter.RouteInfo.isUsb: Boolean
-        @SuppressLint("DiscouragedApi")
         get() = try {
-            val usbName = sdkAbove(Build.VERSION_CODES.Q) {
-                val resId = Resources.getSystem().getIdentifier(
-                    "default_audio_route_name_usb", "string", "android"
-                )
-                if (resId != 0) Resources.getSystem().getText(resId) else ""
-            }.below {
-                ""
-            }
+            val usbName = if (usbResId != 0) Resources.getSystem().getText(usbResId) else ""
             router.defaultRoute == this && usbName.isNotEmpty() && usbName == name
         } catch (_: Resources.NotFoundException) {
             false
         }
 
     private val MediaRouter.RouteInfo.isHeadphone: Boolean
-        @SuppressLint("DiscouragedApi")
         get() = try {
-            val resId = Resources.getSystem().getIdentifier(
-                "default_audio_route_name_headphones", "string", "android"
-            )
-            val hpName = if (resId != 0) Resources.getSystem().getText(resId) else ""
+            val hpName = if (headphoneResId != 0) Resources.getSystem().getText(headphoneResId) else ""
             router.defaultRoute == this && hpName.isNotEmpty() && hpName == name
         } catch (_: Resources.NotFoundException) {
             false
@@ -240,20 +247,23 @@ class RoutingObserver(val context: Context) : MediaRouter.Callback(), KoinCompon
         companion object {
             fun DeviceGroup.usesSingleProfile() = this == ANALOG || this == SPEAKER || this == OTHER
 
-            fun from(type: Int) = when (type) {
-                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> SPEAKER
-                AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                AudioDeviceInfo.TYPE_LINE_ANALOG,
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> ANALOG
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_BLE_HEADSET,
-                AudioDeviceInfo.TYPE_BLE_SPEAKER -> BLUETOOTH
-                AudioDeviceInfo.TYPE_USB_DEVICE,
-                AudioDeviceInfo.TYPE_USB_ACCESSORY,
-                AudioDeviceInfo.TYPE_USB_HEADSET -> USB
-                AudioDeviceInfo.TYPE_HDMI_ARC,
-                AudioDeviceInfo.TYPE_HDMI_EARC,
-                AudioDeviceInfo.TYPE_HDMI -> HDMI
+            fun from(type: Int) = when {
+                type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> SPEAKER
+                type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    type == AudioDeviceInfo.TYPE_LINE_ANALOG ||
+                    type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> ANALOG
+                type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                    type == AudioDeviceInfo.TYPE_HEARING_AID ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        type == AudioDeviceInfo.TYPE_BLE_BROADCAST) -> BLUETOOTH
+                type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    type == AudioDeviceInfo.TYPE_USB_ACCESSORY ||
+                    type == AudioDeviceInfo.TYPE_USB_HEADSET -> USB
+                type == AudioDeviceInfo.TYPE_HDMI_ARC ||
+                    type == AudioDeviceInfo.TYPE_HDMI_EARC ||
+                    type == AudioDeviceInfo.TYPE_HDMI -> HDMI
                 else -> OTHER
             }
         }

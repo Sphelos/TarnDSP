@@ -10,7 +10,6 @@ import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.buildNotificationChannel
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.buildNotificationChannelGroup
-import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 
 /**
  * Class to manage the basic information of all the notifications used in the app.
@@ -31,6 +30,8 @@ object Notifications {
     const val CHANNEL_EAR_SAFETY = "ear_safety_alerts"
     const val ID_EAR_SAFETY_DOSE = 5
     const val ID_EAR_SAFETY_BREAK = 6
+    const val CHANNEL_STABILITY_TUNER = "stability_tuner_results"
+    const val ID_STABILITY_TUNER = 7
 
     /**
      * Notification channel and ids used by the backup/restore system.
@@ -97,31 +98,36 @@ object Notifications {
             )
         )
 
-        if(isRootless()) {
-            notificationService.createNotificationChannelsCompat(
-                listOf(
-                    buildNotificationChannel(CHANNEL_SERVICE_SESSION_LOSS, IMPORTANCE_HIGH) {
-                        setName(context.getString(R.string.notification_channel_session_loss_alert))
-                        setGroup(GROUP_SERVICE)
-                    },
-                    buildNotificationChannel(CHANNEL_SERVICE_APP_COMPAT, IMPORTANCE_HIGH) {
-                        setName(context.getString(R.string.notification_channel_app_compat_alert))
-                        setGroup(GROUP_SERVICE)
-                    },
-                    buildNotificationChannel(CHANNEL_SERVICE_STARTUP, IMPORTANCE_DEFAULT) {
-                        setName(context.getString(R.string.notification_channel_permission_prompt))
-                        setGroup(GROUP_SERVICE)
-                        setVibrationEnabled(false)
-                    },
-                    buildNotificationChannel(CHANNEL_EAR_SAFETY, IMPORTANCE_LOW) {
-                        setName(context.getString(R.string.notification_channel_ear_safety))
-                        setGroup(GROUP_SERVICE)
-                        setShowBadge(false)
-                        setVibrationEnabled(false)
-                        setSound(null, null)
-                    },
-                )
+        notificationService.createNotificationChannelsCompat(
+            listOf(
+                buildNotificationChannel(CHANNEL_SERVICE_SESSION_LOSS, IMPORTANCE_HIGH) {
+                    setName(context.getString(R.string.notification_channel_session_loss_alert))
+                    setGroup(GROUP_SERVICE)
+                },
+                buildNotificationChannel(CHANNEL_SERVICE_APP_COMPAT, IMPORTANCE_HIGH) {
+                    setName(context.getString(R.string.notification_channel_app_compat_alert))
+                    setGroup(GROUP_SERVICE)
+                },
+                buildNotificationChannel(CHANNEL_SERVICE_STARTUP, IMPORTANCE_DEFAULT) {
+                    setName(context.getString(R.string.notification_channel_permission_prompt))
+                    setGroup(GROUP_SERVICE)
+                    setVibrationEnabled(false)
+                },
+                buildNotificationChannel(CHANNEL_EAR_SAFETY, IMPORTANCE_LOW) {
+                    setName(context.getString(R.string.notification_channel_ear_safety))
+                    setGroup(GROUP_SERVICE)
+                    setShowBadge(false)
+                    setVibrationEnabled(false)
+                    setSound(null, null)
+                },
+                buildNotificationChannel(CHANNEL_STABILITY_TUNER, IMPORTANCE_LOW) {
+                    setName(context.getString(R.string.notification_channel_stability_tuner))
+                    setGroup(GROUP_SERVICE)
+                    setShowBadge(false)
+                    setVibrationEnabled(false)
+                    setSound(null, null)
+                },
             )
-        }
+        )
     }
 }
