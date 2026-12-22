@@ -65,7 +65,8 @@ object Cache {
         return Uri.Builder()
             .scheme("content")
             .authority(authority)
-            .encodedPath(file.path.drop(context.cacheDir.path.length))
+            .appendPath(RELEASE_DIR)
+            .appendPath(file.name)
             .build()
     }
 

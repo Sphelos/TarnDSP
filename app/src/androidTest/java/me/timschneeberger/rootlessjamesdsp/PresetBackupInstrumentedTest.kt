@@ -399,4 +399,26 @@ class PresetBackupInstrumentedTest : KoinComponent {
             }
         }
     }
+
+    @Test
+    fun releaseCacheUriResolvesThroughContentProvider() {
+        val fileName = "TarnDSP-test-update.apk"
+        val releaseFile = me.timschneeberger.rootlessjamesdsp.utils.storage.Cache.getReleaseFile(ctx, fileName)
+        try {
+            val payload = "PK\u0003\u0004tarndsp-test-apk".toByteArray()
+            releaseFile.writeBytes(payload)
+
+            val uri = me.timschneeberger.rootlessjamesdsp.utils.storage.Cache.getReleaseUri(ctx, fileName)
+            assertEquals("content", uri.scheme)
+            assertEquals("releases", uri.pathSegments.firstOrNull())
+            assertEquals(fileName, uri.pathSegments.lastOrNull())
+
+            ctx.contentResolver.openInputStream(uri).use { stream ->
+                org.junit.Assert.assertNotNull("ContentProvider failed to open release APK URI: $uri", stream)
+                assertTrue(payload.contentEquals(stream!!.readBytes()))
+            }
+        } finally {
+            releaseFile.delete()
+        }
+    }
 }
