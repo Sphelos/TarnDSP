@@ -51,7 +51,6 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions.hasRecordPermission
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import me.timschneeberger.rootlessjamesdsp.utils.sdkAbove
-import me.timschneeberger.rootlessjamesdsp.view.Card
 import org.koin.android.ext.android.inject
 import rikka.shizuku.Shizuku
 import timber.log.Timber
@@ -68,6 +67,7 @@ class OnboardingFragment : Fragment() {
         PAGE_METHOD_SELECT          to R.id.onboarding_page3,
         PAGE_ADB_SETUP              to R.id.onboarding_page4,
         PAGE_RUNTIME_PERMISSIONS    to R.id.onboarding_page5,
+        PAGE_PRIVACY                to R.id.onboarding_page_privacy,
         PAGE_READY                  to R.id.onboarding_page6,
     )
 
@@ -150,6 +150,7 @@ class OnboardingFragment : Fragment() {
         setupWelcomeFontChips()
         setupHyperOsMiSoundChip()
         setupExperienceModeCards()
+        setupPrivacyPage()
         updateStepIndicator(currentPage)
 
         bundle?.getString("selectedSetupMethod")?.let { savedName ->
@@ -160,6 +161,7 @@ class OnboardingFragment : Fragment() {
 
         if(redoAdbSetup) {
             pageMap.remove(PAGE_RUNTIME_PERMISSIONS)
+            pageMap.remove(PAGE_PRIVACY)
             pageMap.remove(PAGE_READY)
             goToPage(PAGE_METHOD_SELECT)
         }
@@ -376,29 +378,9 @@ class OnboardingFragment : Fragment() {
             if(!SdkCheck.isTiramisu) {
                 pageBinding.findViewById<View>(R.id.onboarding_notification_permission).visibility = View.GONE
             }
-            val privacyDeviceCard = pageBinding.findViewById<Card>(R.id.privacy_device_card)
-            val crashEnabled = prefsApp.get<Boolean>(R.string.key_share_crash_reports)
-            privacyDeviceCard.apply {
-                isVisible = crashEnabled
-                checkboxIsChecked = crashEnabled && prefsApp.get<Boolean>(R.string.key_crash_report_include_device)
-                setOnCheckChangedListener { checked ->
-                    prefsApp.set(R.string.key_crash_report_include_device, checked)
-                }
-            }
-            pageBinding.findViewById<Card>(R.id.privacy_card).apply {
-                isVisible = true
-                checkboxIsChecked = crashEnabled
-                setOnCheckChangedListener { checked ->
-                    Timber.d("Should share crash reports? $checked")
-                    prefsApp.set(R.string.key_share_crash_reports, checked)
-                    prefsVar.set(R.string.key_crash_report_prompt_shown, true)
-                    privacyDeviceCard.isVisible = checked
-                    if (!checked) {
-                        privacyDeviceCard.checkboxIsChecked = false
-                        prefsApp.set(R.string.key_crash_report_include_device, false)
-                    }
-                }
-            }
+        }
+        else if(number == PAGE_PRIVACY) {
+            setupPrivacyPage()
             prefsVar.set(R.string.key_crash_report_prompt_shown, true)
         }
 
@@ -630,6 +612,47 @@ class OnboardingFragment : Fragment() {
         }
         surface.welcomeRandomizeTextureCard.setOnClickListener { surface.welcomeRandomizeTextureSwitch.toggle() }
         UiMotion.attachPressScale(surface.welcomeRandomizeTextureCard)
+    }
+
+    private fun setupPrivacyPage() {
+        val privacy = binding.privacyPage
+
+        privacy.privacyCounterSwitch.setOnCheckedChangeListener(null)
+        privacy.privacyCounterSwitch.isChecked = prefsApp.get<Boolean>(R.string.key_anonymous_install_counter)
+        privacy.privacyCounterSwitch.setOnCheckedChangeListener { _, checked ->
+            if (prefsApp.get<Boolean>(R.string.key_anonymous_install_counter) != checked) {
+                prefsApp.set(R.string.key_anonymous_install_counter, checked)
+            }
+        }
+        privacy.privacyCounterCard.setOnClickListener { privacy.privacyCounterSwitch.toggle() }
+        UiMotion.attachPressScale(privacy.privacyCounterCard)
+
+        val crashEnabled = prefsApp.get<Boolean>(R.string.key_share_crash_reports)
+        privacy.privacyDeviceCard.isVisible = crashEnabled
+        privacy.privacyDeviceSwitch.setOnCheckedChangeListener(null)
+        privacy.privacyDeviceSwitch.isChecked = crashEnabled && prefsApp.get<Boolean>(R.string.key_crash_report_include_device)
+        privacy.privacyDeviceSwitch.setOnCheckedChangeListener { _, checked ->
+            if (prefsApp.get<Boolean>(R.string.key_crash_report_include_device) != checked) {
+                prefsApp.set(R.string.key_crash_report_include_device, checked)
+            }
+        }
+        privacy.privacyDeviceCard.setOnClickListener { privacy.privacyDeviceSwitch.toggle() }
+        UiMotion.attachPressScale(privacy.privacyDeviceCard)
+
+        privacy.privacyCrashSwitch.setOnCheckedChangeListener(null)
+        privacy.privacyCrashSwitch.isChecked = crashEnabled
+        privacy.privacyCrashSwitch.setOnCheckedChangeListener { _, checked ->
+            Timber.d("Should share crash reports? $checked")
+            prefsApp.set(R.string.key_share_crash_reports, checked)
+            prefsVar.set(R.string.key_crash_report_prompt_shown, true)
+            privacy.privacyDeviceCard.isVisible = checked
+            if (!checked) {
+                privacy.privacyDeviceSwitch.isChecked = false
+                prefsApp.set(R.string.key_crash_report_include_device, false)
+            }
+        }
+        privacy.privacyCrashCard.setOnClickListener { privacy.privacyCrashSwitch.toggle() }
+        UiMotion.attachPressScale(privacy.privacyCrashCard)
     }
 
     private fun setupExperienceModeCards() {
@@ -920,6 +943,7 @@ class OnboardingFragment : Fragment() {
         const val PAGE_METHOD_SELECT = 5
         const val PAGE_ADB_SETUP = 6
         const val PAGE_RUNTIME_PERMISSIONS = 7
-        const val PAGE_READY = 8
+        const val PAGE_PRIVACY = 8
+        const val PAGE_READY = 9
     }
 }

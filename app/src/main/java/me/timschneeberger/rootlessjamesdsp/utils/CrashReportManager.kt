@@ -41,6 +41,16 @@ object CrashReportManager {
     private const val MAX_TRACE_CHARS = 11_000
     private const val CLIENT_HEADER_VALUE = "tarndsp-v1"
     private const val POW_ZERO_BYTES = 2 // 16 leading zero bits
+    const val DEFAULT_WORKER_BASE_URL = "https://tarndsp-crash.sphelos.workers.dev"
+
+    fun workerBaseUrl(crashReportUrl: String = BuildConfig.CRASH_REPORT_URL): String {
+        val normalized = crashReportUrl.trim().trimEnd('/')
+        return if (normalized.startsWith("https://") && normalized.endsWith("/v1/crash")) {
+            normalized.removeSuffix("/v1/crash")
+        } else {
+            DEFAULT_WORKER_BASE_URL
+        }
+    }
 
     private val EMAIL_RE = Regex("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
     private val BT_MAC_RE = Regex("\\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\\b")

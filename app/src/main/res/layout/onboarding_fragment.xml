@@ -101,6 +101,20 @@
     </FrameLayout>
 
     <FrameLayout
+        android:id="@+id/onboarding_page_privacy"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/controls_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+        <include
+            android:id="@+id/privacy_page"
+            layout="@layout/onboarding_page_privacy" />
+    </FrameLayout>
+
+    <FrameLayout
         android:id="@+id/onboarding_page6"
         android:layout_width="0dp"
         android:layout_height="0dp"

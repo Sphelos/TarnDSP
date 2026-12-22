@@ -64,6 +64,7 @@ import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.AnonymousCounterManager
 import me.timschneeberger.rootlessjamesdsp.utils.CrashReportManager
 import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
 import me.timschneeberger.rootlessjamesdsp.utils.Result
@@ -1030,6 +1031,10 @@ class MainActivity : BaseActivity() {
         if(isRootless())
             binding.powerToggle.isToggled = processorService != null
         updateTopCapsuleTelemetry()
+
+        if (!prefsVar.get<Boolean>(R.string.key_first_boot)) {
+            AnonymousCounterManager.maybePingToday(this, prefsApp, prefsVar)
+        }
     }
 
     private fun showAndroid15Alert() {

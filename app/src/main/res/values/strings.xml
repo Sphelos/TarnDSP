@@ -327,6 +327,14 @@
     <string name="onboarding_perm_diag_caption">Off by default. When enabled, sends only the crash trace so bugs can be fixed faster. No ads, no analytics, and no personal data.</string>
     <string name="onboarding_perm_diag_device">Include device &amp; setup details</string>
     <string name="onboarding_perm_diag_device_caption">Off by default. Optionally adds phone model, Android version, audio mode, and active DSP switches to crash reports.</string>
+    <string name="onboarding_privacy_title">Privacy &amp; diagnostics</string>
+    <string name="onboarding_privacy_caption">No ads and no tracking IDs. Choose what TarnDSP is allowed to share.</string>
+    <string name="onboarding_privacy_badge_on">DEFAULT ON</string>
+    <string name="onboarding_privacy_badge_off">OPT-IN</string>
+    <string name="onboarding_privacy_counter_body">Sends only the app version once a day (zero device IDs or personal data) so I know how many people use TarnDSP.</string>
+    <string name="onboarding_privacy_crash_body">Off by default. Sends only the crash trace when something breaks so bugs get fixed faster.</string>
+    <string name="onboarding_privacy_device_body">Adds phone model, Android version, audio mode, and active DSP switches to crash reports.</string>
+    <string name="onboarding_privacy_footnote">You can change these choices anytime in Settings → Misc → Privacy.</string>
     <string name="onboarding_finish_header">TarnDSP is ready</string>
     <string name="onboarding_finish_caption">Plug in your headphones, press play, and make the sound yours.</string>
     <string name="onboarding_finish_tip_dock_title">Frosted dock &amp; More menu</string>
@@ -471,6 +479,9 @@
     <string name="privacy_crash_preview">Preview sample report</string>
     <string name="privacy_crash_preview_summary">See the exact JSON data that would be sent if a crash happens</string>
     <string name="privacy_crash_preview_title">Sample crash report</string>
+    <string name="privacy_anonymous_install_counter">Anonymous daily install count</string>
+    <string name="privacy_anonymous_install_counter_on">Sends only the app version once a day (zero device IDs or personal data) so I know how many people use TarnDSP.</string>
+    <string name="privacy_anonymous_install_counter_off">Off — no daily count is sent</string>
     <string name="crash_prompt_title">Help fix crashes?</string>
     <string name="crash_prompt_body">TarnDSP can optionally send anonymous crash reports when something breaks. Everything is off by default, contains no personal data, and can be changed anytime in Settings → Misc.</string>
     <string name="crash_prompt_save">Save choice</string>

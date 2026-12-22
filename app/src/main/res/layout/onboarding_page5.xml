@@ -56,30 +56,6 @@
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
             <me.timschneeberger.rootlessjamesdsp.view.Card
-                android:id="@+id/privacy_card"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                app:bodyText="@string/onboarding_perm_diag_caption"
-                app:checkboxVisible="true"
-                app:iconCentered="true"
-                app:iconSrc="@drawable/ic_twotone_privacy_tip_24dp"
-                app:iconTint="?attr/colorPrimary"
-                app:titleText="@string/onboarding_perm_diag" />
-
-            <me.timschneeberger.rootlessjamesdsp.view.Card
-                android:id="@+id/privacy_device_card"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                app:bodyText="@string/onboarding_perm_diag_device_caption"
-                app:checkboxVisible="true"
-                app:iconCentered="true"
-                app:iconSrc="@drawable/ic_twotone_info_24dp"
-                app:iconTint="?attr/colorPrimary"
-                app:titleText="@string/onboarding_perm_diag_device" />
-
-            <me.timschneeberger.rootlessjamesdsp.view.Card
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"

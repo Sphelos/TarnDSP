@@ -5,14 +5,23 @@ import worker from "./src/index.js";
 class MockKV {
   constructor() {
     this.map = new Map();
+    this.options = new Map();
   }
   async get(key, type) {
     const val = this.map.get(key);
     if (val === undefined) return null;
     return type === "json" ? JSON.parse(val) : val;
   }
-  async put(key, value) {
+  async put(key, value, opts) {
     this.map.set(key, String(value));
+    if (opts) this.options.set(key, opts);
+  }
+  async list({ prefix = "" } = {}) {
+    const keys = [];
+    for (const name of this.map.keys()) {
+      if (name.startsWith(prefix)) keys.push({ name });
+    }
+    return { keys, list_complete: true };
   }
 }
 
@@ -214,4 +223,88 @@ assert.ok(!group.samples[0].exception.includes("user@example.com"));
 assert.ok(group.samples[0].exception.includes("<redacted-email>"));
 assert.ok(!group.samples[0].exception.includes("203.0.113.9"));
 
-console.log("ALL CRASH + FEEDBACK SECURITY, STORAGE, SCRUBBING, RATE-LIMIT, AND ADMIN TESTS PASSED!");
+// Zero-ID anonymous daily ping route locks, strict validation, rate limit, and admin stats.
+assert.equal((await call("/v1/ping", "GET"))[0], 405);
+assert.equal((await call("/v1/admin/stats", "POST", "{}"))[0], 405);
+assert.equal((await call("/v1/admin/stats"))[0], 401);
+assert.equal((await call("/v1/admin/stats", "GET", null, { Authorization: "Bearer wrong" }))[0], 401);
+
+const pingJsonHeaders = (ip) => ({ "Content-Type": "application/json", "CF-Connecting-IP": ip });
+assert.equal((await call("/v1/ping", "POST", JSON.stringify({ v: "0.7.0" }), { "Content-Type": "text/plain" }))[0], 415);
+assert.equal((await call("/v1/ping", "POST", "A".repeat(300), pingJsonHeaders("203.0.113.50")))[0], 413);
+assert.equal((await call("/v1/ping", "POST", "{bad json", pingJsonHeaders("203.0.113.50")))[0], 400);
+assert.equal((await call("/v1/ping", "POST", JSON.stringify({}), pingJsonHeaders("203.0.113.50")))[0], 400);
+assert.equal((await call("/v1/ping", "POST", JSON.stringify({ v: "0.7.0", id: "abc" }), pingJsonHeaders("203.0.113.50")))[0], 400);
+assert.equal((await call("/v1/ping", "POST", JSON.stringify({ v: "0.7.0-bad space" }), pingJsonHeaders("203.0.113.50")))[0], 400);
+assert.equal((await call("/v1/ping", "POST", JSON.stringify({ v: "../secret" }), pingJsonHeaders("203.0.113.50")))[0], 400);
+assert.equal((await call("/v1/ping", "POST", JSON.stringify({ v: 123 }), pingJsonHeaders("203.0.113.50")))[0], 400);
+
+// Streamed oversized ping without Content-Length is aborted at MAX_PING_BODY_BYTES + 1 with 413.
+const bigPingReq = new Request("https://example.workers.dev/v1/ping", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.50" },
+  body: new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(300).fill(65));
+      controller.close();
+    },
+  }),
+  duplex: "half",
+});
+assert.equal((await worker.fetch(bigPingReq, env)).status, 413);
+
+// Valid pings return 204 with security headers and increment daily + version counters only (zero IP/ID stored).
+const pingRes1 = await worker.fetch(new Request("https://example.workers.dev/v1/ping", {
+  method: "POST",
+  headers: pingJsonHeaders("203.0.113.51"),
+  body: JSON.stringify({ v: "0.7.0" }),
+}), env);
+assert.equal(pingRes1.status, 204);
+assert.equal(pingRes1.headers.get("X-Content-Type-Options"), "nosniff");
+assert.equal(pingRes1.headers.get("Cache-Control"), "no-store");
+
+const pingRes2 = await worker.fetch(new Request("https://example.workers.dev/v1/ping", {
+  method: "POST",
+  headers: pingJsonHeaders("203.0.113.52"),
+  body: JSON.stringify({ v: "0.7.0-beta.1" }),
+}), env);
+assert.equal(pingRes2.status, 204);
+
+const pingRes3 = await worker.fetch(new Request("https://example.workers.dev/v1/ping", {
+  method: "POST",
+  headers: pingJsonHeaders("203.0.113.53"),
+  body: JSON.stringify({ v: "0.7.0" }),
+}), env);
+assert.equal(pingRes3.status, 204);
+
+// Daily counter key uses a 90-day TTL and zero raw IPs appear anywhere in KV.
+const todayUtc = new Date().toISOString().slice(0, 10);
+assert.equal(env.CRASH_KV.options.get(`stats:dau:${todayUtc}`)?.expirationTtl, 90 * 24 * 3600);
+for (const [k, v] of env.CRASH_KV.map.entries()) {
+  if (k.startsWith("stats:")) {
+    assert.ok(!k.includes("203.0.113.51") && !v.includes("203.0.113.51"));
+    assert.ok(/^\d+$/.test(v));
+  }
+}
+
+// Per-IP hashed rate limit also guards /v1/ping (5/hr max).
+for (let i = 0; i < 6; i++) {
+  const res = await worker.fetch(new Request("https://example.workers.dev/v1/ping", {
+    method: "POST",
+    headers: pingJsonHeaders("203.0.113.59"),
+    body: JSON.stringify({ v: "0.7.0" }),
+  }), env);
+  assert.equal(res.status, i < 5 ? 204 : 429);
+}
+
+// Authenticated GET /v1/admin/stats returns 30-day DAU and per-version totals.
+const [statsStatus, statsResult] = await call("/v1/admin/stats", "GET", null, {
+  Authorization: "Bearer test-secret-token-256bit",
+});
+assert.equal(statsStatus, 200);
+assert.equal(Object.keys(statsResult.dau).length, 30);
+assert.equal(statsResult.dau[todayUtc], 8);
+assert.equal(statsResult.versions["0.7.0"], 7);
+assert.equal(statsResult.versions["0.7.0-beta.1"], 1);
+
+console.log("ALL CRASH + FEEDBACK + PING SECURITY, STORAGE, SCRUBBING, RATE-LIMIT, AND ADMIN TESTS PASSED!");

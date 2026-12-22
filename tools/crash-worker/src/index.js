@@ -2,16 +2,17 @@
  * TarnDSP Hardened Crash Collector — Cloudflare Worker (Zero Inbound Home Ports!)
  *
  * Security & anti-abuse layers (all enforced at the Cloudflare edge):
- *  1. Strict route/method lock: POST /v1/crash, POST /v1/feedback, GET /healthz, admin reads (auth)
- *  2. Hard 24 KB payload limit (header + byte-length check before JSON parsing)
- *  3. Client header + 16-bit SHA-256 Proof-of-Work + ±15 min timestamp replay window
- *  4. Per-IP rate limiting (5/hr, burst 3) + Global daily ingestion cap (200/day)
+ *  1. Strict route/method lock: POST /v1/crash, POST /v1/feedback, POST /v1/ping, GET /healthz, admin reads (auth)
+ *  2. Hard payload limits (24 KB crash/feedback, 256 B ping; header + byte-length check before JSON parsing)
+ *  3. Client header + 16-bit SHA-256 Proof-of-Work + ±15 min timestamp replay window (crash/feedback)
+ *  4. Per-IP hashed rate limiting (5/hr) + Global daily ingestion cap (200/day crash/feedback)
  *  5. Strict JSON schema whitelist + server-side PII scrubbing (emails, IPs, paths, tokens)
- *  6. Bounded KV storage: normalized crash grouping (max 100 groups, 5 samples/group)
- *  7. Constant-time Bearer token auth on GET /v1/admin/groups for hpdevkev outbound pulls
+ *  6. Bounded KV storage: normalized crash grouping (max 100 groups, 5 samples/group) + 90-day daily ping counts
+ *  7. Constant-time Bearer token auth on GET /v1/admin/* for hpdevkev outbound pulls
  */
 
 const MAX_BODY_BYTES = 24 * 1024;
+const MAX_PING_BODY_BYTES = 256;
 const POW_ZERO_BITS = 16;
 const MIN_POW_ZERO_BITS = 12;
 const MAX_POW_ZERO_BITS = 24;
@@ -22,6 +23,10 @@ const MAX_GROUPS = 100;
 const MAX_SAMPLES_PER_GROUP = 5;
 const MAX_SUMMARY_KEYS = 20;
 const MAX_FEEDBACK_ITEMS = 200;
+const STATS_DAU_DAYS = 30;
+const STATS_DAU_TTL_SECS = 90 * 24 * 3600;
+const MAX_VERSION_KEYS = 500;
+const PING_VERSION_RE = /^[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}(?:-[a-zA-Z0-9.]{1,16})?$/;
 const EXPECTED_CLIENT = "tarndsp-v1";
 
 const ALLOWED_TOP_KEYS = new Set([
@@ -79,6 +84,151 @@ function jsonResponse(obj, status = 200) {
       "Cache-Control": "no-store",
     },
   });
+}
+
+function noContentResponse() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function isAuthorizedAdmin(request, env) {
+  const expectedToken = env.ADMIN_TOKEN || "";
+  const auth = request.headers.get("Authorization") || "";
+  const provided = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  return Boolean(expectedToken && timingSafeEqualStr(provided, expectedToken));
+}
+
+function utcDateDaysAgo(daysAgo) {
+  const d = new Date();
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() - daysAgo);
+  return d.toISOString().slice(0, 10);
+}
+
+async function handlePing(request, env) {
+  if (request.method.toUpperCase() !== "POST") {
+    return jsonResponse({ error: "method not allowed" }, 405);
+  }
+
+  const ctype = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (ctype !== "application/json") {
+    return jsonResponse({ error: "json required" }, 415);
+  }
+
+  const clHeader = request.headers.get("Content-Length");
+  if (clHeader !== null) {
+    const cl = Number.parseInt(clHeader, 10);
+    if (!Number.isFinite(cl) || cl <= 0 || cl > MAX_PING_BODY_BYTES) {
+      return jsonResponse({ error: "payload too large" }, 413);
+    }
+  }
+
+  const rawBytes = await readBodyBounded(request, MAX_PING_BODY_BYTES);
+  if (rawBytes === null || rawBytes.length === 0 || rawBytes.length > MAX_PING_BODY_BYTES) {
+    return jsonResponse({ error: "payload too large" }, 413);
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(rawBytes));
+  } catch {
+    return jsonResponse({ error: "malformed json" }, 400);
+  }
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return jsonResponse({ error: "json object required" }, 400);
+  }
+  const keys = Object.keys(payload);
+  if (keys.length !== 1 || keys[0] !== "v") {
+    return jsonResponse({ error: "invalid payload fields" }, 400);
+  }
+  if (typeof payload.v !== "string" || !PING_VERSION_RE.test(payload.v)) {
+    return jsonResponse({ error: "invalid version" }, 400);
+  }
+
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const dayKey = `daily:${todayUtc}`;
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipHash = toHex(await sha256Bytes(`ip:${clientIp}:${dayKey}`)).slice(0, 16);
+  const hourSlot = Math.floor(Date.now() / 3600000);
+  const ipKey = `rl:${ipHash}:${hourSlot}`;
+  const ipCount = Number.parseInt((await env.CRASH_KV.get(ipKey)) || "0", 10);
+  if (ipCount >= IP_LIMIT_PER_HOUR) {
+    return jsonResponse({ error: "rate limit exceeded" }, 429);
+  }
+
+  const dauKey = `stats:dau:${todayUtc}`;
+  const verKey = `stats:ver:${payload.v}`;
+  const [dauRaw, verRaw] = await Promise.all([
+    env.CRASH_KV.get(dauKey),
+    env.CRASH_KV.get(verKey),
+  ]);
+  const dauCount = Number.parseInt(dauRaw || "0", 10) || 0;
+  const verCount = Number.parseInt(verRaw || "0", 10) || 0;
+
+  await Promise.all([
+    env.CRASH_KV.put(ipKey, String(ipCount + 1), { expirationTtl: 3600 }),
+    env.CRASH_KV.put(dauKey, String(dauCount + 1), { expirationTtl: STATS_DAU_TTL_SECS }),
+    env.CRASH_KV.put(verKey, String(verCount + 1)),
+  ]);
+  return noContentResponse();
+}
+
+async function handleAdminStats(request, env) {
+  if (request.method.toUpperCase() !== "GET") {
+    return jsonResponse({ error: "method not allowed" }, 405);
+  }
+  if (!isAuthorizedAdmin(request, env)) {
+    return jsonResponse({ error: "unauthorized" }, 401);
+  }
+
+  const dates = [];
+  for (let i = STATS_DAU_DAYS - 1; i >= 0; i--) {
+    dates.push(utcDateDaysAgo(i));
+  }
+  const dauValues = await Promise.all(
+    dates.map((date) => env.CRASH_KV.get(`stats:dau:${date}`))
+  );
+  const dau = {};
+  for (let i = 0; i < dates.length; i++) {
+    dau[dates[i]] = Number.parseInt(dauValues[i] || "0", 10) || 0;
+  }
+
+  const versionKeys = [];
+  if (typeof env.CRASH_KV.list === "function") {
+    let cursor;
+    do {
+      const page = await env.CRASH_KV.list(
+        cursor ? { prefix: "stats:ver:", cursor } : { prefix: "stats:ver:" }
+      );
+      for (const entry of page.keys || []) {
+        if (entry && typeof entry.name === "string") {
+          versionKeys.push(entry.name);
+          if (versionKeys.length >= MAX_VERSION_KEYS) break;
+        }
+      }
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor && versionKeys.length < MAX_VERSION_KEYS);
+  }
+  versionKeys.sort();
+
+  const verValues = await Promise.all(versionKeys.map((key) => env.CRASH_KV.get(key)));
+  const versions = {};
+  for (let i = 0; i < versionKeys.length; i++) {
+    const version = versionKeys[i].slice("stats:ver:".length);
+    versions[version] = Number.parseInt(verValues[i] || "0", 10) || 0;
+  }
+
+  return jsonResponse({
+    generatedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    dau,
+    versions,
+  }, 200);
 }
 
 function scrubText(text, maxLen) {
@@ -408,10 +558,7 @@ export default {
 
     // Authenticated admin endpoint for hpdevkev outbound crash pulls
     if (method === "GET" && path === "/v1/admin/groups") {
-      const expectedToken = env.ADMIN_TOKEN || "";
-      const auth = request.headers.get("Authorization") || "";
-      const provided = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-      if (!expectedToken || !timingSafeEqualStr(provided, expectedToken)) {
+      if (!isAuthorizedAdmin(request, env)) {
         return jsonResponse({ error: "unauthorized" }, 401);
       }
       const rawGroups = (await env.CRASH_KV.get("groups:v1", "json")) || {};
@@ -419,14 +566,19 @@ export default {
     }
 
     if (method === "GET" && path === "/v1/admin/feedback") {
-      const expectedToken = env.ADMIN_TOKEN || "";
-      const auth = request.headers.get("Authorization") || "";
-      const provided = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-      if (!expectedToken || !timingSafeEqualStr(provided, expectedToken)) {
+      if (!isAuthorizedAdmin(request, env)) {
         return jsonResponse({ error: "unauthorized" }, 401);
       }
       const feedback = (await env.CRASH_KV.get("feedback_index", "json")) || [];
       return jsonResponse({ feedback: Array.isArray(feedback) ? feedback : [] }, 200);
+    }
+
+    if (path === "/v1/admin/stats") {
+      return handleAdminStats(request, env);
+    }
+
+    if (path === "/v1/ping") {
+      return handlePing(request, env);
     }
 
     if (path === "/v1/feedback") {

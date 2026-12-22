@@ -37,7 +37,6 @@ object FeedbackManager {
     private const val MAX_BODY_BYTES = 24 * 1024
     private const val CLIENT_HEADER_VALUE = "tarndsp-v1"
     private const val POW_ZERO_BYTES = 2
-    private const val FALLBACK_ENDPOINT = "https://tarndsp-crash.sphelos.workers.dev/v1/feedback"
 
     private val categories by lazy {
         listOf(
@@ -232,13 +231,7 @@ object FeedbackManager {
             .show()
     }
 
-    private fun endpoint(): String {
-        val crashEndpoint = BuildConfig.CRASH_REPORT_URL.trim().trimEnd('/')
-        if (crashEndpoint.startsWith("https://") && crashEndpoint.endsWith("/v1/crash")) {
-            return crashEndpoint.removeSuffix("/v1/crash") + "/v1/feedback"
-        }
-        return FALLBACK_ENDPOINT
-    }
+    private fun endpoint(): String = "${CrashReportManager.workerBaseUrl()}/v1/feedback"
 
     private fun makePayload(
         context: Context,
