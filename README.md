@@ -110,7 +110,7 @@ Matte mineral palettes (including the new **Harbour & Lotus** day/night theme), 
 
 | | Normal Mode (MediaProjection) | Shizuku Submix (`TEST`) |
 |---|---|---|
-| **Setup** | No root or Shizuku needed | Requires Shizuku running |
+| **Setup** | No root needed — one-time permission grant via Shizuku or ADB/WebADB (survives reboots) | No root needed — requires Shizuku actively running (restart Shizuku after reboot) |
 | **Works with** | YouTube, YT Music, Apple Music, Poweramp, Deezer, Twitch, and patched apps *(stock Spotify, Chrome & other capture-blocked apps need patching or Submix)* | Unpatched Play Store Spotify, Chrome & capture-blocked apps |
 | **Screen Share prompt / icon** | Yes *(Android 15+: enable "Disable screen share protection" in Dev Options if needed)* | None — no prompt and no status-bar casting icon |
 | **Volume, routing & calls** | Standard | Hardware volume, BT/USB/speaker/LE Audio switching, blocklist & calls work normally; falls back to Normal Mode after reboot |
