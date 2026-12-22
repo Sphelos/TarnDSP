@@ -63,6 +63,7 @@
                     android:textAppearance="?attr/textAppearanceTitleMedium"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="15sp"
+                    android:textStyle="bold"
                     tools:text="TarnDSP" />
 
                 <TextView

@@ -214,12 +214,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22.dpToPx, 10.dpToPx, 22.dpToPx, 8.dpToPx)
+            setPadding(20.dpToPx, 4.dpToPx, 20.dpToPx, 2.dpToPx)
         }
         val subtitle = TextView(ctx).apply {
             text = getString(R.string.convolver_autoeq_tune_subtitle)
-            textSize = 13f
-            setPadding(0, 0, 0, 10.dpToPx)
+            textSize = 12.5f
+            alpha = 0.78f
+            setPadding(0, 0, 0, 6.dpToPx)
         }
         box.addView(subtitle)
 
@@ -229,7 +230,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
-            setPadding(0, 0, 0, 10.dpToPx)
+            setPadding(0, 0, 0, 6.dpToPx)
         }
         box.addView(presetGrid)
 
@@ -258,12 +259,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
             }
             val titleTv = TextView(ctx).apply {
                 text = getString(labelRes)
-                textSize = 14f
+                textSize = 13.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             val valTv = TextView(ctx).apply {
                 text = formatter(clamped)
-                textSize = 13f
+                textSize = 12.5f
                 typeface = android.graphics.Typeface.MONOSPACE
             }
             header.addView(titleTv)
@@ -275,6 +277,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 valueTo = maxVal
                 stepSize = step
                 value = clamped
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    topMargin = (-6).dpToPx
+                    bottomMargin = (-4).dpToPx
+                }
                 addOnChangeListener { _, v, _ ->
                     valTv.text = formatter(v)
                 }
@@ -294,12 +303,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
         val loudnessSwitch = MaterialSwitch(ctx).apply {
             text = getString(R.string.convolver_autoeq_tune_loudness_match)
+            textSize = 13f
             isChecked = initialLoudnessMatch
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
-            setPadding(0, 8.dpToPx, 0, 4.dpToPx)
+            setPadding(0, 2.dpToPx, 0, 0)
         }
         box.addView(loudnessSwitch)
 
@@ -359,15 +369,15 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 isSingleLine = false
                 maxLines = 2
                 ellipsize = null
-                textSize = 13f
+                textSize = 12.5f
                 isAllCaps = false
                 cornerRadius = 4.dpToPx
                 strokeWidth = 1.dpToPx
                 insetTop = 0
                 insetBottom = 0
-                minHeight = 42.dpToPx
-                minimumHeight = 42.dpToPx
-                setPadding(8.dpToPx, 6.dpToPx, 8.dpToPx, 6.dpToPx)
+                minHeight = 34.dpToPx
+                minimumHeight = 34.dpToPx
+                setPadding(6.dpToPx, 4.dpToPx, 6.dpToPx, 4.dpToPx)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (isLeft) marginEnd = 4.dpToPx else marginStart = 4.dpToPx
                 }

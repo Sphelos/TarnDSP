@@ -9,10 +9,24 @@
 
         <item name="android:fontFamily">sans-serif</item>
         <item name="fontFamily">sans-serif</item>
+        <item name="android:textAppearanceListItem">@style/TextAppearance.TarnDSP.ListItemTitle</item>
+        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.TarnDSP.ListItemSecondary</item>
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
         <item name="alertDialogTheme">@style/AppTheme.AlertDialogTheme</item>
         <item name="materialCardViewStyle">@style/Theme.RootlessJamesDSP.CardView</item>
         <item name="cardCornerRadius">@dimen/corner_radius</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.ListItemTitle" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="TextAppearance.TarnDSP.ListItemSecondary" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="Theme.Transparent" parent="Theme.AppCompat">

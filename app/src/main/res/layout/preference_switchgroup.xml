@@ -50,7 +50,8 @@
             android:includeFontPadding="false"
             android:singleLine="true"
             android:textAppearance="?android:attr/textAppearanceListItem"
-            android:textSize="15sp"
+            android:textSize="15.5sp"
+            android:textStyle="bold"
             android:ellipsize="marquee"
             tools:text="Title" />
 
