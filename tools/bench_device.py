@@ -16,9 +16,13 @@ Usage:
 """
 
 import argparse
+import datetime
+import json
 import re
+import statistics
 import subprocess
 import time
+from pathlib import Path
 
 
 def adb(serial: str | None, *args: str, check: bool = False) -> str:
@@ -197,23 +201,46 @@ def sample_cpu(serial: str, pkg: str, duration: float) -> dict:
     }
 
 
+def read_app_version(serial: str, pkg: str) -> dict:
+    out = adb(serial, "shell", "dumpsys", "package", pkg)
+    vn = re.search(r"versionName=(\S+)", out)
+    vc = re.search(r"versionCode=(\d+)", out)
+    return {
+        "version_name": vn.group(1) if vn else None,
+        "version_code": int(vc.group(1)) if vc else None,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--serial", default=None)
-    ap.add_argument("--pkg", default="me.timschneeberger.rootlessjamesdsp.turbo")
+    ap.add_argument("--pkg", default="com.sphelos.tarndsp")
     ap.add_argument("--duration", type=float, default=10.0)
     ap.add_argument("--cold-start", action="store_true")
+    ap.add_argument("--cold-start-runs", type=int, default=1)
+    ap.add_argument("--label", default="")
+    ap.add_argument("--json-out", default=None, help="Write sanitized JSON benchmark snapshot (no serial)")
     args = ap.parse_args()
 
     serial = pick_serial(args.serial)
     model = adb(serial, "shell", "getprop", "ro.product.model").strip()
     sdk = adb(serial, "shell", "getprop", "ro.build.version.sdk").strip()
-    print(f"Device: {model} ({serial}), Android SDK {sdk}, pkg={args.pkg}")
+    release = adb(serial, "shell", "getprop", "ro.build.version.release").strip()
+    ver = read_app_version(serial, args.pkg)
+    print(
+        f"Device: {model}, Android {release} (SDK {sdk}), pkg={args.pkg} "
+        f"v{ver['version_name']} ({ver['version_code']})"
+    )
 
+    cold_starts = []
     if args.cold_start:
-        cs = measure_cold_start(serial, args.pkg)
-        print(f"Cold Start: state={cs['launch_state']} total={cs['total_ms']}ms wait={cs['wait_ms']}ms")
-        time.sleep(1.5)
+        runs = max(1, args.cold_start_runs)
+        for _ in range(runs):
+            cs = measure_cold_start(serial, args.pkg)
+            cold_starts.append(cs)
+            print(f"Cold Start: state={cs['launch_state']} total={cs['total_ms']}ms wait={cs['wait_ms']}ms")
+            time.sleep(1.0)
+        time.sleep(0.8)
 
     mem = read_meminfo(serial, args.pkg)
     print(
@@ -222,6 +249,7 @@ def main():
     )
 
     sub_pid = find_pid(serial, f"{args.pkg}:submix")
+    smem = None
     if sub_pid:
         smem = read_meminfo(serial, sub_pid)
         tot = round((mem["total_pss_mb"] or 0) + (smem["total_pss_mb"] or 0), 1)
@@ -244,6 +272,7 @@ def main():
     if cpu["submix_threads"]:
         print(f"Submix threads: {cpu['submix_threads']}")
 
+    af = None
     pids = [p for p in [cpu["pid"], cpu["submix_pid"]] if p]
     if pids:
         af = read_audio_flinger(serial, pids)
@@ -252,6 +281,32 @@ def main():
             print(f"  OUT: {t}")
         for t in af["capture_tracks"]:
             print(f"  IN : {t}")
+
+    if args.json_out:
+        valid_totals = [c["total_ms"] for c in cold_starts if c["total_ms"] > 0]
+        valid_waits = [c["wait_ms"] for c in cold_starts if c["wait_ms"] > 0]
+        snapshot = {
+            "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "label": args.label,
+            "device_model": model,
+            "android_release": release,
+            "android_sdk": int(sdk) if sdk.isdigit() else sdk,
+            "package": args.pkg,
+            "app_version": ver,
+            "cold_start": {
+                "runs": cold_starts,
+                "median_total_ms": round(statistics.median(valid_totals), 1) if valid_totals else None,
+                "median_wait_ms": round(statistics.median(valid_waits), 1) if valid_waits else None,
+            },
+            "memory_app": mem,
+            "memory_submix": smem,
+            "cpu": cpu,
+            "audio_flinger": af,
+        }
+        out_path = Path(args.json_out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+        print(f"Saved sanitized JSON snapshot -> {out_path}")
 
 
 if __name__ == "__main__":
