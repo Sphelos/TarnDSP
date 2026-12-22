@@ -66,6 +66,7 @@
     <bool name="default_appearance_show_icons" translatable="false">true</bool>
     <bool name="default_appearance_mono_font" translatable="false">false</bool>
     <bool name="default_appearance_high_clarity" translatable="false">false</bool>
+    <bool name="default_appearance_reyk_font" translatable="false">false</bool>
     <bool name="default_appearance_custom_font_enabled" translatable="false" tools:keep="@bool/default_appearance_custom_font_enabled">false</bool>
     <string name="default_appearance_custom_font_name" translatable="false" tools:keep="@string/default_appearance_custom_font_name" />
     <bool name="default_appearance_active_first_sort" translatable="false">true</bool>

@@ -269,12 +269,11 @@
                         android:id="@+id/font_mono_preview"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/turbo_mono"
+                        android:fontFamily="@font/reyk"
                         android:importantForAccessibility="no"
-                        android:letterSpacing="-0.04"
                         android:text="Aa"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp"
+                        android:textSize="16sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -283,10 +282,9 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
-                        android:fontFamily="@font/turbo_mono"
-                        android:letterSpacing="-0.04"
+                        android:fontFamily="@font/reyk"
                         android:maxLines="1"
-                        android:text="@string/onboarding_font_mono"
+                        android:text="@string/onboarding_font_reyk"
                         android:textAppearance="?attr/textAppearanceLabelSmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>

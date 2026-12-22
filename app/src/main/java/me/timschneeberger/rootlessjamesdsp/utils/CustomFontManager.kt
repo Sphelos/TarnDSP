@@ -363,6 +363,7 @@ object CustomFontManager {
             }
 
             prefs.set(R.string.key_appearance_high_clarity, false)
+            prefs.set(R.string.key_appearance_reyk_font, false)
             prefs.set(R.string.key_appearance_mono_font, false)
             prefs.set(R.string.key_appearance_custom_font_name, resolvedName)
             prefs.set(R.string.key_appearance_custom_font_enabled, true)
@@ -384,6 +385,7 @@ object CustomFontManager {
             return null
         }
         if (prefs.get<Boolean>(R.string.key_appearance_high_clarity) ||
+            prefs.get<Boolean>(R.string.key_appearance_reyk_font) ||
             prefs.get<Boolean>(R.string.key_appearance_mono_font)
         ) {
             return null

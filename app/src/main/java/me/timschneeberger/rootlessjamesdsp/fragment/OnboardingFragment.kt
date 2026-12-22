@@ -499,12 +499,13 @@ class OnboardingFragment : Fragment() {
 
         val hasCustomFont = prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)
         val isHighClarity = !hasCustomFont && prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)
-        val isMonoFont = !hasCustomFont && !isHighClarity && prefsApp.get<Boolean>(R.string.key_appearance_mono_font)
+        val isReykFont = !hasCustomFont && !isHighClarity && prefsApp.get<Boolean>(R.string.key_appearance_reyk_font)
+        val isMonoFont = !hasCustomFont && !isHighClarity && !isReykFont && prefsApp.get<Boolean>(R.string.key_appearance_mono_font)
 
         val chips = listOf(
-            Triple(welcome.fontStandardCard, welcome.fontStandardPreview to welcome.fontStandardLabel, !hasCustomFont && !isHighClarity && !isMonoFont),
+            Triple(welcome.fontStandardCard, welcome.fontStandardPreview to welcome.fontStandardLabel, !hasCustomFont && !isHighClarity && !isReykFont && !isMonoFont),
             Triple(welcome.fontClarityCard, welcome.fontClarityPreview to welcome.fontClarityLabel, isHighClarity),
-            Triple(welcome.fontMonoCard, welcome.fontMonoPreview to welcome.fontMonoLabel, isMonoFont),
+            Triple(welcome.fontMonoCard, welcome.fontMonoPreview to welcome.fontMonoLabel, isReykFont),
         )
 
         chips.forEach { (card, texts, selected) ->
@@ -517,31 +518,35 @@ class OnboardingFragment : Fragment() {
             UiMotion.attachPressScale(card)
         }
 
-        fun applyFontChoice(highClarity: Boolean, monoFont: Boolean) {
+        fun applyFontChoice(highClarity: Boolean, reykFont: Boolean) {
             val currentCustom = prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)
             val currentClarity = prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)
+            val currentReyk = prefsApp.get<Boolean>(R.string.key_appearance_reyk_font)
             val currentMono = prefsApp.get<Boolean>(R.string.key_appearance_mono_font)
-            if (!currentCustom && currentClarity == highClarity && currentMono == monoFont) return
+            if (!currentCustom && !currentMono && currentClarity == highClarity && currentReyk == reykFont) return
             if (currentCustom) {
                 CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+            }
+            if (currentMono) {
+                prefsApp.set(R.string.key_appearance_mono_font, false)
             }
             if (!highClarity && currentClarity) {
                 prefsApp.set(R.string.key_appearance_high_clarity, false)
             }
-            if (!monoFont && currentMono) {
-                prefsApp.set(R.string.key_appearance_mono_font, false)
+            if (!reykFont && currentReyk) {
+                prefsApp.set(R.string.key_appearance_reyk_font, false)
             }
             if (highClarity && !currentClarity) {
                 prefsApp.set(R.string.key_appearance_high_clarity, true)
             }
-            if (monoFont && !currentMono) {
-                prefsApp.set(R.string.key_appearance_mono_font, true)
+            if (reykFont && !currentReyk) {
+                prefsApp.set(R.string.key_appearance_reyk_font, true)
             }
         }
 
-        welcome.fontStandardCard.setOnClickListener { applyFontChoice(highClarity = false, monoFont = false) }
-        welcome.fontClarityCard.setOnClickListener { applyFontChoice(highClarity = true, monoFont = false) }
-        welcome.fontMonoCard.setOnClickListener { applyFontChoice(highClarity = false, monoFont = true) }
+        welcome.fontStandardCard.setOnClickListener { applyFontChoice(highClarity = false, reykFont = false) }
+        welcome.fontClarityCard.setOnClickListener { applyFontChoice(highClarity = true, reykFont = false) }
+        welcome.fontMonoCard.setOnClickListener { applyFontChoice(highClarity = false, reykFont = true) }
     }
 
     private fun setupHyperOsMiSoundChip() {

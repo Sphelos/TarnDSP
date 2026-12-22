@@ -237,6 +237,7 @@ abstract class BaseActivity :
             key == getString(R.string.key_appearance_app_theme) ||
             key == getString(R.string.key_appearance_mono_font) ||
             key == getString(R.string.key_appearance_high_clarity) ||
+            key == getString(R.string.key_appearance_reyk_font) ||
             key == getString(R.string.key_appearance_custom_font_enabled) ||
             key == getString(R.string.key_appearance_custom_font_name) ||
             key == getString(R.string.key_custom_theme_accent) ||

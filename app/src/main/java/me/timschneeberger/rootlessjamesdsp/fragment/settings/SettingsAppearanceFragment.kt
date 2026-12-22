@@ -30,6 +30,7 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
     private val amoledMode by lazy { findPreference<Preference>(getString(R.string.key_appearance_pure_black)) }
     private val appTheme by lazy { findPreference<ThemesPreference>(getString(R.string.key_appearance_app_theme)) }
     private val highClarity by lazy { findPreference<Preference>(getString(R.string.key_appearance_high_clarity)) }
+    private val reykFont by lazy { findPreference<Preference>(getString(R.string.key_appearance_reyk_font)) }
     private val monoFont by lazy { findPreference<Preference>(getString(R.string.key_appearance_mono_font)) }
     private val customFontImport by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_font_import)) }
     private val customFontReset by lazy { findPreference<Preference>(getString(R.string.key_appearance_custom_font_reset)) }
@@ -76,12 +77,31 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
         if (key == getString(R.string.key_appearance_high_clarity) &&
             prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)
         ) {
+            if (prefsApp.get<Boolean>(R.string.key_appearance_reyk_font)) {
+                prefsApp.set(R.string.key_appearance_reyk_font, false)
+            }
             if (prefsApp.get<Boolean>(R.string.key_appearance_mono_font)) {
                 prefsApp.set(R.string.key_appearance_mono_font, false)
             }
             if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
                 CustomFontManager.clearCustomFont(requireContext(), prefsApp)
             }
+            (reykFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+            (monoFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+            updateCustomFontUi()
+        } else if (key == getString(R.string.key_appearance_reyk_font) &&
+            prefsApp.get<Boolean>(R.string.key_appearance_reyk_font)
+        ) {
+            if (prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)) {
+                prefsApp.set(R.string.key_appearance_high_clarity, false)
+            }
+            if (prefsApp.get<Boolean>(R.string.key_appearance_mono_font)) {
+                prefsApp.set(R.string.key_appearance_mono_font, false)
+            }
+            if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
+                CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+            }
+            (highClarity as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
             (monoFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
             updateCustomFontUi()
         } else if (key == getString(R.string.key_appearance_mono_font) &&
@@ -90,16 +110,21 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
             if (prefsApp.get<Boolean>(R.string.key_appearance_high_clarity)) {
                 prefsApp.set(R.string.key_appearance_high_clarity, false)
             }
+            if (prefsApp.get<Boolean>(R.string.key_appearance_reyk_font)) {
+                prefsApp.set(R.string.key_appearance_reyk_font, false)
+            }
             if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
                 CustomFontManager.clearCustomFont(requireContext(), prefsApp)
             }
             (highClarity as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+            (reykFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
             updateCustomFontUi()
         } else if (key == getString(R.string.key_appearance_custom_font_enabled) ||
             key == getString(R.string.key_appearance_custom_font_name)
         ) {
             if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
                 (highClarity as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
+                (reykFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
                 (monoFont as? TwoStatePreference)?.let { if (it.isChecked) it.isChecked = false }
             }
             updateCustomFontUi()
@@ -161,6 +186,17 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
         }
         highClarity?.setOnPreferenceChangeListener { _, newValue ->
             if (newValue == true) {
+                prefsApp.set(R.string.key_appearance_reyk_font, false)
+                prefsApp.set(R.string.key_appearance_mono_font, false)
+                if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
+                    CustomFontManager.clearCustomFont(requireContext(), prefsApp)
+                }
+            }
+            true
+        }
+        reykFont?.setOnPreferenceChangeListener { _, newValue ->
+            if (newValue == true) {
+                prefsApp.set(R.string.key_appearance_high_clarity, false)
                 prefsApp.set(R.string.key_appearance_mono_font, false)
                 if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
                     CustomFontManager.clearCustomFont(requireContext(), prefsApp)
@@ -171,6 +207,7 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
         monoFont?.setOnPreferenceChangeListener { _, newValue ->
             if (newValue == true) {
                 prefsApp.set(R.string.key_appearance_high_clarity, false)
+                prefsApp.set(R.string.key_appearance_reyk_font, false)
                 if (prefsApp.get<Boolean>(R.string.key_appearance_custom_font_enabled)) {
                     CustomFontManager.clearCustomFont(requireContext(), prefsApp)
                 }
@@ -184,8 +221,10 @@ class SettingsAppearanceFragment : SettingsBaseFragment(),
         customFontReset?.setOnPreferenceClickListener {
             CustomFontManager.clearCustomFont(requireContext(), prefsApp)
             prefsApp.set(R.string.key_appearance_high_clarity, false)
+            prefsApp.set(R.string.key_appearance_reyk_font, false)
             prefsApp.set(R.string.key_appearance_mono_font, false)
             (highClarity as? TwoStatePreference)?.isChecked = false
+            (reykFont as? TwoStatePreference)?.isChecked = false
             (monoFont as? TwoStatePreference)?.isChecked = false
             updateCustomFontUi()
             context?.toast(R.string.custom_font_reset_toast, false)

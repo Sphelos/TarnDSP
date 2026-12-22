@@ -490,6 +490,7 @@
     <string name="translators">Translators</string>
     <string name="credits_app">App &amp; rootless implementation developed by</string>
     <string name="credits_dsp">JamesDSP core algorithm library developed by</string>
+    <string name="credits_reyk_font">Reyk typeface (SIL OFL-1.1)</string>
     <string name="credits_project_page">Visit project website on GitHub</string>
     <string name="credits_project_page_summary">Report issues, keep yourself updated, and read the source code</string>
     <string name="credits_project_check_update">Check for new updates…</string>
@@ -784,6 +785,8 @@
     <string name="hyperos_misound_onboarding_chip">Turn off MiSound / Dolby Atmos</string>
     <string name="appearance_high_clarity">High-clarity font</string>
     <string name="appearance_high_clarity_summary">Atkinson Hyperlegible with extra spacing and steady numbers for easier reading</string>
+    <string name="appearance_reyk_font">Reyk font</string>
+    <string name="appearance_reyk_font_summary">Reyk Regular &amp; SemiBold by Noah Burney (SIL OFL-1.1) — crisp at small UI sizes</string>
     <string name="appearance_active_first_sort">Active effects first (A–Z)</string>
     <string name="appearance_active_first_sort_summary">Float enabled effects into an Active section above Inactive · A–Z within the selected dock filter</string>
     <string name="appearance_advanced_mode">Full DSP studio mode</string>
@@ -794,6 +797,7 @@
     <string name="onboarding_pick_font">Reading font</string>
     <string name="onboarding_font_standard">System</string>
     <string name="onboarding_font_clarity">High clarity</string>
+    <string name="onboarding_font_reyk">Reyk</string>
     <string name="onboarding_font_mono">Mono</string>
     <string name="onboarding_amoled_title">Pure black (AMOLED)</string>
     <string name="onboarding_amoled_summary">True pitch-black background in dark mode</string>

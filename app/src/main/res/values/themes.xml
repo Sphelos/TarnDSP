@@ -129,6 +129,11 @@
         <item name="android:textSize">10sp</item>
     </style>
 
+    <style name="ThemeOverlay.RootlessJamesDSP.ReykFont" parent="">
+        <item name="android:fontFamily">@font/reyk</item>
+        <item name="fontFamily">@font/reyk</item>
+    </style>
+
     <style name="ThemeOverlay.RootlessJamesDSP.HighClarity" parent="">
         <item name="android:fontFamily">@font/atkinson_hyperlegible</item>
         <item name="fontFamily">@font/atkinson_hyperlegible</item>

@@ -69,6 +69,14 @@
             android:action="android.intent.action.VIEW"
             android:data="https://github.com/james34602" />
     </Preference>
+    <Preference
+        android:title="@string/credits_reyk_font"
+        android:summary="Noah Burney · The Reyk Project Authors"
+        app:iconSpaceReserved="false">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://github.com/nwah/Reyk" />
+    </Preference>
 
     <PreferenceCategory
         android:key="@string/key_translators"

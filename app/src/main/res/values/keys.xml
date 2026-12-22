@@ -75,6 +75,7 @@
     <string name="key_appearance_show_icons" translatable="false">appearance_show_icons</string>
     <string name="key_appearance_mono_font" translatable="false">appearance_mono_font</string>
     <string name="key_appearance_high_clarity" translatable="false">appearance_high_clarity</string>
+    <string name="key_appearance_reyk_font" translatable="false">appearance_reyk_font</string>
     <string name="key_appearance_custom_font_enabled" translatable="false">appearance_custom_font_enabled</string>
     <string name="key_appearance_custom_font_name" translatable="false">appearance_custom_font_name</string>
     <string name="key_appearance_custom_font_import" translatable="false">appearance_custom_font_import</string>

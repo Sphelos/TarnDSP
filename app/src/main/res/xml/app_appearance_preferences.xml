@@ -94,6 +94,13 @@
             app:iconSpaceReserved="false" />
 
         <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
+            android:key="@string/key_appearance_reyk_font"
+            android:defaultValue="@bool/default_appearance_reyk_font"
+            android:title="@string/appearance_reyk_font"
+            android:summary="@string/appearance_reyk_font_summary"
+            app:iconSpaceReserved="false" />
+
+        <me.timschneeberger.rootlessjamesdsp.preference.MaterialSwitchPreference
             android:key="@string/key_appearance_mono_font"
             android:defaultValue="@bool/default_appearance_mono_font"
             android:title="@string/appearance_mono_font"
