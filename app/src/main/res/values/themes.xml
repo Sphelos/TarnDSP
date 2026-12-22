@@ -340,6 +340,34 @@
         <item name="elevationOverlayColor">@color/hydrangea_elevationOverlay</item>
     </style>
 
+    <style name="Theme.RootlessJamesDSP.HarbourLotus">
+        <item name="colorPrimary">@color/harbourlotus_primary</item>
+        <item name="colorOnPrimary">@color/harbourlotus_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/harbourlotus_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/harbourlotus_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/harbourlotus_secondary</item>
+        <item name="colorOnSecondary">@color/harbourlotus_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/harbourlotus_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/harbourlotus_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/harbourlotus_tertiary</item>
+        <item name="colorOnTertiary">@color/harbourlotus_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/harbourlotus_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/harbourlotus_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/harbourlotus_background</item>
+        <item name="colorOnBackground">@color/harbourlotus_onBackground</item>
+        <item name="colorSurface">@color/harbourlotus_surface</item>
+        <item name="colorOnSurface">@color/harbourlotus_onSurface</item>
+        <item name="colorSurfaceVariant">@color/harbourlotus_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/harbourlotus_onSurfaceVariant</item>
+        <item name="colorSurfaceContainerHigh">@color/harbourlotus_surfaceContainerHigh</item>
+        <item name="colorOutline">@color/harbourlotus_outline</item>
+        <item name="colorOutlineVariant">@color/harbourlotus_outlineVariant</item>
+        <item name="colorOnSurfaceInverse">@color/harbourlotus_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/harbourlotus_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/harbourlotus_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/harbourlotus_elevationOverlay</item>
+    </style>
+
     <!-- === Single Customizable & Saveable Studio Palette === -->
     <style name="Theme.RootlessJamesDSP.Custom">
         <item name="colorPrimary">@color/custom_primary</item>

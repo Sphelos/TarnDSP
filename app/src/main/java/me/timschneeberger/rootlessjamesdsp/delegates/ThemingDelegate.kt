@@ -27,6 +27,7 @@ interface ThemingDelegate {
                 AppTheme.RIVER_DELTA -> R.style.Theme_RootlessJamesDSP_RiverDelta
                 AppTheme.AMETHYST -> R.style.Theme_RootlessJamesDSP_Amethyst
                 AppTheme.HYDRANGEA -> R.style.Theme_RootlessJamesDSP_Hydrangea
+                AppTheme.HARBOUR_LOTUS -> R.style.Theme_RootlessJamesDSP_HarbourLotus
                 AppTheme.CUSTOM -> R.style.Theme_RootlessJamesDSP_Custom
             }
 

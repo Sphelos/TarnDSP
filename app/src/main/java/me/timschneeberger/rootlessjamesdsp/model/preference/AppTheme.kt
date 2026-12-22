@@ -9,6 +9,7 @@ enum class AppTheme(val titleResId: Int) {
     RIVER_DELTA(R.string.theme_river_delta),
     AMETHYST(R.string.theme_amethyst),
     HYDRANGEA(R.string.theme_hydrangea),
+    HARBOUR_LOTUS(R.string.theme_harbour_lotus),
     CUSTOM(R.string.theme_custom);
 
     companion object {

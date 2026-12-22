@@ -89,7 +89,7 @@ What you actually see, hear, and feel right away:
 
 ## Themes, Fonts & Surface Grain
 
-Matte mineral palettes, **4 Studio palettes** (*Studio Amber*, *Warm Paper*, *High-Contrast Slate*, *Calm Sage*), a live **Custom Studio** color builder (Android 11+), Pure Black AMOLED mode, **5 font choices** (*System*, *Reyk*, *Atkinson Hyperlegible*, *Mono*, or your own `.ttf`/`.otf`/`.ttc`), and **10 stationary surface textures** in *Subtle*, *Balanced*, or *Expressive* strength (with pattern seeds and silent randomize-on-open).
+Matte mineral palettes (including the new **Harbour & Lotus** day/night theme), **4 Studio palettes** (*Studio Amber*, *Warm Paper*, *High-Contrast Slate*, *Calm Sage*), a live **Custom Studio** color builder (Android 11+), Pure Black AMOLED mode, **5 font choices** (*System*, *Reyk*, *Atkinson Hyperlegible*, *Mono*, or your own `.ttf`/`.otf`/`.ttc`), and **11 stationary surface textures** in *Subtle*, *Balanced*, or *Expressive* strength (with pattern seeds and silent randomize-on-open).
 
 <p align="center">
   <img alt="All 9 TarnDSP surface textures at Balanced strength" width="700" src="img/textures_gallery.png">
@@ -98,9 +98,9 @@ Matte mineral palettes, **4 Studio palettes** (*Studio Amber*, *Warm Paper*, *Hi
 <details>
 <summary>Included palettes &amp; surface textures</summary>
 
-- **6 Mineral Palettes:** *Sailor & Tangerine*, *Summerwood & Wreath*, *Woodland & Sage*, *River Delta*, *Amethyst Mineral*, *Hydrangea Matte*.
+- **7 Mineral Palettes:** *Sailor & Tangerine*, *Summerwood & Wreath*, *Woodland & Sage*, *River Delta*, *Amethyst Mineral*, *Hydrangea Matte*, *Harbour & Lotus* (Lotus Paper light / Harbour Ink dark).
 - **4 Studio Palettes + Custom Studio:** *Studio Amber*, *Warm Paper*, *High-Contrast Slate*, *Calm Sage*, plus saveable custom color palettes.
-- **10 Surface Textures:** *Clean matte*, *Brushed anodized*, *Acoustic grille*, *Soft silk waves*, *Acoustic fabric*, *Studio dot grid*, *Velvet matte*, *Marble vein*, *Film grain*, *Rock grain*.
+- **11 Surface Textures:** *Clean matte*, *Brushed anodized*, *Acoustic grille*, *Soft silk waves*, *Acoustic fabric*, *Studio dot grid*, *Velvet matte*, *Marble vein*, *Film grain*, *Rock grain*, *Bauhaus arcs*.
 
 </details>
 
