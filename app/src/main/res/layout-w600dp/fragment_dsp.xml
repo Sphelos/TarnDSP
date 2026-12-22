@@ -85,11 +85,12 @@
                         android:id="@+id/audio_conflict_action_btn"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
-                        android:layout_height="32dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minHeight="32dp"
+                        android:paddingVertical="4dp"
                         android:text="@string/conflict_open_audio_settings"
                         android:textSize="11.5sp"
                         app:cornerRadius="@dimen/control_corner_radius" />
@@ -151,12 +152,13 @@
                         android:id="@+id/easy_mode_show_all_btn"
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="wrap_content"
                         android:layout_gravity="end"
                         android:layout_marginTop="4dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minHeight="34dp"
+                        android:paddingVertical="4dp"
                         android:text="@string/easy_mode_footer_action"
                         app:cornerRadius="@dimen/control_corner_radius" />
                 </LinearLayout>

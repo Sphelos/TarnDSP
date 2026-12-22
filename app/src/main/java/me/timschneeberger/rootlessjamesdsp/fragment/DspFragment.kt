@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.FragmentDspBinding
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
 import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
@@ -114,6 +115,11 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
                     scheduleDeckRefresh(80L)
                 }
                 Constants.ACTION_PREFERENCES_UPDATED -> scheduleActiveCountRefresh()
+                Constants.ACTION_IDLE_STATE_CHANGED -> {
+                    if (isResumed && view != null) {
+                        hudController?.onIdleStateChanged()
+                    }
+                }
             }
         }
     }
@@ -122,6 +128,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         prefsApp.registerOnSharedPreferenceChangeListener(this)
         val filter = IntentFilter(Constants.ACTION_PRESET_LOADED).apply {
             addAction(Constants.ACTION_PREFERENCES_UPDATED)
+            addAction(Constants.ACTION_IDLE_STATE_CHANGED)
         }
         requireContext().registerLocalReceiver(presetChangeReceiver, filter)
         registerPreferenceStores(basePreferenceNamespaces())
@@ -208,6 +215,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             audioConflictActionBtn = binding.audioConflictActionBtn,
             audioConflictDismissBtn = binding.audioConflictDismissBtn,
             isAttached = { ::binding.isInitialized && isAdded },
+            onConflictVisibilityChanged = ::syncTabletLeftRailVisibility,
         )
 
         binding.translationNotice.isVisible = false
@@ -223,6 +231,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         }
 
         binding.updateNotice.isVisible = false
+        syncTabletLeftRailVisibility()
 
         val transition = LayoutTransition().apply {
             UiMotion.configureLayoutTransition(this)
@@ -299,7 +308,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         val rootForSnackbar = activity?.findViewById<View>(android.R.id.content) ?: binding.root
         val anchor = activity?.findViewById<View>(R.id.bottom_glass_dock)?.takeIf { it.isShown }
         val label = getString(titleRes)
-        Snackbar.make(rootForSnackbar, getString(R.string.hide_effects_swiped_hidden, label), Snackbar.LENGTH_LONG)
+        val snackbar = Snackbar.make(rootForSnackbar, getString(R.string.hide_effects_swiped_hidden, label), Snackbar.LENGTH_LONG)
             .apply { if (anchor != null) setAnchorView(anchor) }
             .setAction(R.string.hide_effects_undo) {
                 if (!isAdded) return@setAction
@@ -307,7 +316,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
                 prefsApp.set(R.string.key_appearance_hidden_cards, restored.joinToString(","))
                 applyDeckVisibility(resort = true)
             }
-            .show()
+        CustomFontManager.getTypeface(requireContext(), prefsApp)?.let { tf ->
+            CustomFontManager.applyToViewTree(snackbar.view, tf)
+        }
+        snackbar.show()
     }
 
     private fun wrapCardForSwipeToHide(cardView: View, onSwipedHide: () -> Unit): View {
@@ -622,6 +634,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         (binding.cardDeviceProfiles.parent as? View)?.isVisible =
             deviceProfilesEnabled && category == DspCategory.ALL
         binding.easyModeFooterCard.isVisible = !showAdvancedPref && category != DspCategory.STUDIO
+        syncTabletLeftRailVisibility()
 
         updateTopCapsuleActiveCountOnly()
 
@@ -842,8 +855,21 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         }
     }
 
+    private fun syncTabletLeftRailVisibility() {
+        if (!::binding.isInitialized) return
+        val rail = binding.dspLeftRail ?: return
+        val hasContent = binding.audioConflictCard.isVisible ||
+            binding.translationNotice.isVisible ||
+            binding.updateNotice.isVisible ||
+            binding.easyModeFooterCard.isVisible
+        if (rail.isVisible != hasContent) {
+            rail.isVisible = hasContent
+        }
+    }
+
     fun setUpdateCardVisible(visible: Boolean) {
         binding.updateNotice.isVisible = visible
+        syncTabletLeftRailVisibility()
     }
 
     fun setUpdateCardTitle(title: String) {

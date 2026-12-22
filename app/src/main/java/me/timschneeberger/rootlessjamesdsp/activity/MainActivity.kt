@@ -125,6 +125,9 @@ class MainActivity : BaseActivity() {
         GradientDrawable().apply { cornerRadius = 4.dpToPx.toFloat() }
     }
     private val dockRippleRes by lazy { R.drawable.ripple_control_4dp }
+    private val topDotPrimaryColor by lazy { resolveColorAttribute(com.google.android.material.R.attr.colorPrimary) }
+    private val topDotSecondaryColor by lazy { resolveColorAttribute(com.google.android.material.R.attr.colorSecondary) }
+    private val topDotOutlineColor by lazy { resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant) }
 
     private var processorService: BaseAudioProcessorService? = null
     private var processorServiceBound: Boolean = false
@@ -304,7 +307,6 @@ class MainActivity : BaseActivity() {
 
         IntentFilter(Constants.ACTION_SERVICE_STOPPED).apply {
             addAction(Constants.ACTION_SERVICE_STARTED)
-            addAction(Constants.ACTION_PRESET_LOADED)
             addAction(Constants.ACTION_REPORT_SAMPLE_RATE)
             registerLocalReceiver(broadcastReceiver, this)
         }
@@ -430,6 +432,7 @@ class MainActivity : BaseActivity() {
     )
 
     private fun openPresetsDialog() {
+        if (isFinishing || isDestroyed || supportFragmentManager.isStateSaved) return
         if (presetDialogHost == null) {
             Timber.d("Initialize preset dialog host")
             presetDialogHost = FakePresetFragment.newInstance()
@@ -441,21 +444,24 @@ class MainActivity : BaseActivity() {
         val dialogFragment = FileLibraryDialogFragment.newInstance("presets")
         @Suppress("DEPRECATION")
         dialogFragment.setTargetFragment(presetDialogHost, 0)
-        supportFragmentManager.registerFragmentLifecycleCallbacks(
-            object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
-                override fun onFragmentDestroyed(
-                    fm: androidx.fragment.app.FragmentManager,
-                    f: androidx.fragment.app.Fragment,
-                ) {
-                    if (f === dialogFragment) {
-                        fm.unregisterFragmentLifecycleCallbacks(this)
-                        dspFragment?.refreshQuickPresets()
-                    }
+        val lifecycleCallback = object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+            override fun onFragmentDestroyed(
+                fm: androidx.fragment.app.FragmentManager,
+                f: androidx.fragment.app.Fragment,
+            ) {
+                if (f === dialogFragment) {
+                    fm.unregisterFragmentLifecycleCallbacks(this)
+                    dspFragment?.refreshQuickPresets()
                 }
-            },
-            false,
-        )
-        dialogFragment.show(supportFragmentManager, null)
+            }
+        }
+        supportFragmentManager.registerFragmentLifecycleCallbacks(lifecycleCallback, false)
+        try {
+            dialogFragment.show(supportFragmentManager, null)
+        } catch (ex: Exception) {
+            supportFragmentManager.unregisterFragmentLifecycleCallbacks(lifecycleCallback)
+            Timber.w(ex, "Failed to open presets dialog")
+        }
     }
 
     private fun showGlassMoreMenu() {
@@ -615,7 +621,7 @@ class MainActivity : BaseActivity() {
         me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager.getTypeface(this, prefsApp)?.let {
             me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager.applyToViewTree(titleHeader, it)
         }
-        MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setCustomTitle(titleHeader)
             .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
             .setNeutralButton(R.string.hide_effects_show_all) { _, _ ->
@@ -629,6 +635,7 @@ class MainActivity : BaseActivity() {
                 dspFragment.refreshHiddenCards()
             }
             .show()
+        CustomFontManager.applyToDialog(dialog, prefsApp)
     }
 
     fun onMainContentScrolled(dy: Int, scrollY: Int = -1) {
@@ -715,6 +722,7 @@ class MainActivity : BaseActivity() {
             panel.alpha = if (startHeight > 0) panel.alpha else 0f
             panel.translationY = -4.dpToPx.toFloat()
             panel.isVisible = true
+            updateTopDeckInset(targetHeight)
 
             monitorPanelAnimator = ValueAnimator.ofInt(startHeight, targetHeight).apply {
                 duration = 220L
@@ -725,8 +733,6 @@ class MainActivity : BaseActivity() {
                     panel.layoutParams = panel.layoutParams.apply { height = h }
                     panel.alpha = frac
                     panel.translationY = -4.dpToPx.toFloat() * (1f - frac)
-                    updateTopDeckInset(h)
-                    binding.topGlassCapsule.refreshBackdrop()
                 }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
@@ -736,8 +742,11 @@ class MainActivity : BaseActivity() {
                             }
                             panel.alpha = 1f
                             panel.translationY = 0f
-                            updateTopDeckInset(measureMonitorPanelHeight())
-                            binding.topGlassCapsule.refreshBackdrop()
+                            val finalHeight = measureMonitorPanelHeight()
+                            if (finalHeight != targetHeight) {
+                                monitorPanelTargetHeight = finalHeight
+                                updateTopDeckInset(finalHeight)
+                            }
                         }
                     }
                 })
@@ -751,7 +760,6 @@ class MainActivity : BaseActivity() {
                 panel.translationY = 0f
                 monitorPanelTargetHeight = 0
                 updateTopDeckInset(0)
-                binding.topGlassCapsule.refreshBackdrop()
                 return
             }
             monitorPanelAnimator = ValueAnimator.ofInt(startHeight, 0).apply {
@@ -763,8 +771,6 @@ class MainActivity : BaseActivity() {
                     panel.layoutParams = panel.layoutParams.apply { height = h }
                     panel.alpha = 1f - frac
                     panel.translationY = -4.dpToPx.toFloat() * frac
-                    updateTopDeckInset(h)
-                    binding.topGlassCapsule.refreshBackdrop()
                 }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
@@ -777,7 +783,6 @@ class MainActivity : BaseActivity() {
                             }
                             monitorPanelTargetHeight = 0
                             updateTopDeckInset(0)
-                            binding.topGlassCapsule.refreshBackdrop()
                         }
                     }
                 })
@@ -846,9 +851,9 @@ class MainActivity : BaseActivity() {
         val showHud = prefsApp.get<Boolean>(R.string.key_hud_enable)
 
         val dotColor = when {
-            bypassed -> resolveColorAttribute(com.google.android.material.R.attr.colorSecondary)
-            running && !idleGated -> resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
-            else -> resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+            bypassed -> topDotSecondaryColor
+            running && !idleGated -> topDotPrimaryColor
+            else -> topDotOutlineColor
         }
         topSignalDotDrawable.setColor(dotColor)
         if (binding.topSignalDot.background !== topSignalDotDrawable) {
@@ -865,29 +870,38 @@ class MainActivity : BaseActivity() {
             }
             else -> getString(R.string.hud_state_live)
         }
-        binding.topTelemetry.text = "$prefix · $topCapsuleActiveCount ON"
+        val label = "$prefix · $topCapsuleActiveCount ON"
+        if (binding.topTelemetry.text != label) {
+            binding.topTelemetry.text = label
+        }
     }
 
     private fun updateGlassBarWidths() {
         if (!::binding.isInitialized) return
         val availableWidth = binding.root.width - 28.dpToPx
+        var topChanged = false
+        var bottomChanged = false
         if (availableWidth > 0) {
             val targetWidth = minOf(420.dpToPx, availableWidth)
             val topLp = binding.topGlassCapsule.layoutParams
             if (topLp.width != targetWidth) {
                 topLp.width = targetWidth
                 binding.topGlassCapsule.layoutParams = topLp
+                topChanged = true
             }
             val bottomLp = binding.bottomGlassDock.layoutParams
             if (bottomLp.width != targetWidth) {
                 bottomLp.width = targetWidth
                 binding.bottomGlassDock.layoutParams = bottomLp
+                bottomChanged = true
             }
         }
-        if (!topCapsuleHidden) {
+        if (topChanged && !topCapsuleHidden) {
             binding.topGlassCapsule.refreshBackdrop()
         }
-        binding.bottomGlassDock.refreshBackdrop()
+        if (bottomChanged) {
+            binding.bottomGlassDock.refreshBackdrop()
+        }
     }
 
     private fun setTopCapsuleHidden(hidden: Boolean) {
@@ -1329,8 +1343,7 @@ class MainActivity : BaseActivity() {
                             }
                         }
                         else if (namespace != null && key != null && keyEnable != null)
-                            @Suppress("DEPRECATION")
-                            getSharedPreferences(namespace, MODE_MULTI_PROCESS)
+                            getSharedPreferences(namespace, MODE_PRIVATE)
                                 .edit()
                                 .putBoolean(getString(keyEnable), true)
                                 .putString(getString(key), file.absolutePath)
@@ -1351,7 +1364,11 @@ class MainActivity : BaseActivity() {
     }
 
     private fun makeSnackbar(text: String, duration: Int = Snackbar.LENGTH_SHORT): Snackbar {
-        return Snackbar.make(findViewById(android.R.id.content), text, duration)
+        return Snackbar.make(findViewById(android.R.id.content), text, duration).also { snackbar ->
+            CustomFontManager.getTypeface(this, prefsApp)?.let { tf ->
+                CustomFontManager.applyToViewTree(snackbar.view, tf)
+            }
+        }
     }
 
     private fun quitGracefully() {

@@ -53,6 +53,7 @@
                 android:id="@+id/seekbar_value"
                 android:textAppearance="?android:attr/textAppearanceListItem"
                 android:fontFamily="@font/turbo_mono"
+                android:fontFeatureSettings="tnum"
                 android:textSize="13sp"
                 android:ellipsize="marquee"
                 android:gravity="end"
@@ -61,7 +62,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minWidth="80dp"
-                android:singleLine="true"
+                android:maxLines="1"
                 android:paddingStart="8dp"
                 android:paddingEnd="0dp"/>
         </LinearLayout>

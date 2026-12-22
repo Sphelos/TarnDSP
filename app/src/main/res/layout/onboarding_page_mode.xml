@@ -40,7 +40,7 @@
             android:clickable="true"
             android:focusable="true"
             app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="@dimen/corner_radius"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorPrimary"
             app:strokeWidth="2dp">
@@ -70,7 +70,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         app:cardBackgroundColor="?attr/colorPrimaryContainer"
-                        app:cardCornerRadius="10dp"
+                        app:cardCornerRadius="@dimen/control_corner_radius"
                         app:cardElevation="0dp"
                         app:strokeWidth="0dp">
 
@@ -117,7 +117,7 @@
             android:clickable="true"
             android:focusable="true"
             app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="@dimen/corner_radius"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="1dp">

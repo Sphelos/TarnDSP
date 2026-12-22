@@ -82,6 +82,7 @@ internal class LiveHudController(
     private val audioConflictActionBtn: MaterialButton,
     private val audioConflictDismissBtn: ImageButton,
     private val isAttached: () -> Boolean,
+    private val onConflictVisibilityChanged: (() -> Unit)? = null,
 ) {
     private data class DockPresetItem(
         val fileName: String,
@@ -116,6 +117,13 @@ internal class LiveHudController(
 
     private var lastConflictKey: String? = null
     private var dismissedConflictKey: String? = null
+    private var primaryColor: Int = 0
+    private var errorColor: Int = 0
+    private var outlineColor: Int = 0
+    private var onSurfaceColor: Int = 0
+    private val earBgColors = IntArray(3)
+    private val earFgColors = IntArray(3)
+    private var themeColorsCached = false
 
     private var activeQuickPresetName: String? = null
     private var lastPresetFileOrder: List<String> = emptyList()
@@ -131,26 +139,9 @@ internal class LiveHudController(
                 return
             }
             updateHud()
-            when {
-                shouldRunFastHudLoop() -> hudHandler.postDelayed(this, HUD_POLL_INTERVAL_MS)
-                shouldWatchIdleGate() -> hudHandler.postDelayed(idleWatchTick, IDLE_WATCH_INTERVAL_MS)
+            if (shouldRunFastHudLoop()) {
+                hudHandler.postDelayed(this, HUD_POLL_INTERVAL_MS)
             }
-        }
-    }
-
-    // RootlessAudioProcessorService does not broadcast liveIdleGated transitions;
-    // when idle-gated, stop the 180 ms loop and check the volatile flag once per second.
-    private val idleWatchTick = object : Runnable {
-        override fun run() {
-            if (!started || !isAttached()) {
-                hudHandler.removeCallbacks(this)
-                return
-            }
-            if (!shouldWatchIdleGate()) {
-                syncPollingState()
-                return
-            }
-            hudHandler.postDelayed(this, IDLE_WATCH_INTERVAL_MS)
         }
     }
 
@@ -165,19 +156,19 @@ internal class LiveHudController(
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Constants.ACTION_SERVICE_STARTED -> {
+                Constants.ACTION_SERVICE_STARTED,
+                Constants.ACTION_IDLE_STATE_CHANGED -> {
                     if (started) syncPollingState()
                 }
                 Constants.ACTION_SERVICE_STOPPED -> {
                     hudHandler.removeCallbacks(hudTick)
-                    hudHandler.removeCallbacks(idleWatchTick)
                     if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         RootlessAudioProcessorService.liveHudActive = false
                     }
                     if (isAttached()) {
                         chrome?.setMonitorExpanded?.invoke(false)
                         chrome?.refreshTopCapsuleState?.invoke()
-                        audioConflictCard.isVisible = false
+                        setConflictCardVisible(false)
                     }
                 }
                 Constants.ACTION_SESSION_CHANGED -> {
@@ -216,7 +207,7 @@ internal class LiveHudController(
         }
         audioConflictDismissBtn.setOnClickListener {
             dismissedConflictKey = lastConflictKey
-            audioConflictCard.isVisible = false
+            setConflictCardVisible(false)
         }
         audioConflictActionBtn.setOnClickListener {
             val ctx = audioConflictCard.context
@@ -230,15 +221,39 @@ internal class LiveHudController(
             BaseAudioProcessorService.activeServices > 0 &&
             prefsApp.get<Boolean>(R.string.key_hud_enable)
 
+    private fun setConflictCardVisible(visible: Boolean) {
+        if (audioConflictCard.isVisible != visible) {
+            audioConflictCard.isVisible = visible
+            onConflictVisibilityChanged?.invoke()
+        }
+    }
+
+    private fun ensureThemeColors(ctx: Context) {
+        if (themeColorsCached) return
+        themeColorsCached = true
+        primaryColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+        errorColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorError)
+        outlineColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+        onSurfaceColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface)
+        earBgColors[0] = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorSecondaryContainer)
+        earFgColors[0] = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnSecondaryContainer)
+        earBgColors[1] = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorTertiaryContainer)
+        earFgColors[1] = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnTertiaryContainer)
+        earBgColors[2] = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorErrorContainer)
+        earFgColors[2] = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnErrorContainer)
+    }
+
     private fun shouldRunFastHudLoop(): Boolean =
         isServiceAndHudEligible() && !RootlessAudioProcessorService.liveIdleGated
 
-    private fun shouldWatchIdleGate(): Boolean =
-        isServiceAndHudEligible() && RootlessAudioProcessorService.liveIdleGated
+    fun onIdleStateChanged() {
+        if (started) {
+            syncPollingState()
+        }
+    }
 
     private fun syncPollingState() {
         hudHandler.removeCallbacks(hudTick)
-        hudHandler.removeCallbacks(idleWatchTick)
         if (!started || !isAttached() || !isRootless() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             if (isRootless() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 RootlessAudioProcessorService.liveHudActive = false
@@ -249,13 +264,8 @@ internal class LiveHudController(
         updateHud()
         val eligible = isServiceAndHudEligible()
         RootlessAudioProcessorService.liveHudActive = eligible
-        when {
-            eligible && !RootlessAudioProcessorService.liveIdleGated -> {
-                hudHandler.postDelayed(hudTick, HUD_POLL_INTERVAL_MS)
-            }
-            eligible -> {
-                hudHandler.postDelayed(idleWatchTick, IDLE_WATCH_INTERVAL_MS)
-            }
+        if (eligible && !RootlessAudioProcessorService.liveIdleGated) {
+            hudHandler.postDelayed(hudTick, HUD_POLL_INTERVAL_MS)
         }
     }
 
@@ -270,6 +280,7 @@ internal class LiveHudController(
                 addAction(Constants.ACTION_SERVICE_STARTED)
                 addAction(Constants.ACTION_SERVICE_STOPPED)
                 addAction(Constants.ACTION_SESSION_CHANGED)
+                addAction(Constants.ACTION_IDLE_STATE_CHANGED)
             }
             appCtx.registerLocalReceiver(serviceReceiver, filter)
             prefsApp.registerOnSharedPreferenceChangeListener(prefListener)
@@ -304,7 +315,7 @@ internal class LiveHudController(
         if (!isRootless() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || BaseAudioProcessorService.activeServices <= 0) {
             chrome?.setMonitorExpanded?.invoke(false)
             chrome?.refreshTopCapsuleState?.invoke()
-            audioConflictCard.isVisible = false
+            setConflictCardVisible(false)
             return
         }
 
@@ -334,10 +345,7 @@ internal class LiveHudController(
         val clip = RootlessAudioProcessorService.liveClipping
         val underruns = RootlessAudioProcessorService.liveUnderruns
 
-        val primaryColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
-        val errorColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorError)
-        val outlineColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
-        val onSurfaceColor = ctx.resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface)
+        ensureThemeColors(ctx)
 
         if (c.metersContainer.isVisible != showMeters) {
             c.metersContainer.isVisible = showMeters
@@ -438,13 +446,8 @@ internal class LiveHudController(
             }
             if (earLevel != lastHudEarLevel) {
                 lastHudEarLevel = earLevel
-                val (bgAttr, fgAttr) = when (earLevel) {
-                    2 -> com.google.android.material.R.attr.colorErrorContainer to com.google.android.material.R.attr.colorOnErrorContainer
-                    1 -> com.google.android.material.R.attr.colorTertiaryContainer to com.google.android.material.R.attr.colorOnTertiaryContainer
-                    else -> com.google.android.material.R.attr.colorSecondaryContainer to com.google.android.material.R.attr.colorOnSecondaryContainer
-                }
-                c.earSafetyBadge.backgroundTintList = ColorStateList.valueOf(ctx.resolveColorAttribute(bgAttr))
-                c.earSafetyBadge.setTextColor(ctx.resolveColorAttribute(fgAttr))
+                c.earSafetyBadge.backgroundTintList = ColorStateList.valueOf(earBgColors[earLevel])
+                c.earSafetyBadge.setTextColor(earFgColors[earLevel])
             }
         }
 
@@ -488,21 +491,19 @@ internal class LiveHudController(
     private fun updateConflictBanner() {
         val conflict = RootlessAudioProcessorService.liveAudioConflict
         if (conflict == null) {
-            if (audioConflictCard.isVisible) {
-                audioConflictCard.isVisible = false
-            }
+            setConflictCardVisible(false)
             lastConflictKey = null
             return
         }
         if (conflict.key == dismissedConflictKey) {
-            if (audioConflictCard.isVisible) audioConflictCard.isVisible = false
+            setConflictCardVisible(false)
             return
         }
         if (conflict.key != lastConflictKey || !audioConflictCard.isVisible) {
             lastConflictKey = conflict.key
             audioConflictTitle.text = conflict.title
             audioConflictBody.text = conflict.message
-            audioConflictCard.isVisible = true
+            setConflictCardVisible(true)
         }
     }
 
@@ -582,7 +583,6 @@ internal class LiveHudController(
 
     private fun loadQuickPreset(scope: LifecycleCoroutineScope, fileName: String, displayName: String) {
         val ctx = appCtx
-        activeQuickPresetName = displayName
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 try {
@@ -595,6 +595,7 @@ internal class LiveHudController(
             }
             if (!isAttached()) return@launch
             if (loaded) {
+                activeQuickPresetName = displayName
                 ctx.broadcastPresetLoadEvent()
                 ctx.toast(ctx.getString(R.string.filelibrary_preset_loaded, displayName), false)
                 refreshQuickPresetStrip(scope, force = true)
@@ -659,7 +660,6 @@ internal class LiveHudController(
 
     companion object {
         private const val HUD_POLL_INTERVAL_MS = 180L
-        private const val IDLE_WATCH_INTERVAL_MS = 1000L
         private const val METER_MIN_DB = -60f
     }
 }

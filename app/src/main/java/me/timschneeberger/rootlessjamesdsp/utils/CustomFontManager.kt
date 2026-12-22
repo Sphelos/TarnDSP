@@ -1,5 +1,6 @@
 package me.timschneeberger.rootlessjamesdsp.utils
 
+import android.app.Dialog
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -310,67 +311,68 @@ object CustomFontManager {
         if (!dir.exists() && !dir.mkdirs()) {
             return ImportResult.Error(R.string.custom_font_error_io, FailureReason.IO_ERROR)
         }
-        val stagingFile = File(dir, STAGING_FONT_FILE_NAME)
-        if (stagingFile.exists()) stagingFile.delete()
-
-        val copyResult = try {
-            appCtx.contentResolver.openInputStream(uri)?.use { stream ->
-                copyValidatedFontStream(stream, stagingFile, MAX_FONT_BYTES)
-            } ?: CopyResult.Failure(FailureReason.IO_ERROR)
+        val stagingFile = try {
+            File.createTempFile("custom_font_", ".tmp", dir)
         } catch (ex: Throwable) {
-            Timber.w(ex, "CustomFontManager: failed reading URI")
-            stagingFile.delete()
-            CopyResult.Failure(FailureReason.IO_ERROR)
-        }
-
-        val format = when (copyResult) {
-            is CopyResult.Success -> copyResult.format
-            is CopyResult.Failure -> {
-                stagingFile.delete()
-                return ImportResult.Error(messageForFailure(copyResult.reason), copyResult.reason)
-            }
-        }
-
-        val loaded = loadSafely(
-            loader = { Typeface.createFromFile(stagingFile) },
-            onError = { Timber.w(it, "CustomFontManager: Typeface.createFromFile failed during import") }
-        )
-        if (loaded == null) {
-            stagingFile.delete()
-            return ImportResult.Error(R.string.custom_font_error_corrupt, FailureReason.LOAD_FAILED)
-        }
-
-        val paint = Paint().apply { typeface = loaded }
-        if (!hasRequiredCoreGlyphs { ch -> paint.hasGlyph(ch) }) {
-            stagingFile.delete()
-            return ImportResult.Error(R.string.custom_font_error_missing_glyphs, FailureReason.MISSING_GLYPHS)
-        }
-
-        if (!moveFileAtomically(stagingFile, destFile)) {
-            stagingFile.delete()
+            Timber.w(ex, "CustomFontManager: failed creating temp staging file")
             return ImportResult.Error(R.string.custom_font_error_io, FailureReason.IO_ERROR)
         }
 
-        val resolvedName = sanitizeDisplayName(
-            displayNameHint ?: queryDisplayName(appCtx, uri) ?: uri.lastPathSegment
-        )
+        try {
+            val copyResult = try {
+                appCtx.contentResolver.openInputStream(uri)?.use { stream ->
+                    copyValidatedFontStream(stream, stagingFile, MAX_FONT_BYTES)
+                } ?: CopyResult.Failure(FailureReason.IO_ERROR)
+            } catch (ex: Throwable) {
+                Timber.w(ex, "CustomFontManager: failed reading URI")
+                CopyResult.Failure(FailureReason.IO_ERROR)
+            }
 
-        val measuredRatios = measureMetricRatios(loaded)
-        synchronized(lock) {
-            cachedBase = loaded
-            cachedModifiedMs = destFile.lastModified()
-            cachedFileLength = destFile.length()
-            cachedMetricRatios = measuredRatios
-            cachedVariants = arrayOfNulls(4)
-            cachedVariants[Typeface.NORMAL] = loaded
+            val format = when (copyResult) {
+                is CopyResult.Success -> copyResult.format
+                is CopyResult.Failure -> {
+                    return ImportResult.Error(messageForFailure(copyResult.reason), copyResult.reason)
+                }
+            }
+
+            val loaded = loadSafely(
+                loader = { Typeface.createFromFile(stagingFile) },
+                onError = { Timber.w(it, "CustomFontManager: Typeface.createFromFile failed during import") }
+            ) ?: return ImportResult.Error(R.string.custom_font_error_corrupt, FailureReason.LOAD_FAILED)
+
+            val paint = Paint().apply { typeface = loaded }
+            if (!hasRequiredCoreGlyphs { ch -> paint.hasGlyph(ch) }) {
+                return ImportResult.Error(R.string.custom_font_error_missing_glyphs, FailureReason.MISSING_GLYPHS)
+            }
+
+            val resolvedName = sanitizeDisplayName(
+                displayNameHint ?: queryDisplayName(appCtx, uri) ?: uri.lastPathSegment
+            )
+            val measuredRatios = measureMetricRatios(loaded)
+
+            synchronized(lock) {
+                if (!moveFileAtomically(stagingFile, destFile)) {
+                    return ImportResult.Error(R.string.custom_font_error_io, FailureReason.IO_ERROR)
+                }
+                cachedBase = loaded
+                cachedModifiedMs = destFile.lastModified()
+                cachedFileLength = destFile.length()
+                cachedMetricRatios = measuredRatios
+                cachedVariants = arrayOfNulls(4)
+                cachedVariants[Typeface.NORMAL] = loaded
+            }
+
+            prefs.set(R.string.key_appearance_high_clarity, false)
+            prefs.set(R.string.key_appearance_mono_font, false)
+            prefs.set(R.string.key_appearance_custom_font_name, resolvedName)
+            prefs.set(R.string.key_appearance_custom_font_enabled, true)
+
+            return ImportResult.Success(resolvedName, format)
+        } finally {
+            if (stagingFile.exists()) {
+                runCatching { stagingFile.delete() }
+            }
         }
-
-        prefs.set(R.string.key_appearance_high_clarity, false)
-        prefs.set(R.string.key_appearance_mono_font, false)
-        prefs.set(R.string.key_appearance_custom_font_name, resolvedName)
-        prefs.set(R.string.key_appearance_custom_font_enabled, true)
-
-        return ImportResult.Success(resolvedName, format)
     }
 
     /**
@@ -387,6 +389,9 @@ object CustomFontManager {
             return null
         }
 
+        // Zero main-thread disk stat() calls on cache hit; import/clear update cachedBase atomically.
+        cachedBase?.let { return it }
+
         val file = getCustomFontFile(context)
         if (!file.isFile || file.length() < HEADER_SIZE || file.length() > MAX_FONT_BYTES) {
             Timber.w("CustomFontManager: custom font missing or invalid size, resetting to System")
@@ -396,16 +401,9 @@ object CustomFontManager {
 
         val modMs = file.lastModified()
         val len = file.length()
-        val existing = cachedBase
-        if (existing != null && cachedModifiedMs == modMs && cachedFileLength == len) {
-            return existing
-        }
 
         synchronized(lock) {
-            val recheck = cachedBase
-            if (recheck != null && cachedModifiedMs == modMs && cachedFileLength == len) {
-                return recheck
-            }
+            cachedBase?.let { return it }
 
             val loaded = loadSafely(
                 loader = {
@@ -501,6 +499,11 @@ object CustomFontManager {
             return
         }
         applyToTextView(view, baseTypeface)
+    }
+
+    fun applyToDialog(dialog: Dialog, prefs: Preferences.App) {
+        val tf = getTypeface(dialog.context, prefs) ?: return
+        applyToViewTree(dialog.window?.decorView, tf)
     }
 
     fun applyToViewTree(root: View?, baseTypeface: Typeface?) {

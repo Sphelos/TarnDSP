@@ -136,7 +136,7 @@
     <string name="audio_format_bypass_speaker">Auto-bypass on speaker</string>
     <string name="audio_format_bypass_speaker_summary">Pass audio straight through when using built-in speakers</string>
     <string name="hud_status_active">Active</string>
-    <string name="hud_status_idle">Idle • 0% DSP</string>
+    <string name="hud_status_idle" formatted="false">Idle • 0% DSP</string>
     <string name="hud_status_bypassed">Bypassed</string>
     <string name="hud_clip_badge">CLIP</string>
     <string name="peq_reset">Reset</string>
@@ -200,15 +200,10 @@
     <string name="convolver_sample_rate_files">Sample-rate impulse responses</string>
     <string name="convolver_sample_rate_files_summary">Assign a different impulse response to each output sample rate</string>
     <string name="convolver_sample_rate_files_count">%1$d sample-rate assignments</string>
-    <string name="convolver_processing_rate">Current processing</string>
-    <string name="convolver_processing_rate_status">%1$s kHz • Selected IR: %2$s</string>
     <string name="convolver_sample_rate_select_file">Impulse response for %1$s kHz</string>
     <string name="convolver_sample_rate_use_default">None (use default impulse response)</string>
     <string name="convolver_sample_rate_unassigned">None (default)</string>
-    <string name="convolver_sample_rate_processing_inactive">Processing inactive</string>
     <string name="convolver_sample_rate_label">%1$s kHz - %2$s</string>
-    <string name="convolver_sample_rate_disabled">Convolver disabled</string>
-    <string name="convolver_sample_rate_no_file">No impulse response</string>
     <string name="convolver_advanced_editing">Advanced waveform editing</string>
     <string name="convolver_convolution_mode">Impulse response optimization</string>
     <string name="convolver_convolution_mode_original">Original</string>
@@ -335,11 +330,11 @@
     <string name="onboarding_finish_header">TarnDSP is ready</string>
     <string name="onboarding_finish_caption">Plug in your headphones, press play, and make the sound yours.</string>
     <string name="onboarding_finish_tip_dock_title">Frosted dock &amp; More menu</string>
-    <string name="onboarding_finish_tip_dock_body">Filter effects right from the bottom dock. Open the 3-dot More menu anytime to hide unused tools or switch workspace modes.</string>
+    <string name="onboarding_finish_tip_dock_body">Filter effects right from the bottom dock. Open the 3-dot More menu anytime for presets, blocked apps, visible effects, or reset.</string>
     <string name="onboarding_finish_tip_tuner_title">30-second Stability Tuner</string>
     <string name="onboarding_finish_tip_tuner_body">Hear crackles or want tighter delay? Run the built-in Stability Tuner in Settings to find your phone\'s smoothest buffer size.</string>
-    <string name="onboarding_finish_tip_backup_title">Presets &amp; AutoEq ready</string>
-    <string name="onboarding_finish_tip_backup_body">Open Convolver to browse 5,000+ AutoEq headphone profiles, or save your own setups right from the top bar.</string>
+    <string name="onboarding_finish_tip_backup_title">Presets &amp; AutoEQ ready</string>
+    <string name="onboarding_finish_tip_backup_body">Open Convolver to browse 5,000+ AutoEQ headphone profiles, or save your own setups right from the bottom dock.</string>
 
     <string name="limit_session_control_conflict_title">Disable other audio effect apps</string>
     <string name="limit_session_control_conflict">Audio effect apps using Android\'s built-in Dynamic Processing effect interfere with this app.</string>
@@ -698,7 +693,7 @@
     <string name="info_bypass_speaker_body">Pauses your headphone EQ and effects whenever sound plays through the built-in phone speakers, then turns them right back on as soon as you plug in or connect headphones.</string>
 
     <string name="info_suspend_title">Sleep when silent (Battery saver)</string>
-    <string name="info_suspend_body">Puts the audio engine completely to sleep whenever no music is playing, dropping background CPU usage to 0%. Turn this off only if an app loses sound after pausing.</string>
+    <string name="info_suspend_body" formatted="false">Puts the audio engine completely to sleep whenever no music is playing, dropping background CPU usage to 0%. Turn this off only if an app loses sound after pausing.</string>
 
     <string name="info_benchmark_title">Convolver speed calibration</string>
     <string name="info_benchmark_body">Runs a quick 3-second test on your phone\'s processor to pick the fastest math path for Convolver impulse files. Safe to leave off on modern phones since the built-in NEON engine is already fast.</string>
@@ -864,7 +859,7 @@
     <string name="hearing_match_applied">Per-ear hearing match saved &amp; enabled</string>
     <string name="hearing_match_audio_unavailable">Could not start tone playback on this device</string>
     <string name="hearing_match_volume_high">Phone volume is high (%1$d%%). Lower to a normal listening level before starting.</string>
-    <string name="hearing_match_volume_lower_50">Lower to 50%</string>
+    <string name="hearing_match_volume_lower_50" formatted="false">Lower to 50%</string>
     <string name="hearing_match_volume_muted">Phone volume is muted — turn it up to a normal listening level so you can hear the tones.</string>
 
     <!-- File library preference -->

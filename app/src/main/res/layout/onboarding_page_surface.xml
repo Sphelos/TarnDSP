@@ -26,7 +26,7 @@
                 android:layout_height="38dp"
                 android:layout_marginEnd="12dp"
                 app:cardBackgroundColor="?attr/colorPrimaryContainer"
-                app:cardCornerRadius="11dp"
+                app:cardCornerRadius="@dimen/corner_radius"
                 app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 
@@ -86,7 +86,7 @@
             android:clickable="true"
             android:focusable="true"
             app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="@dimen/corner_radius"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="1dp">
@@ -156,7 +156,7 @@
                 android:focusable="true"
                 android:minHeight="52dp"
                 app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="12dp"
+                app:cardCornerRadius="@dimen/corner_radius"
                 app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
@@ -204,7 +204,7 @@
                 android:focusable="true"
                 android:minHeight="52dp"
                 app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="12dp"
+                app:cardCornerRadius="@dimen/corner_radius"
                 app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
@@ -252,7 +252,7 @@
                 android:focusable="true"
                 android:minHeight="52dp"
                 app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="12dp"
+                app:cardCornerRadius="@dimen/corner_radius"
                 app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
@@ -303,7 +303,7 @@
             android:focusable="true"
             android:visibility="gone"
             app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="12dp"
+            app:cardCornerRadius="@dimen/corner_radius"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="1dp">

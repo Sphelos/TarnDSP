@@ -482,13 +482,19 @@ class OnboardingFragment : Fragment() {
         val selectedText = selectedStroke
         val defaultText = requireContext().resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface)
         val dp = resources.displayMetrics.density
+        val customTf = CustomFontManager.getTypeface(requireContext(), prefsApp)
 
         swatches.forEach { (card, label, theme) ->
             val selected = theme == activeTheme
             card.strokeColor = if (selected) selectedStroke else defaultStroke
             card.strokeWidth = ((if (selected) 2f else 1f) * dp).toInt()
             label.setTextColor(if (selected) selectedText else defaultText)
-            label.setTypeface(label.typeface, if (selected) Typeface.BOLD else Typeface.NORMAL)
+            val style = if (selected) Typeface.BOLD else Typeface.NORMAL
+            if (customTf != null) {
+                label.typeface = CustomFontManager.getStyledTypeface(customTf, style)
+            } else {
+                label.setTypeface(label.typeface, style)
+            }
             UiMotion.attachPressScale(card)
             card.setOnClickListener {
                 if (AppTheme.fromNameSafe(prefsApp.get<String>(R.string.key_appearance_app_theme)) != theme) {

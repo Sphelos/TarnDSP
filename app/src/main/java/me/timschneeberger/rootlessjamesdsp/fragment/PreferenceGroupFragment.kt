@@ -18,7 +18,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.XmlRes
-import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -51,11 +50,13 @@ import me.timschneeberger.rootlessjamesdsp.preference.EqualizerPreference
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.preference.MaterialSeekbarPreference
 import me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
+import me.timschneeberger.rootlessjamesdsp.service.BaseAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.utils.AudioSampleRateDetector
 import me.timschneeberger.rootlessjamesdsp.utils.AutoEqImpulseGenerator
 import me.timschneeberger.rootlessjamesdsp.utils.ConvolverSampleRateFiles
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
 import me.timschneeberger.rootlessjamesdsp.utils.EarSafetyManager
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
@@ -94,6 +95,9 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
     private fun isEarSafetyPollingAllowed(): Boolean {
         if (!isAdded || !earSafetyResumed || earSafetyStatusUpdater == null) return false
+        if (BaseAudioProcessorService.activeServices <= 0 || RootlessAudioProcessorService.liveIdleGated) {
+            return false
+        }
         val key = earSafetyEnabledKey ?: return false
         val enabled = preferenceManager.sharedPreferences?.getBoolean(key, false) == true
         val expanded = earSafetyStatusPref?.isVisible == true
@@ -268,11 +272,15 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 text = formatter(clamped)
                 textSize = 12f
                 typeface = android.graphics.Typeface.MONOSPACE
+                fontFeatureSettings = "tnum"
             }
             header.addView(titleTv)
             header.addView(valTv)
             box.addView(header)
 
+            val hasCustomFont = CustomFontManager.getTypeface(ctx, prefsApp) != null
+            val sliderTopMargin = if (hasCustomFont) (-4).dpToPx else (-10).dpToPx
+            val sliderBottomMargin = if (hasCustomFont) (-4).dpToPx else (-6).dpToPx
             val slider = Slider(ctx).apply {
                 valueFrom = minVal
                 valueTo = maxVal
@@ -283,8 +291,8 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply {
-                    topMargin = (-10).dpToPx
-                    bottomMargin = (-6).dpToPx
+                    topMargin = sliderTopMargin
+                    bottomMargin = sliderBottomMargin
                 }
                 addOnChangeListener { _, v, _ ->
                     valTv.text = formatter(v)
@@ -423,7 +431,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
             addView(box)
         }
 
-        MaterialAlertDialogBuilder(ctx)
+        val dialog = MaterialAlertDialogBuilder(ctx)
             .setTitle(getString(R.string.convolver_autoeq_tune_title, name.ifBlank { "AutoEQ" }))
             .setView(scroll)
             .setPositiveButton(R.string.convolver_autoeq_tune_apply) { _, _ ->
@@ -440,6 +448,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        CustomFontManager.applyToDialog(dialog, prefsApp)
     }
 
     private val listener =
@@ -463,17 +472,24 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (!isAdded) return
             when(intent?.action) {
                 Constants.ACTION_PRESET_LOADED -> {
                     val id = this@PreferenceGroupFragment.id
                     Timber.d("Reloading group fragment for ${this@PreferenceGroupFragment.preferenceManager.sharedPreferencesName}")
-                    (requireParentFragment() as DspFragment).restartFragment(id, cloneInstance(this@PreferenceGroupFragment))
+                    (parentFragment as? DspFragment)?.restartFragment(id, cloneInstance(this@PreferenceGroupFragment))
                 }
                 Constants.ACTION_REPORT_SAMPLE_RATE -> {
                     reportedProcessingSampleRate = intent
                         .getFloatExtra(Constants.EXTRA_SAMPLE_RATE, 0f)
                         .roundToInt()
                     convolverStatusUpdater?.invoke()
+                }
+                Constants.ACTION_IDLE_STATE_CHANGED -> {
+                    if (earSafetyStatusUpdater != null && earSafetyResumed) {
+                        earSafetyStatusUpdater?.invoke()
+                        updateEarSafetyPolling()
+                    }
                 }
             }
         }
@@ -496,6 +512,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         requireContext().registerLocalReceiver(receiver, IntentFilter().apply {
             addAction(Constants.ACTION_PRESET_LOADED)
             addAction(Constants.ACTION_REPORT_SAMPLE_RATE)
+            addAction(Constants.ACTION_IDLE_STATE_CHANGED)
         })
 
         when(args.getInt(BUNDLE_XML_RES)) {
@@ -752,14 +769,14 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 )
             }.toTypedArray()
 
-            AlertDialog.Builder(requireContext())
+            MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.convolver_sample_rate_files)
                 .setItems(rateLabels) { _, rateIndex ->
                     val rate = sampleRates[rateIndex]
                     val choices = arrayOf(getString(R.string.convolver_sample_rate_use_default)) +
                         filePreference.entries.map(CharSequence::toString)
 
-                    AlertDialog.Builder(requireContext())
+                    MaterialAlertDialogBuilder(requireContext())
                         .setTitle(
                             getString(
                                 R.string.convolver_sample_rate_select_file,
@@ -820,7 +837,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
             )
         }
 
-        MaterialAlertDialogBuilder(ctx)
+        val dialog = MaterialAlertDialogBuilder(ctx)
             .setTitle(R.string.convolver_advanced_editing)
             .setView(container)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -828,11 +845,12 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                     .ifEmpty { Constants.DEFAULT_CONVOLVER_ADVIMP }
                 sharedPreferences.edit().putString(advImpKey, updated).apply()
             }
-            .setNeutralButton(R.string.convolver_autoeq_tune_flat) { _, _ ->
+            .setNeutralButton(R.string.peq_reset) { _, _ ->
                 sharedPreferences.edit().putString(advImpKey, Constants.DEFAULT_CONVOLVER_ADVIMP).apply()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        CustomFontManager.applyToDialog(dialog, prefsApp)
     }
 
     private fun setupEarSafetyPreferences() {
@@ -919,10 +937,8 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
     override fun onResume() {
         super.onResume()
         earSafetyResumed = true
-        if (isEarSafetyPollingAllowed()) {
-            earSafetyStatusUpdater?.invoke()
-            updateEarSafetyPolling()
-        }
+        earSafetyStatusUpdater?.invoke()
+        updateEarSafetyPolling()
     }
 
     override fun onPause() {

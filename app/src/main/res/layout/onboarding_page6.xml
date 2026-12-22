@@ -20,7 +20,7 @@
             android:layout_width="68dp"
             android:layout_height="68dp"
             app:cardBackgroundColor="?attr/colorPrimaryContainer"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="@dimen/corner_radius"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
 
@@ -58,7 +58,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="@dimen/corner_radius"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="1dp">

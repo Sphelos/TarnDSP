@@ -138,7 +138,7 @@
     </style>
 
     <style name="AppTheme.AlertDialogTheme" parent="@style/ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="dialogCornerRadius">22dp</item>
+        <item name="dialogCornerRadius">@dimen/corner_radius</item>
         <item name="colorBackgroundFloating">?attr/colorSurface</item>
         <item name="dialogPreferredPadding">20dp</item>
         <item name="buttonBarPositiveButtonStyle">@style/AppTheme.AlertDialogButton</item>

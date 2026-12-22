@@ -24,9 +24,12 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.roundToInt
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
+import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
+import org.koin.android.ext.android.inject
 import timber.log.Timber
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,6 +48,7 @@ import kotlin.math.sin
  * Vicanek Hearing Match filter bank without touching the user's own PEQ bands.
  */
 class HearingMatchDialogFragment : DialogFragment() {
+    private val prefsApp: Preferences.App by inject()
     private var step = -1 // -1 = intro, 0..9 = 5 L + 5 R tones, 10 = summary
     private val thresholdsDb = arrayOfNulls<Float>(TOTAL_STEPS)
     private var currentDb = MIN_DB
@@ -102,6 +106,11 @@ class HearingMatchDialogFragment : DialogFragment() {
         outState.putBooleanArray(STATE_THRESHOLDS_SET, BooleanArray(TOTAL_STEPS) { thresholdsDb[it] != null })
     }
 
+    override fun onStart() {
+        super.onStart()
+        dialog?.let { CustomFontManager.applyToDialog(it, prefsApp) }
+    }
+
     override fun onResume() {
         super.onResume()
         if (hasPaused) {
@@ -136,6 +145,9 @@ class HearingMatchDialogFragment : DialogFragment() {
             step < 0 -> renderIntro(ctx)
             step < TOTAL_STEPS -> renderToneStep(ctx)
             else -> renderSummary(ctx)
+        }
+        CustomFontManager.getTypeface(ctx, prefsApp)?.let { tf ->
+            CustomFontManager.applyToViewTree(contentContainer, tf)
         }
     }
 
@@ -302,6 +314,7 @@ class HearingMatchDialogFragment : DialogFragment() {
             text = formatDbfs(currentDb)
             textSize = 26f
             typeface = Typeface.MONOSPACE
+            fontFeatureSettings = "tnum"
             gravity = Gravity.CENTER
             setPadding(0, 8.dpToPx, 0, 16.dpToPx)
         }
@@ -448,6 +461,7 @@ class HearingMatchDialogFragment : DialogFragment() {
             text = table
             textSize = 14f
             typeface = Typeface.MONOSPACE
+            fontFeatureSettings = "tnum"
             setLineSpacing(4f, 1.15f)
             setPadding(0, 0, 0, 16.dpToPx)
         }
