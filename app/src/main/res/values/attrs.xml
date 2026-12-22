@@ -43,6 +43,7 @@
         <attr name="iconCentered" format="boolean" />
         <attr name="cardBackground" format="color" />
         <attr name="cardMargin" format="dimension" />
+        <attr name="compact" format="boolean" />
     </declare-styleable>
 
     <declare-styleable name="NumberInputBox">

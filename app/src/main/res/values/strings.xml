@@ -259,14 +259,14 @@
     <string name="onboarding_fix_permissions">One or more permissions were revoked by you or the system.\nIn order to ensure that this app behaves correctly, you need to grant these permissions again.\n\nPlease redo the setup wizard to re-grant these permissions.</string>
 
     <string name="onboarding_capture_title">How audio capture works</string>
-    <string name="onboarding_capture_subtitle">A quick overview before setup so you know what to expect.</string>
+    <string name="onboarding_capture_subtitle">A quick heads-up before setup.</string>
     <string name="onboarding_capture_modes_title">Normal mode vs. Shizuku Submix</string>
-    <string name="onboarding_capture_modes_body">Normal mode works out of the box with YouTube, Apple Music, and podcasts. Shizuku Submix adds Spotify and system-wide audio with no Screen Share icon (falls back automatically after reboot).</string>
-    <string name="onboarding_capture_eq_title">Disable built-in app equalizers</string>
-    <string name="onboarding_capture_eq_body">Turn off competing EQ apps or built-in equalizers inside Spotify and your phone\'s sound settings to avoid double processing, muffled tone, or volume swings.</string>
+    <string name="onboarding_capture_modes_body">Normal covers YouTube and podcasts. Shizuku Submix adds Spotify with no Screen Share icon (falls back on reboot).</string>
+    <string name="onboarding_capture_eq_title">Disable built-in equalizers</string>
+    <string name="onboarding_capture_eq_body">Turn off other EQ apps and Spotify\'s built-in EQ to avoid double processing or volume swings.</string>
     <string name="onboarding_capture_calls_title">Calls &amp; low-latency gaming</string>
-    <string name="onboarding_capture_calls_body">Phone calls bypass automatically. Processing adds a tiny delay—exclude games anytime or tune your buffer with the 30s Stability Tuner in Settings.</string>
-    <string name="onboarding_methods_subtitle">Pick how you\'d like to grant TarnDSP its one-time setup permissions.</string>
+    <string name="onboarding_capture_calls_body">Calls bypass automatically. Exclude games or tune delay with Settings\' Stability Tuner.</string>
+    <string name="onboarding_methods_subtitle">Choose how to grant one-time setup permissions.</string>
     <string name="onboarding_methods_tap_hint">Tap a setup method above to continue</string>
 
     <string name="onboarding_methods_title">Choose setup method</string>
@@ -275,21 +275,21 @@
     <string name="onboarding_methods_unsupported_append">incompatible</string>
     <string name="onboarding_methods_adb_title">ADB</string>
     <!-- Rootless flavor -->
-    <string name="onboarding_methods_rootless_shizuku">• No computer required — set up right on your phone\n• Grants one-time setup permissions in one tap\n• Also unlocks Shizuku Submix for Spotify &amp; system-wide audio with no Screen Share icon\n• Android 11+ (Wireless Debugging)</string>
-    <string name="onboarding_methods_rootless_adb">• One-time USB setup using a computer browser (WebADB)\n• Android 10+ supported\n• Sets up Normal mode capture (you can add Shizuku anytime later)</string>
+    <string name="onboarding_methods_rootless_shizuku">• No computer needed — right on your phone\n• Grants setup permissions in one tap\n• Adds Spotify Submix, no Screen Share icon\n• Android 11+ (Wireless Debugging)</string>
+    <string name="onboarding_methods_rootless_adb">• One-time USB setup via WebADB in Chrome\n• Android 10+ supported\n• Normal mode (add Shizuku anytime later)</string>
     <!-- Root flavor -->
     <string name="onboarding_methods_root_root">\u25CF Recommended\n\u25CF No external computer required\n\u25CF All Android versions</string>
 
     <string name="onboarding_adb_shizuku_title">Shizuku setup</string>
     <string name="onboarding_adb_adb_title">ADB setup</string>
-    <string name="onboarding_adb_caption">TarnDSP needs one-time setup permissions so it can route and process your audio. Follow the steps below.</string>
+    <string name="onboarding_adb_caption">One-time permissions so TarnDSP can process audio.</string>
     <string name="onboarding_adb_shizuku_install_button">Install Shizuku</string>
     <string name="onboarding_adb_shizuku_install_button_done">Already installed</string>
-    <string name="onboarding_adb_shizuku_install_instruction">Install \'Shizuku\' from Google Play.</string>
-    <string name="onboarding_adb_shizuku_open_instruction">Open Shizuku, tap <b>Start via Wireless Debugging</b>, pair your phone, and press Start. Need help? Check Shizuku\'s built-in guide.</string>
+    <string name="onboarding_adb_shizuku_install_instruction">Install Shizuku from Google Play.</string>
+    <string name="onboarding_adb_shizuku_open_instruction">Open Shizuku, tap &lt;b&gt;Start via Wireless Debugging&lt;/b&gt;, pair, and press Start.</string>
     <string name="onboarding_adb_shizuku_open_button">Launch Shizuku</string>
     <string name="onboarding_adb_shizuku_open_button_done">Already active</string>
-    <string name="onboarding_adb_shizuku_grant_instruction">Tap the button and grant this app access to Shizuku.</string>
+    <string name="onboarding_adb_shizuku_grant_instruction">Tap below to grant TarnDSP access to Shizuku.</string>
     <string name="onboarding_adb_shizuku_grant_button">Grant access</string>
     <string name="onboarding_adb_shizuku_not_installed">Shizuku is not yet installed. Please download and install it from Google Play first.</string>
     <string name="onboarding_adb_shizuku_not_installed_title">Shizuku is not yet installed</string>
@@ -304,14 +304,14 @@
     <string name="onboarding_adb_not_granted_title">Permission not yet granted</string>
     <string name="onboarding_adb_dump_permission_not_granted">Please follow the instructions first and try again. The DUMP permission has not been granted.</string>
     <string name="onboarding_adb_project_media_not_granted">Please follow the instructions first and try again. The PROJECT_MEDIA permission has not been granted.</string>
-    <string name="onboarding_adb_manual_step1">Go to Android\'s hidden development settings and enable USB debugging. You need to unlock these settings by tapping the build number in the system settings several times.</string>
-    <string name="onboarding_adb_manual_step2">Open https://app.webadb.com in your computer\'s browser (works best in Chrome) and connect your device using USB to the computer.</string>
-    <string name="onboarding_adb_manual_step3">Add and connect the USB device in WebADB.</string>
-    <string name="onboarding_adb_manual_step4">Navigate to \'Interactive Shell\' and execute the following command in the shell: \'pm grant %s android.permission.DUMP\'</string>
-    <string name="onboarding_adb_manual_step5">Tap \'Next\' in this app to continue.</string>
-    <string name="onboarding_adb_manual_step5b_required">Execute the following command to grant permanent permission to project audio: \'appops set %s PROJECT_MEDIA allow\'</string>
-    <string name="onboarding_adb_manual_step5c">(Optional) In addition to the previous step, you can also enable auto-start by executing the following command: \'appops set %s SYSTEM_ALERT_WINDOW allow\'</string>
-    <string name="onboarding_adb_manual_step1_button">Open development settings</string>
+    <string name="onboarding_adb_manual_step1">Turn on USB debugging (tap Build number 7× to unlock).</string>
+    <string name="onboarding_adb_manual_step2">Open https://app.webadb.com in Chrome and connect via USB.</string>
+    <string name="onboarding_adb_manual_step3">Add and connect your device in WebADB.</string>
+    <string name="onboarding_adb_manual_step4">Interactive Shell — run:\npm grant %s android.permission.DUMP</string>
+    <string name="onboarding_adb_manual_step5">Tap Next below to continue.</string>
+    <string name="onboarding_adb_manual_step5b_required">Required — run:\nappops set %s PROJECT_MEDIA allow</string>
+    <string name="onboarding_adb_manual_step5c">Optional (auto-start) — run:\nappops set %s SYSTEM_ALERT_WINDOW allow</string>
+    <string name="onboarding_adb_manual_step1_button">Open developer settings</string>
 
     <string name="onboarding_perm_title">Final permissions</string>
     <string name="onboarding_perm_caption">Almost done. Review these permissions and tap Next to grant what Android needs.</string>
