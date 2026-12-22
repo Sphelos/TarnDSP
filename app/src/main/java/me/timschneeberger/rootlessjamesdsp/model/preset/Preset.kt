@@ -12,6 +12,7 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.br
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.toast
 import me.timschneeberger.rootlessjamesdsp.utils.storage.SharedPrefsXmlImporter
+import me.timschneeberger.rootlessjamesdsp.utils.storage.StorageUtils
 import me.timschneeberger.rootlessjamesdsp.utils.storage.Tar
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -19,6 +20,7 @@ import org.xml.sax.SAXException
 import timber.log.Timber
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import javax.xml.parsers.DocumentBuilderFactory
@@ -34,7 +36,7 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
     }
 
     fun validate(): Boolean {
-        return validate(FileInputStream(file()))
+        return FileInputStream(file()).use { validate(it) }
     }
 
     /**
@@ -43,27 +45,35 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
     fun load(): PresetMetadata {
         val file = file()
         Timber.d("Loading preset from ${file.path}")
-        return load(
-            ctx,
-            FileInputStream(file)
-        )
+        return try {
+            FileInputStream(file).use { stream ->
+                load(ctx, stream)
+            }
+        } catch (ex: Exception) {
+            Timber.e(ex, "Failed to load preset '$name' from '${file.path}'")
+            throw ex
+        }
     }
 
     fun save(): Boolean {
         val targetFile = file()
-        if (targetFile.exists())
-            targetFile.delete()
-
         try {
             externalPath.mkdirs()
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Timber.w(ex, "Failed to create preset directory '${externalPath.path}'")
+        }
 
-        Timber.d("Saving preset $name to ${targetFile.path}")
+        val tmpFile = File(externalPath, "${targetFile.name}.tmp")
+        var tmpLiveprogFile: File? = null
+        Timber.d("Saving preset $name to ${targetFile.path} (staging: ${tmpFile.path})")
 
-
-        // Create a TarOutputStream
         try {
-            Tar.Composer(targetFile).use { c ->
+            if (tmpFile.exists()) {
+                tmpFile.delete()
+            }
+
+            // Compose into a staging temp file so an error never destroys the existing preset.
+            Tar.Composer(tmpFile).use { c ->
                 c.metadata = mutableMapOf(
                     META_VERSION to PRESET_VERSION,
                     META_APP_VERSION to BuildConfig.VERSION_NAME,
@@ -78,28 +88,45 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
                     ?.filter { it.extension == "xml" }
                     ?.forEach(c::add)
 
-                findLiveprogScriptPath(ctx)?.let { path ->
-                    val liveprogFile = File(path)
-                    if (liveprogFile.exists()) {
-                        Timber.d("Saving included liveprog script state from '$path'")
-
-                        c.metadata[META_LIVEPROG_INCLUDED] = true.toString()
-                        File(ctx.cacheDir, FILE_LIVEPROG).let {
-                            liveprogFile.copyTo(it, overwrite = true)
-                            c.add(it)
+                // A missing, unreadable, or invalid liveprog script must never abort saving DSP settings.
+                runCatching {
+                    findLiveprogScriptPath(ctx)?.let { path ->
+                        val liveprogFile = File(path)
+                        if (liveprogFile.isFile && liveprogFile.canRead()) {
+                            Timber.d("Saving included liveprog script state from '$path'")
+                            val staged = File.createTempFile("liveprog_save_", ".tmp", ctx.cacheDir)
+                            tmpLiveprogFile = staged
+                            liveprogFile.copyTo(staged, overwrite = true)
+                            if (c.add(staged, FILE_LIVEPROG)) {
+                                c.metadata[META_LIVEPROG_INCLUDED] = true.toString()
+                            }
                         }
                     }
+                }.onFailure { ex ->
+                    Timber.w(ex, "Skipping liveprog script while saving preset '$name'")
+                    c.metadata[META_LIVEPROG_INCLUDED] = false.toString()
                 }
+            }
+
+            if (!replaceFileAtomically(tmpFile, targetFile)) {
+                Timber.e("Failed to replace preset '${targetFile.path}' from '${tmpFile.path}'")
+                return false
             }
         }
         catch (ex: ErrnoException) {
-            Timber.d(ex)
+            Timber.e(ex, "Failed to save preset '$name' to '${targetFile.path}' (errno=${ex.errno})")
             ex.localizedMessage?.let { ctx.toast(it) }
             return false
         }
         catch (ex: Exception) {
-            Timber.d(ex)
+            Timber.e(ex, "Failed to save preset '$name' to '${targetFile.path}'")
             return false
+        }
+        finally {
+            tmpLiveprogFile?.delete()
+            if (tmpFile.exists()) {
+                tmpFile.delete()
+            }
         }
 
         return true
@@ -118,15 +145,84 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
         const val META_LIVEPROG_INCLUDED = "liveprog_included" /* version 2+ */
         const val META_MIN_VERSION_CODE = "min_version_code" /* version 3+ */
 
+        private val loadLock = Any()
+
         private fun currentPath(ctx: Context) = File(ctx.applicationInfo.dataDir + "/shared_prefs")
-        private fun isKnownEntry(n: String): Boolean {
+        internal fun isKnownEntry(n: String): Boolean {
             if (n.contains("..") || n.startsWith("/") || n.startsWith("\\") || n.contains("/") || n.contains("\\")) {
                 return false
             }
-            return (n.startsWith("dsp_") && n.endsWith("xml")) || n == FILE_LIVEPROG
+            return (n.startsWith("dsp_") && n.endsWith(".xml")) || n == FILE_LIVEPROG
         }
 
-        fun validate(inputStream: InputStream) = Tar.Reader(inputStream, ::isKnownEntry).validate()
+        /**
+         * Replaces [targetFile] with [tmpFile] without ever deleting [targetFile] before composition finishes.
+         * Falls back to in-place copy overwrite and delete+rename when FUSE/scoped storage rejects renameTo.
+         */
+        internal fun replaceFileAtomically(tmpFile: File, targetFile: File): Boolean {
+            if (!tmpFile.isFile || tmpFile.length() <= 0L) {
+                return false
+            }
+            val expectedLen = tmpFile.length()
+            targetFile.parentFile?.let { parent ->
+                if (!parent.exists()) parent.mkdirs()
+            }
+
+            if (tmpFile.renameTo(targetFile)) {
+                return true
+            }
+
+            // Scoped/FUSE storage (/sdcard/Android/data) may reject renameTo over an existing file.
+            try {
+                FileInputStream(tmpFile).use { input ->
+                    FileOutputStream(targetFile, false).use { output ->
+                        input.copyTo(output)
+                        output.flush()
+                        runCatching { output.fd.sync() }
+                    }
+                }
+                if (targetFile.isFile && targetFile.length() == expectedLen) {
+                    return true
+                }
+            } catch (ex: IOException) {
+                Timber.w(ex, "In-place overwrite fallback failed for '${targetFile.path}'; retrying delete+rename")
+            }
+
+            if (targetFile.exists() && !targetFile.delete()) {
+                Timber.w("Could not delete existing target '${targetFile.path}' before rename")
+            }
+            if (tmpFile.renameTo(targetFile)) {
+                return true
+            }
+
+            return try {
+                tmpFile.copyTo(targetFile, overwrite = true)
+                targetFile.isFile && targetFile.length() == expectedLen
+            } catch (ex: IOException) {
+                Timber.e(ex, "Final copy fallback failed for '${targetFile.path}'")
+                false
+            }
+        }
+
+        /**
+         * Creates an isolated temporary extraction directory under [cacheDir] so rapid preset switches
+         * cannot collide on a shared folder name.
+         */
+        internal fun createUniqueTempDir(cacheDir: File, prefix: String = "preset_"): File {
+            if (!cacheDir.exists()) {
+                cacheDir.mkdirs()
+            }
+            val tempFile = File.createTempFile(prefix, "", cacheDir)
+            if (!tempFile.delete() || !tempFile.mkdirs()) {
+                throw IOException("Failed to create temp directory '${tempFile.absolutePath}'")
+            }
+            return tempFile
+        }
+
+        fun validate(inputStream: InputStream): Boolean =
+            Tar.Reader(inputStream, ::isKnownEntry).validate { meta ->
+                meta[BackupManager.META_IS_BACKUP]?.toBoolean() != true
+            }
 
         /**
          * @exception Exception if preset cannot be loaded
@@ -134,75 +230,84 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
         fun load(ctx: Context, stream: InputStream): PresetMetadata {
             Timber.d("Loading preset from stream")
 
-            val targetFolder = File(ctx.cacheDir, "preset")
-            var copiedLiveprogTemp: File? = null
-            val metadata = try {
-                val extractedMeta = Tar.Reader(stream, ::isKnownEntry).extract(targetFolder)
-                    ?: throw Exception(ctx.getString(R.string.filelibrary_corrupted))
+            val metadata = synchronized(loadLock) {
+                val targetFolder = createUniqueTempDir(ctx.cacheDir, "preset_")
+                var extractedLiveprogFile: File? = null
+                try {
+                    val extractedMeta = Tar.Reader(stream, ::isKnownEntry).extract(targetFolder)
+                        ?: throw Exception(ctx.getString(R.string.filelibrary_corrupted))
 
-                if (extractedMeta[BackupManager.META_IS_BACKUP]?.toBoolean() == true) {
-                    Timber.e("This is a backup file, not a preset file")
-                    throw Exception(ctx.getString(R.string.filelibrary_is_backup_not_preset))
-                }
-
-                val version = extractedMeta[META_VERSION]?.toIntOrNull() ?: 2
-                Timber.d("Loaded preset file version $version")
-
-                val minVersionCode = extractedMeta[META_MIN_VERSION_CODE]?.toIntOrNull() ?: 0
-                if (BuildConfig.VERSION_CODE < minVersionCode) {
-                    Timber.w("Preset too new. Version code $minVersionCode or later required")
-                    throw Exception(ctx.getString(R.string.filelibrary_file_too_new))
-                }
-
-                val files = targetFolder.listFiles()
-                if (files == null || files.isEmpty()) {
-                    Timber.e("Preset archive did not contain any useful data")
-                    throw Exception(ctx.getString(R.string.filelibrary_corrupted))
-                }
-
-                val liveprogIncluded = extractedMeta[META_LIVEPROG_INCLUDED].toBoolean()
-
-                files.forEach next@ { f ->
-                    if (!isKnownEntry(f.name))
-                        return@next
-
-                    if (f.name.startsWith("dsp_") && f.extension == "xml") {
-                        SharedPrefsXmlImporter.importXmlFile(ctx, f)
-                        Timber.d("Imported preset prefs into ${f.nameWithoutExtension}")
-                    } else if (f.name == FILE_LIVEPROG && liveprogIncluded) {
-                        val target = File(currentPath(ctx), f.name)
-                        f.copyTo(target, overwrite = true)
-                        copiedLiveprogTemp = target
-                        Timber.d("Copying to ${target.absolutePath}")
+                    if (extractedMeta[BackupManager.META_IS_BACKUP]?.toBoolean() == true) {
+                        Timber.e("This is a backup file, not a preset file")
+                        throw Exception(ctx.getString(R.string.filelibrary_is_backup_not_preset))
                     }
-                }
 
-                copiedLiveprogTemp?.let { tempPath ->
-                    findLiveprogScriptPath(ctx)?.let {
-                        val originalFile = File(it)
-                        val targetFile =
-                            File("${ctx.getExternalFilesDir(null)!!.path}/Liveprog", originalFile.name)
+                    val version = extractedMeta[META_VERSION]?.toIntOrNull() ?: 2
+                    Timber.d("Loaded preset file version $version")
 
-                        if (!targetFile.exists()) {
-                            Timber.d("Extracting embedded liveprog file to '${targetFile.absolutePath}'")
-                            tempPath.copyTo(targetFile, overwrite = true)
-                        } else {
-                            Timber.d("Copying parameters of embedded liveprog file to '${targetFile.absolutePath}'")
-                            val parser = EelParser()
-                            val parserNew = EelParser()
-                            parser.load(tempPath.absolutePath)
-                            parserNew.load(targetFile.absolutePath)
-                            parser.properties.forEach(parserNew::manipulateProperty)
-                            parserNew.save()
+                    val minVersionCode = extractedMeta[META_MIN_VERSION_CODE]?.toIntOrNull() ?: 0
+                    if (BuildConfig.VERSION_CODE < minVersionCode) {
+                        Timber.w("Preset too new. Version code $minVersionCode or later required")
+                        throw Exception(ctx.getString(R.string.filelibrary_file_too_new))
+                    }
+
+                    val files = targetFolder.listFiles()
+                    if (files == null || files.isEmpty()) {
+                        Timber.e("Preset archive did not contain any useful data")
+                        throw Exception(ctx.getString(R.string.filelibrary_corrupted))
+                    }
+
+                    // Clear stale DSP prefs so older presets lacking newer dsp_*.xml files do not inherit old effects.
+                    SharedPrefsXmlImporter.clearDspPrefs(ctx)
+
+                    val liveprogIncluded = extractedMeta[META_LIVEPROG_INCLUDED].toBoolean()
+
+                    files.forEach next@{ f ->
+                        if (!isKnownEntry(f.name))
+                            return@next
+
+                        if (f.name.startsWith("dsp_") && f.extension == "xml") {
+                            SharedPrefsXmlImporter.importXmlFile(ctx, f)
+                            Timber.d("Imported preset prefs into ${f.nameWithoutExtension}")
+                        } else if (f.name == FILE_LIVEPROG && liveprogIncluded) {
+                            extractedLiveprogFile = f
                         }
-                        ctx.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_RELOAD_LIVEPROG))
                     }
-                }
 
-                extractedMeta.toMutableMap()
-            } finally {
-                copiedLiveprogTemp?.delete()
-                targetFolder.deleteRecursively()
+                    extractedLiveprogFile?.let { tempPath ->
+                        runCatching {
+                            findLiveprogScriptPath(ctx, allowLegacyAbsoluteBasename = true)?.let {
+                                val originalFile = File(it)
+                                val targetFile =
+                                    File("${ctx.getExternalFilesDir(null)!!.path}/Liveprog", originalFile.name)
+
+                                if (!targetFile.exists()) {
+                                    targetFile.parentFile?.mkdirs()
+                                    Timber.d("Extracting embedded liveprog file to '${targetFile.absolutePath}'")
+                                    tempPath.copyTo(targetFile, overwrite = true)
+                                } else {
+                                    Timber.d("Copying parameters of embedded liveprog file to '${targetFile.absolutePath}'")
+                                    val parser = EelParser()
+                                    val parserNew = EelParser()
+                                    parser.load(tempPath.absolutePath)
+                                    parserNew.load(targetFile.absolutePath)
+                                    parser.properties.forEach(parserNew::manipulateProperty)
+                                    parserNew.save()
+                                }
+                                ctx.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_RELOAD_LIVEPROG))
+                            }
+                        }.onFailure { ex ->
+                            Timber.w(ex, "Non-fatal embedded liveprog restore warning")
+                        }
+                    }
+
+                    extractedMeta.toMutableMap()
+                } catch (ex: Exception) {
+                    Timber.e(ex, "Failed to load preset from stream")
+                    throw ex
+                } finally {
+                    targetFolder.deleteRecursively()
+                }
             }
 
             ctx.broadcastPresetLoadEvent()
@@ -210,7 +315,10 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
             return metadata
         }
 
-        private fun findLiveprogScriptPath(ctx: Context): String? {
+        private fun findLiveprogScriptPath(
+            ctx: Context,
+            allowLegacyAbsoluteBasename: Boolean = false
+        ): String? {
             val xmlFile = File(currentPath(ctx), "${Constants.PREF_LIVEPROG}.xml")
             if (!xmlFile.exists())
                 return null
@@ -246,7 +354,24 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
                     if (nameAttr == ctx.getString(R.string.key_liveprog_file)) {
                         val rel = node.textContent?.trim().orEmpty()
                         if (rel.isEmpty()) return null
-                        val resolved = File(extRoot, rel).canonicalFile
+                        val resolved = if (File(rel).isAbsolute) {
+                            val candidate = File(rel).canonicalFile
+                            if (candidate.path.startsWith(liveprogPrefix)) {
+                                candidate
+                            } else if (
+                                allowLegacyAbsoluteBasename &&
+                                candidate.path.contains("/files/Liveprog/") &&
+                                candidate.extension.equals("eel", ignoreCase = true)
+                            ) {
+                                val safeName = StorageUtils.sanitizeFileName(candidate.name) ?: return null
+                                File(liveprogDir, safeName).canonicalFile
+                            } else {
+                                Timber.w("Blocked out-of-bounds liveprog script path: $rel")
+                                return null
+                            }
+                        } else {
+                            File(extRoot, rel).canonicalFile
+                        }
                         if (!resolved.path.startsWith(liveprogPrefix)) {
                             Timber.w("Blocked out-of-bounds liveprog script path: $rel")
                             return null

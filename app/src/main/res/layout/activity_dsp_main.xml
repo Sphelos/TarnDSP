@@ -79,6 +79,18 @@
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="11sp"
                     tools:text="STBY · 7 ON" />
+
+                <ImageButton
+                    android:id="@+id/tablet_flip_side_btn"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/ripple_control_4dp"
+                    android:contentDescription="@string/tablet_switch_rail_side"
+                    android:scaleType="centerInside"
+                    android:visibility="gone"
+                    app:srcCompat="@drawable/ic_twotone_swap_horiz_24dp"
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <!-- Expandable active monitor drawer inside the same glass surface -->

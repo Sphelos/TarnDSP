@@ -40,6 +40,10 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.DialogPreference.TargetFragment
 import androidx.preference.Preference
+import androidx.transition.ChangeBounds
+import androidx.transition.Transition
+import androidx.transition.TransitionListenerAdapter
+import androidx.transition.TransitionManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.snackbar.Snackbar
@@ -130,6 +134,9 @@ class MainActivity : BaseActivity() {
     private val topDotSecondaryColor by lazy { resolveColorAttribute(com.google.android.material.R.attr.colorSecondary) }
     private val topDotOutlineColor by lazy { resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant) }
 
+    private val isTabletSplitMode: Boolean
+        get() = ::binding.isInitialized && binding.tabletSplitRoot != null
+
     private var processorService: BaseAudioProcessorService? = null
     private var processorServiceBound: Boolean = false
 
@@ -210,6 +217,7 @@ class MainActivity : BaseActivity() {
         // Setup views
         setContentView(binding.root)
         binding.topBrandTitle.text = getAppName()
+        applyTabletRailSide(prefsApp.get(R.string.key_tablet_controls_right), animate = false)
         applyTopStatusScrim()
         updateTopCapsuleTelemetry()
 
@@ -306,6 +314,15 @@ class MainActivity : BaseActivity() {
         }
         UiMotion.attachPressScale(binding.actionMoreBtn, pressedScale = 0.94f)
 
+        binding.tabletFlipSideBtn.tooltipText = getString(R.string.tablet_switch_rail_side)
+        binding.tabletFlipSideBtn.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            val next = !prefsApp.get<Boolean>(R.string.key_tablet_controls_right)
+            prefsApp.set(R.string.key_tablet_controls_right, next)
+            applyTabletRailSide(next, animate = true)
+        }
+        UiMotion.attachPressScale(binding.tabletFlipSideBtn, pressedScale = 0.92f)
+
         IntentFilter(Constants.ACTION_SERVICE_STOPPED).apply {
             addAction(Constants.ACTION_SERVICE_STARTED)
             addAction(Constants.ACTION_REPORT_SAMPLE_RATE)
@@ -389,6 +406,9 @@ class MainActivity : BaseActivity() {
         else if(key == getString(R.string.key_powered_on) && !hasLoadFailed && !isRootless()) {
             binding.powerToggle.isToggled = prefsApp.get(R.string.key_powered_on)
         }
+        else if(key == getString(R.string.key_tablet_controls_right) && isTabletSplitMode) {
+            applyTabletRailSide(prefsApp.get(R.string.key_tablet_controls_right), animate = true)
+        }
 
         super.onSharedPreferenceChanged(sharedPreferences, key)
 
@@ -411,6 +431,77 @@ class MainActivity : BaseActivity() {
             binding.topGlassCapsule.refreshBackdrop()
         }
         binding.bottomGlassDock.refreshBackdrop()
+    }
+
+    internal fun refreshQuickPresets() {
+        if (::dspFragment.isInitialized && dspFragment.isAdded) {
+            dspFragment.refreshQuickPresets()
+        }
+    }
+
+    internal fun attachNoticesToTabletRail(noticesView: View) {
+        val slot = binding.tabletRailNoticesSlot ?: return
+        (noticesView.parent as? ViewGroup)?.removeView(noticesView)
+        slot.removeAllViews()
+        slot.addView(
+            noticesView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+    }
+
+    internal fun detachNoticesFromTabletRail(noticesView: View) {
+        val slot = binding.tabletRailNoticesSlot ?: return
+        if (noticesView.parent === slot) {
+            slot.removeView(noticesView)
+        }
+    }
+
+    private fun applyTabletRailSide(controlsRight: Boolean, animate: Boolean) {
+        val splitRoot = binding.tabletSplitRoot ?: return
+        val rail = binding.tabletControlRail ?: return
+        val deck = binding.contentMain.root
+
+        val desiredFirst = if (controlsRight) deck else rail
+        val desiredSecond = if (controlsRight) rail else deck
+        if (splitRoot.getChildAt(0) === desiredFirst && splitRoot.getChildAt(1) === desiredSecond) {
+            return
+        }
+
+        if (animate) {
+            val transition = ChangeBounds().apply {
+                duration = 220L
+                interpolator = UiMotion.EASE_OUT
+                addListener(object : TransitionListenerAdapter() {
+                    override fun onTransitionEnd(transition: Transition) {
+                        refreshGlassBackdrops()
+                    }
+                })
+            }
+            TransitionManager.beginDelayedTransition(splitRoot, transition)
+        }
+
+        splitRoot.removeView(desiredFirst)
+        splitRoot.removeView(desiredSecond)
+        splitRoot.addView(desiredFirst, 0)
+        splitRoot.addView(desiredSecond, 1)
+
+        splitRoot.post { refreshGlassBackdrops() }
+    }
+
+    private fun updateTabletRailWidth() {
+        val rail = binding.tabletControlRail ?: return
+        val totalWidth = binding.root.width
+        if (totalWidth <= 0) return
+        val targetWidth = (totalWidth * 0.30f).toInt().coerceIn(288.dpToPx, 324.dpToPx)
+        val lp = rail.layoutParams
+        if (lp.width != targetWidth) {
+            lp.width = targetWidth
+            rail.layoutParams = lp
+            rail.post { refreshGlassBackdrops() }
+        }
     }
 
     internal fun getHomeChromeViews(): HomeChromeViews = HomeChromeViews(
@@ -567,8 +658,8 @@ class MainActivity : BaseActivity() {
 
         val dockLoc = IntArray(2)
         binding.bottomGlassDock.getLocationOnScreen(dockLoc)
-        val x = (dockLoc[0] + binding.bottomGlassDock.width - popupWidth)
-            .coerceAtLeast(16.dpToPx)
+        val maxX = (binding.root.width - popupWidth - 16.dpToPx).coerceAtLeast(16.dpToPx)
+        val x = (dockLoc[0] + binding.bottomGlassDock.width - popupWidth).coerceIn(16.dpToPx, maxX)
         val y = (dockLoc[1] - popupHeight - 8.dpToPx)
             .coerceAtLeast(16.dpToPx)
 
@@ -640,7 +731,7 @@ class MainActivity : BaseActivity() {
     }
 
     fun onMainContentScrolled(dy: Int, scrollY: Int = -1) {
-        if (!::binding.isInitialized) return
+        if (!::binding.isInitialized || isTabletSplitMode) return
         if (scrollY in 0..24) {
             if (topCapsuleHidden) setTopCapsuleHidden(false)
         } else if (scrollY > 40 && !topCapsuleHidden) {
@@ -657,6 +748,19 @@ class MainActivity : BaseActivity() {
     override fun onTopInsetChanged(topInsetPx: Int) {
         if (!::binding.isInitialized) return
         lastTopInsetPx = topInsetPx
+        binding.tabletSplitRoot?.let { splitRoot ->
+            splitRoot.setPadding(
+                splitRoot.paddingLeft,
+                topInsetPx,
+                splitRoot.paddingRight,
+                splitRoot.paddingBottom,
+            )
+            binding.topStatusScrim.isVisible = false
+            updateTopDeckInset(0)
+            updateBottomDeckInset()
+            binding.topGlassCapsule.post { refreshGlassBackdrops() }
+            return
+        }
         val scrimHeight = topInsetPx + 56.dpToPx
         binding.topStatusScrim.layoutParams = binding.topStatusScrim.layoutParams.apply {
             height = scrimHeight
@@ -682,6 +786,10 @@ class MainActivity : BaseActivity() {
 
     private fun updateTopDeckInset(monitorExtraPx: Int) {
         if (!::dspFragment.isInitialized) return
+        if (isTabletSplitMode) {
+            dspFragment.setTopOverlayInsetPx(0)
+            return
+        }
         // Status bar + 6dp top margin + 44dp header + expanded monitor + 10dp breathing room
         val baseHeight = lastTopInsetPx + 60.dpToPx
         dspFragment.setTopOverlayInsetPx(baseHeight + monitorExtraPx.coerceAtLeast(0))
@@ -689,6 +797,10 @@ class MainActivity : BaseActivity() {
 
     private fun updateBottomDeckInset() {
         if (!::binding.isInitialized || !::dspFragment.isInitialized) return
+        if (isTabletSplitMode) {
+            dspFragment.setBottomOverlayInsetPx(0)
+            return
+        }
         val dockHeight = binding.bottomGlassDock.height
         val marginBottom = (binding.bottomGlassDock.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 10.dpToPx
         if (dockHeight > 0) {
@@ -879,6 +991,10 @@ class MainActivity : BaseActivity() {
 
     private fun updateGlassBarWidths() {
         if (!::binding.isInitialized) return
+        if (isTabletSplitMode) {
+            updateTabletRailWidth()
+            return
+        }
         val availableWidth = binding.root.width - 28.dpToPx
         var topChanged = false
         var bottomChanged = false
@@ -906,6 +1022,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun setTopCapsuleHidden(hidden: Boolean) {
+        if (isTabletSplitMode && hidden) return
         topCapsuleHidden = hidden
         val capsule = binding.topGlassCapsule
         capsule.animate().cancel()
@@ -923,6 +1040,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun setBottomDockHidden(hidden: Boolean) {
+        if (isTabletSplitMode && hidden) return
         bottomDockHidden = hidden
         val targetY = if (hidden) (binding.bottomGlassDock.height + 28.dpToPx).toFloat() else 0f
         if (!hidden) {

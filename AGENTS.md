@@ -19,7 +19,8 @@ Personal hobby fork of [RootlessJamesDSP](https://github.com/ThePBone/RootlessJa
   1. `zipalign -c -P 16 4` passes (**16 KB ELF page alignment**).
   2. `aapt2 dump badging` confirms `package: name='com.sphelos.tarndsp'` and `application-label:'TarnDSP'`.
   3. `bash tools/run_dsp_tests.sh` passes **24/24** native DSP regression tests (`0 failures`). Use `bash tools/verify_all.sh` as the one-command local verification gate (host tests, sanitizers, RTSan, libFuzzer smoke test, privacy guard, and APK checks; add `--device` for an attached device check).
-  4. Install on a real device (or emulator during dev) and confirm `MainActivity` launches and stays open (checks `ContextExtensions.check()` allowlist and guards against startup crashes).
+  4. **Preset & Backup Round-Trip Check (Mandatory):** Always stress-test preset creation, **overwriting existing presets**, switching between both newer (`v0.7+`) and legacy (`v1.6.x` / older) presets (including embedded `liveprog` scripts and missing `dsp_*.xml` files), and full `.tar.gz` backup + clean/dirty restore before any release.
+  5. Install on a real device (or emulator during dev) and confirm `MainActivity` launches and stays open (checks `ContextExtensions.check()` allowlist and guards against startup crashes).
 - **Architecture & DSP references:** See `docs/DSP_ARCHITECTURE.md` for the repo map, signal chain, and paper citations.
 - **Thread safety:** Never call Android UI/Toast APIs directly from background threads (`ContextExtensions.toast()` dispatches to the main `Looper`).
 - **Clean up daemons:** Run `./gradlew --stop` after builds to free RAM.
