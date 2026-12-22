@@ -105,9 +105,12 @@
     <TextView
         android:id="@+id/name"
         android:layout_width="match_parent"
-        android:layout_height="38sp"
+        android:layout_height="wrap_content"
+        android:minHeight="40dp"
         android:layout_marginTop="4dp"
+        android:paddingVertical="2dp"
         android:maxLines="2"
+        android:ellipsize="end"
         android:scrollbars="none"
         android:textAlignment="center"
         android:textAppearance="?android:attr/textAppearanceListItemSecondary"

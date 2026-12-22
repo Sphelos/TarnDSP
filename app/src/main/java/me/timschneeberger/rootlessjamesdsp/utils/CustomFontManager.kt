@@ -16,6 +16,9 @@ import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Safely validates, stores, caches, and applies a user-imported `.ttf` / `.otf` / `.ttc` font.
@@ -35,6 +38,12 @@ object CustomFontManager {
     private const val HEADER_SIZE = 4
     private const val COPY_BUFFER_SIZE = 8 * 1024
     private const val MAX_DISPLAY_NAME_LEN = 48
+
+    // Reference ratios measured from standard Roboto sans-serif FontMetrics (top/textSize, bottom/textSize).
+    const val DEFAULT_TOP_RATIO = 1.06f
+    const val DEFAULT_BOTTOM_RATIO = 0.28f
+    private const val MAX_EXTRA_PADDING_RATIO = 0.50f
+    private const val METRIC_PROBE_SIZE_PX = 100f
 
     val REQUIRED_CORE_GLYPHS = listOf("A", "a", "e", "T", "0", "5", "9")
 
@@ -66,6 +75,18 @@ object CustomFontManager {
         data class Error(@StringRes val messageRes: Int, val reason: FailureReason) : ImportResult()
     }
 
+    data class FontMetricRatios(
+        val topRatio: Float,
+        val bottomRatio: Float,
+    )
+
+    data class FontMetricAdjustment(
+        val extraTopPx: Int,
+        val extraBottomPx: Int,
+    ) {
+        val hasAdjustment: Boolean get() = extraTopPx > 0 || extraBottomPx > 0
+    }
+
     private val lock = Any()
     @Volatile
     private var cachedBase: Typeface? = null
@@ -73,7 +94,65 @@ object CustomFontManager {
     private var cachedModifiedMs: Long = -1L
     @Volatile
     private var cachedFileLength: Long = -1L
+    @Volatile
+    private var cachedMetricRatios: FontMetricRatios = FontMetricRatios(DEFAULT_TOP_RATIO, DEFAULT_BOTTOM_RATIO)
     private var cachedVariants: Array<Typeface?> = arrayOfNulls(4)
+
+    /**
+     * Converts raw [Paint.FontMetrics] measurements taken at [probeSizePx] into
+     * normalized positive ascender (`top`) and descender (`bottom`) ratios.
+     */
+    fun computeMetricRatios(
+        top: Float,
+        ascent: Float,
+        descent: Float,
+        bottom: Float,
+        probeSizePx: Float,
+    ): FontMetricRatios {
+        if (probeSizePx <= 0f || !top.isFinite() || !ascent.isFinite() || !descent.isFinite() || !bottom.isFinite()) {
+            return FontMetricRatios(DEFAULT_TOP_RATIO, DEFAULT_BOTTOM_RATIO)
+        }
+        val safeTop = max(-top, -ascent).coerceAtLeast(0f)
+        val safeBottom = max(bottom, descent).coerceAtLeast(0f)
+        return FontMetricRatios(
+            topRatio = safeTop / probeSizePx,
+            bottomRatio = safeBottom / probeSizePx,
+        )
+    }
+
+    /**
+     * Computes safe extra top/bottom pixel breathing room for a [TextView] at [textSizePx]
+     * when a custom font has taller ascenders or deeper descenders than standard sans-serif.
+     */
+    fun computeMetricAdjustment(
+        ratios: FontMetricRatios,
+        textSizePx: Float,
+        referenceTopRatio: Float = DEFAULT_TOP_RATIO,
+        referenceBottomRatio: Float = DEFAULT_BOTTOM_RATIO,
+    ): FontMetricAdjustment {
+        if (textSizePx <= 0f || !textSizePx.isFinite()) {
+            return FontMetricAdjustment(0, 0)
+        }
+        val maxExtra = (textSizePx * MAX_EXTRA_PADDING_RATIO).roundToInt().coerceAtLeast(0)
+        val topOverflow = (ratios.topRatio - referenceTopRatio).coerceAtLeast(0f) * textSizePx
+        val bottomOverflow = (ratios.bottomRatio - referenceBottomRatio).coerceAtLeast(0f) * textSizePx
+        val extraTop = if (topOverflow > 1e-4f) ceil(topOverflow - 1e-4f).toInt().coerceIn(0, maxExtra) else 0
+        val extraBottom = if (bottomOverflow > 1e-4f) ceil(bottomOverflow - 1e-4f).toInt().coerceIn(0, maxExtra) else 0
+        return FontMetricAdjustment(extraTop, extraBottom)
+    }
+
+    private fun measureMetricRatios(typeface: Typeface): FontMetricRatios {
+        return try {
+            val paint = Paint().apply {
+                this.typeface = typeface
+                textSize = METRIC_PROBE_SIZE_PX
+            }
+            val fm = paint.fontMetrics
+            computeMetricRatios(fm.top, fm.ascent, fm.descent, fm.bottom, METRIC_PROBE_SIZE_PX)
+        } catch (_: Throwable) {
+            FontMetricRatios(DEFAULT_TOP_RATIO, DEFAULT_BOTTOM_RATIO)
+        }
+    }
 
     /**
      * Pure header check for TrueType / OpenType / TrueType Collection magic bytes.
@@ -276,10 +355,12 @@ object CustomFontManager {
             displayNameHint ?: queryDisplayName(appCtx, uri) ?: uri.lastPathSegment
         )
 
+        val measuredRatios = measureMetricRatios(loaded)
         synchronized(lock) {
             cachedBase = loaded
             cachedModifiedMs = destFile.lastModified()
             cachedFileLength = destFile.length()
+            cachedMetricRatios = measuredRatios
             cachedVariants = arrayOfNulls(4)
             cachedVariants[Typeface.NORMAL] = loaded
         }
@@ -353,6 +434,7 @@ object CustomFontManager {
             cachedBase = loaded
             cachedModifiedMs = modMs
             cachedFileLength = len
+            cachedMetricRatios = measureMetricRatios(loaded)
             cachedVariants = arrayOfNulls(4)
             cachedVariants[Typeface.NORMAL] = loaded
             return loaded
@@ -452,6 +534,22 @@ object CustomFontManager {
 
         val currentStyle = view.typeface?.style ?: Typeface.NORMAL
         view.typeface = getStyledTypeface(baseTypeface, currentStyle)
+        // Always retain font padding for custom fonts so tall ascenders and deep descenders (g/y/p/q) are never clipped
+        if (!view.includeFontPadding) {
+            view.includeFontPadding = true
+        }
+        val adj = computeMetricAdjustment(cachedMetricRatios, view.textSize)
+        if (adj.hasAdjustment) {
+            val origPad = (view.getTag(R.id.tag_custom_font_orig_padding) as? IntArray)
+                ?: intArrayOf(view.paddingTop, view.paddingBottom).also {
+                    view.setTag(R.id.tag_custom_font_orig_padding, it)
+                }
+            val newTop = origPad[0] + adj.extraTopPx
+            val newBottom = origPad[1] + adj.extraBottomPx
+            if (view.paddingTop != newTop || view.paddingBottom != newBottom) {
+                view.setPadding(view.paddingLeft, newTop, view.paddingRight, newBottom)
+            }
+        }
         view.setTag(R.id.tag_custom_font_applied, baseTypeface)
     }
 
@@ -459,6 +557,7 @@ object CustomFontManager {
         cachedBase = null
         cachedModifiedMs = -1L
         cachedFileLength = -1L
+        cachedMetricRatios = FontMetricRatios(DEFAULT_TOP_RATIO, DEFAULT_BOTTOM_RATIO)
         cachedVariants = arrayOfNulls(4)
     }
 

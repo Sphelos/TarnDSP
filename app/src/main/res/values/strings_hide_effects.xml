@@ -3,8 +3,11 @@
     <string name="hide_effects_menu">Visible effects…</string>
     <string name="hide_effects_menu_count">Visible effects (%1$d hidden)</string>
     <string name="hide_effects_title">Visible effects</string>
+    <string name="hide_effects_subtitle">Tip: You can also swipe any effect card right to hide it.</string>
     <string name="hide_effects_show_all">Show all</string>
     <string name="hide_effects_save">Save</string>
+    <string name="hide_effects_swiped_hidden">%1$s hidden</string>
+    <string name="hide_effects_undo">Undo</string>
     <string name="hide_effects_empty_hint">All effects in this group are hidden (their settings stay saved). Tap to choose which ones to show.</string>
     <string name="hide_effect_loudness">Dynamic loudness</string>
     <string name="hide_effect_ear_safety">Ear safety</string>

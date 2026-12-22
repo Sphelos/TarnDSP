@@ -214,13 +214,14 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
 
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20.dpToPx, 4.dpToPx, 20.dpToPx, 2.dpToPx)
+            setPadding(16.dpToPx, 2.dpToPx, 16.dpToPx, 0)
         }
         val subtitle = TextView(ctx).apply {
             text = getString(R.string.convolver_autoeq_tune_subtitle)
-            textSize = 12.5f
+            textSize = 12f
             alpha = 0.78f
-            setPadding(0, 0, 0, 6.dpToPx)
+            setLineSpacing(0f, 1.06f)
+            setPadding(0, 0, 0, 4.dpToPx)
         }
         box.addView(subtitle)
 
@@ -230,7 +231,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
-            setPadding(0, 0, 0, 6.dpToPx)
+            setPadding(0, 0, 0, 4.dpToPx)
         }
         box.addView(presetGrid)
 
@@ -259,13 +260,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
             }
             val titleTv = TextView(ctx).apply {
                 text = getString(labelRes)
-                textSize = 13.5f
+                textSize = 13f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             val valTv = TextView(ctx).apply {
                 text = formatter(clamped)
-                textSize = 12.5f
+                textSize = 12f
                 typeface = android.graphics.Typeface.MONOSPACE
             }
             header.addView(titleTv)
@@ -277,12 +278,13 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 valueTo = maxVal
                 stepSize = step
                 value = clamped
+                labelBehavior = com.google.android.material.slider.LabelFormatter.LABEL_GONE
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply {
-                    topMargin = (-6).dpToPx
-                    bottomMargin = (-4).dpToPx
+                    topMargin = (-10).dpToPx
+                    bottomMargin = (-6).dpToPx
                 }
                 addOnChangeListener { _, v, _ ->
                     valTv.text = formatter(v)
@@ -369,15 +371,15 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 isSingleLine = false
                 maxLines = 2
                 ellipsize = null
-                textSize = 12.5f
+                textSize = 12f
                 isAllCaps = false
                 cornerRadius = 4.dpToPx
                 strokeWidth = 1.dpToPx
                 insetTop = 0
                 insetBottom = 0
-                minHeight = 34.dpToPx
-                minimumHeight = 34.dpToPx
-                setPadding(6.dpToPx, 4.dpToPx, 6.dpToPx, 4.dpToPx)
+                minHeight = 32.dpToPx
+                minimumHeight = 32.dpToPx
+                setPadding(6.dpToPx, 2.dpToPx, 6.dpToPx, 2.dpToPx)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (isLeft) marginEnd = 4.dpToPx else marginStart = 4.dpToPx
                 }
@@ -397,7 +399,7 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = 6.dpToPx }
+            ).apply { bottomMargin = 4.dpToPx }
         }
         topRow.addView(createPresetChip(R.string.convolver_autoeq_tune_preset_harman, 0.0f, 0.0f, 0.0f, 0f, isLeft = true))
         topRow.addView(createPresetChip(R.string.convolver_autoeq_tune_preset_warm, -0.6f, 0.0f, 0.0f, 25f, isLeft = false))
@@ -415,7 +417,11 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         presetGrid.addView(topRow)
         presetGrid.addView(bottomRow)
 
-        val scroll = ScrollView(ctx).apply { addView(box) }
+        val scroll = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(box)
+        }
 
         MaterialAlertDialogBuilder(ctx)
             .setTitle(getString(R.string.convolver_autoeq_tune_title, name.ifBlank { "AutoEQ" }))
@@ -700,50 +706,22 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         val filePreference = findPreference<FileLibraryPreference>(
             getString(R.string.key_convolver_file)
         ) ?: return
-        val processingPreference = findPreference<Preference>(
-            getString(R.string.key_convolver_processing_rate)
-        ) ?: return
         val sharedPreferences = preferenceManager.sharedPreferences ?: return
         val assignmentKey = getString(R.string.key_convolver_sample_rate_files)
+
+        // Compact wand button inside the Impulse response row to open advanced waveform editing in 1 tap
+        filePreference.trailingActionIconRes = R.drawable.ic_twotone_auto_fix_high_24
+        filePreference.trailingActionContentDescription = getString(R.string.convolver_advanced_editing)
+        filePreference.onTrailingActionClick = {
+            showConvolverAdvImpDialog(sharedPreferences)
+        }
 
         fun assignments() = ConvolverSampleRateFiles.decode(
             sharedPreferences.getString(assignmentKey, "").orEmpty()
         )
 
-        fun processingRate(): Int = reportedProcessingSampleRate
-            ?: (requireActivity().application as MainApplication).engineSampleRate.roundToInt()
-
-        fun selectedImpulseResponse(rate: Int): String {
-            if (!sharedPreferences.getBoolean(getString(R.string.key_convolver_enable), false)) {
-                return getString(R.string.convolver_sample_rate_disabled)
-            }
-
-            val fallbackFile = filePreference.value.orEmpty()
-            val mappedFile = ConvolverSampleRateFiles.resolve(
-                sharedPreferences.getString(assignmentKey, "").orEmpty(),
-                rate,
-                fallbackFile,
-            )
-            val selectedFile = mappedFile.takeIf {
-                File(FileLibraryPreference.createFullPathCompat(requireContext(), it)).isFile
-            } ?: fallbackFile
-            return selectedFile.takeIf(String::isNotBlank)
-                ?.let { File(it).nameWithoutExtension }
-                ?: getString(R.string.convolver_sample_rate_no_file)
-        }
-
         fun updateSummary() {
             val count = assignments().size
-            val rate = processingRate()
-            processingPreference.summary = if (rate > 0) {
-                getString(
-                    R.string.convolver_processing_rate_status,
-                    ConvolverSampleRateFiles.formatKilohertz(rate),
-                    selectedImpulseResponse(rate),
-                )
-            } else {
-                getString(R.string.convolver_sample_rate_processing_inactive)
-            }
             val assignmentsSummary = if (count == 0)
                 getString(R.string.convolver_sample_rate_files_summary)
             else
@@ -813,6 +791,48 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
         }
 
         updateSummary()
+    }
+
+    private fun showConvolverAdvImpDialog(sharedPreferences: SharedPreferences) {
+        val ctx = context ?: return
+        val advImpKey = getString(R.string.key_convolver_adv_imp)
+        val currentVal = sharedPreferences.getString(advImpKey, Constants.DEFAULT_CONVOLVER_ADVIMP)
+            ?: Constants.DEFAULT_CONVOLVER_ADVIMP
+
+        val input = android.widget.EditText(ctx).apply {
+            setText(currentVal)
+            setSelection(text?.length ?: 0)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 1
+            maxLines = 4
+            typeface = android.graphics.Typeface.MONOSPACE
+            textSize = 14f
+        }
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20.dpToPx, 8.dpToPx, 20.dpToPx, 0)
+            addView(
+                input,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.convolver_advanced_editing)
+            .setView(container)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val updated = input.text?.toString()?.trim().orEmpty()
+                    .ifEmpty { Constants.DEFAULT_CONVOLVER_ADVIMP }
+                sharedPreferences.edit().putString(advImpKey, updated).apply()
+            }
+            .setNeutralButton(R.string.convolver_autoeq_tune_flat) { _, _ ->
+                sharedPreferences.edit().putString(advImpKey, Constants.DEFAULT_CONVOLVER_ADVIMP).apply()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun setupEarSafetyPreferences() {

@@ -6,26 +6,49 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.widget.CompoundButton
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.slider.Slider
+import com.google.android.material.snackbar.Snackbar
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.databinding.FragmentDspBinding
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.unregisterLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
+import me.timschneeberger.rootlessjamesdsp.view.CompanderSurface
+import me.timschneeberger.rootlessjamesdsp.view.EqualizerSurface
+import me.timschneeberger.rootlessjamesdsp.view.GraphicEqualizerSurface
+import me.timschneeberger.rootlessjamesdsp.view.ParametricEqSurface
 import org.koin.android.ext.android.inject
 import timber.log.Timber
 import java.text.Collator
@@ -161,9 +184,19 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             setOnClickListener { (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)?.openHideEffectsDialog() }
         }
         binding.cardContainer.addView(hiddenCardsHint)
+        cards = createEffectCards().map { card ->
+            val id = card.stableId
+            if (id != null && !card.pinnedTop) {
+                val host = wrapCardForSwipeToHide(card.wrapper) {
+                    hideCardWithUndo(id, card.titleRes)
+                }
+                card.copy(wrapper = host)
+            } else {
+                card
+            }
+        }
         canonicalCardContainerOrder = (0 until binding.cardContainer.childCount)
             .map(binding.cardContainer::getChildAt)
-        cards = createEffectCards()
 
         val chromeViews = (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)?.getHomeChromeViews()
         hudController = LiveHudController(
@@ -256,6 +289,255 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
 
     private fun getHiddenCardIds(): Set<String> = prefsApp.get<String>(R.string.key_appearance_hidden_cards)
         .split(',').map(String::trim).filter(String::isNotEmpty).toSet()
+
+    private fun hideCardWithUndo(cardId: String, titleRes: Int) {
+        if (!isAdded) return
+        val updated = getHiddenCardIds().toMutableSet().apply { add(cardId) }
+        prefsApp.set(R.string.key_appearance_hidden_cards, updated.joinToString(","))
+        applyDeckVisibility(resort = true)
+
+        val rootForSnackbar = activity?.findViewById<View>(android.R.id.content) ?: binding.root
+        val anchor = activity?.findViewById<View>(R.id.bottom_glass_dock)?.takeIf { it.isShown }
+        val label = getString(titleRes)
+        Snackbar.make(rootForSnackbar, getString(R.string.hide_effects_swiped_hidden, label), Snackbar.LENGTH_LONG)
+            .apply { if (anchor != null) setAnchorView(anchor) }
+            .setAction(R.string.hide_effects_undo) {
+                if (!isAdded) return@setAction
+                val restored = getHiddenCardIds().toMutableSet().apply { remove(cardId) }
+                prefsApp.set(R.string.key_appearance_hidden_cards, restored.joinToString(","))
+                applyDeckVisibility(resort = true)
+            }
+            .show()
+    }
+
+    private fun wrapCardForSwipeToHide(cardView: View, onSwipedHide: () -> Unit): View {
+        val container = binding.cardContainer
+        val idx = container.indexOfChild(cardView)
+        if (idx < 0) return cardView
+        val origLp = cardView.layoutParams
+        val ctx = requireContext()
+
+        val host = SwipeToHideCardLayout(ctx, onSwipedHide).apply {
+            layoutParams = origLp
+        }
+        container.removeViewAt(idx)
+        host.attachCard(cardView)
+        container.addView(host, idx)
+        return host
+    }
+
+    private class SwipeToHideCardLayout(
+        context: Context,
+        private val onSwipedHide: () -> Unit,
+    ) : FrameLayout(context) {
+        private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        private val errorContainerColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorErrorContainer)
+        private val onErrorContainerColor = context.resolveColorAttribute(com.google.android.material.R.attr.colorOnErrorContainer)
+        private val crimsonAccent = Color.parseColor("#C62828")
+        private val revealDrawable = GradientDrawable().apply {
+            cornerRadius = context.resources.getDimension(R.dimen.corner_radius)
+            setColor(Color.TRANSPARENT)
+        }
+        private val revealBg = FrameLayout(context).apply {
+            background = revealDrawable
+            alpha = 0f
+            visibility = View.INVISIBLE
+        }
+        private val closeIcon = ImageView(context).apply {
+            setImageResource(R.drawable.ic_close_24dp)
+            imageTintList = ColorStateList.valueOf(onErrorContainerColor)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            scaleX = 0.85f
+            scaleY = 0.85f
+            layoutParams = LayoutParams(24.dpToPx, 24.dpToPx, Gravity.START or Gravity.CENTER_VERTICAL).apply {
+                marginStart = 20.dpToPx
+            }
+        }
+        private var cardChild: View? = null
+        private var downX = 0f
+        private var downY = 0f
+        private var isDragging = false
+        private var blockedByChild = false
+        private var crossedThreshold = false
+        private var animatingOut = false
+        private val hitRect = Rect()
+
+        init {
+            clipChildren = true
+            clipToPadding = true
+            revealBg.addView(closeIcon)
+            addView(revealBg, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+
+        fun attachCard(view: View) {
+            cardChild = view
+            addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        }
+
+        private fun isTouchInsideHorizontalControl(root: View, ev: MotionEvent): Boolean {
+            if (!root.isShown) return false
+            val rawX = ev.rawX.toInt()
+            val rawY = ev.rawY.toInt()
+            if (root is Slider || root is SeekBar || root is HorizontalScrollView ||
+                root is CompoundButton ||
+                root is CompanderSurface || root is EqualizerSurface ||
+                root is ParametricEqSurface || root is GraphicEqualizerSurface
+            ) {
+                if (root.getGlobalVisibleRect(hitRect) && hitRect.contains(rawX, rawY)) {
+                    return true
+                }
+            }
+            if (root is ViewGroup) {
+                for (i in root.childCount - 1 downTo 0) {
+                    if (isTouchInsideHorizontalControl(root.getChildAt(i), ev)) return true
+                }
+            }
+            return false
+        }
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            val child = cardChild ?: return false
+            if (animatingOut) return true
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = ev.x
+                    downY = ev.y
+                    isDragging = false
+                    crossedThreshold = false
+                    blockedByChild = isTouchInsideHorizontalControl(child, ev)
+                    child.animate().cancel()
+                    revealBg.animate().cancel()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (blockedByChild) return false
+                    val dx = ev.x - downX
+                    val dy = ev.y - downY
+                    if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
+                        blockedByChild = true
+                        return false
+                    }
+                    if (dx > touchSlop && dx > abs(dy) * 1.5f) {
+                        isDragging = true
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                        return true
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isDragging = false
+                    blockedByChild = false
+                }
+            }
+            return false
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val child = cardChild ?: return super.onTouchEvent(event)
+            if (animatingOut) return true
+            val widthF = width.toFloat().coerceAtLeast(1f)
+            val thresholdPx = widthF * HIDE_THRESHOLD_RATIO
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val rawDx = (event.x - downX).coerceAtLeast(0f)
+                    if (!isDragging) {
+                        val dy = event.y - downY
+                        if (rawDx > touchSlop && rawDx > abs(dy) * 1.5f) {
+                            isDragging = true
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                        } else {
+                            return true
+                        }
+                    }
+                    // Intentional resistance curve: firm against accidental brushes, glides when committed
+                    val rawRatio = (rawDx / widthF).coerceIn(0f, 1f)
+                    val visualX = rawDx * (0.55f + 0.45f * rawRatio)
+                    child.translationX = visualX
+
+                    val progress = (visualX / thresholdPx).coerceIn(0f, 1f)
+                    revealBg.visibility = if (visualX > 1f) View.VISIBLE else View.INVISIBLE
+                    revealBg.alpha = (progress * 1.15f).coerceIn(0f, 1f)
+                    val blended = ColorUtils.blendARGB(
+                        ColorUtils.setAlphaComponent(errorContainerColor, (progress * 210).toInt()),
+                        crimsonAccent,
+                        progress * 0.55f,
+                    )
+                    revealDrawable.setColor(blended)
+                    val iconScale = 0.85f + 0.27f * progress
+                    closeIcon.scaleX = iconScale
+                    closeIcon.scaleY = iconScale
+                    closeIcon.imageTintList = ColorStateList.valueOf(
+                        if (progress >= 0.72f) Color.WHITE else onErrorContainerColor
+                    )
+
+                    val nowCrossed = visualX >= thresholdPx
+                    if (nowCrossed && !crossedThreshold) {
+                        crossedThreshold = true
+                        performHapticFeedback(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+                            else HapticFeedbackConstants.CLOCK_TICK
+                        )
+                    } else if (!nowCrossed && crossedThreshold) {
+                        crossedThreshold = false
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val visualX = child.translationX
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    if (isDragging && visualX >= thresholdPx) {
+                        animatingOut = true
+                        isDragging = false
+                        child.animate()
+                            .translationX(widthF)
+                            .alpha(0f)
+                            .setDuration(180L)
+                            .setInterpolator(UiMotion.EASE_OUT)
+                            .withEndAction {
+                                animatingOut = false
+                                child.translationX = 0f
+                                child.alpha = 1f
+                                revealBg.alpha = 0f
+                                revealBg.visibility = View.INVISIBLE
+                                onSwipedHide()
+                            }
+                            .start()
+                    } else {
+                        springBack(child)
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    springBack(child)
+                    return true
+                }
+            }
+            return super.onTouchEvent(event)
+        }
+
+        private fun springBack(child: View) {
+            isDragging = false
+            crossedThreshold = false
+            child.animate()
+                .translationX(0f)
+                .alpha(1f)
+                .setDuration(200L)
+                .setInterpolator(UiMotion.EASE_OUT)
+                .start()
+            revealBg.animate()
+                .alpha(0f)
+                .setDuration(180L)
+                .setInterpolator(UiMotion.EASE_OUT)
+                .withEndAction { revealBg.visibility = View.INVISIBLE }
+                .start()
+        }
+
+        companion object {
+            // Threshold measured on resisted translationX (corresponds to ~42-45% raw card width drag)
+            private const val HIDE_THRESHOLD_RATIO = 0.36f
+        }
+    }
 
     fun scrollToTop() {
         if (::binding.isInitialized && view != null) {

@@ -93,7 +93,7 @@ class ParametricEqualizerPreference : Preference {
                 context.resources.getQuantityString(R.plurals.peq_bands_count, bands.size, bands.size)
         } catch (ex: MissingFormatArgumentException) {
             Timber.e(ex)
-            binding?.bandCount?.text = context.getString(R.string.peq_bands)
+            binding?.bandCount?.text = context.getString(R.string.peq_no_bands_defined)
         }
     }
 }

@@ -7,7 +7,9 @@ import android.content.Intent
 import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -17,7 +19,9 @@ import android.widget.TextView
 import androidx.core.os.bundleOf
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlin.math.roundToInt
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.dpToPx
@@ -59,9 +63,11 @@ class HearingMatchDialogFragment : DialogFragment() {
         val ctx = requireContext()
         contentContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22.dpToPx, 12.dpToPx, 22.dpToPx, 16.dpToPx)
+            setPadding(18.dpToPx, 8.dpToPx, 18.dpToPx, 8.dpToPx)
         }
         val scroll = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
             addView(contentContainer)
         }
         renderStep()
@@ -71,6 +77,13 @@ class HearingMatchDialogFragment : DialogFragment() {
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel) { _, _ -> stopToneEngine() }
             .create()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (step < 0 && ::contentContainer.isInitialized) {
+            renderStep()
+        }
     }
 
     override fun onPause() {
@@ -105,9 +118,106 @@ class HearingMatchDialogFragment : DialogFragment() {
             text = getString(R.string.hearing_match_intro_body)
             textSize = 14f
             setLineSpacing(2f, 1.15f)
-            setPadding(0, 0, 0, 18.dpToPx)
+            setPadding(0, 0, 0, 12.dpToPx)
         }
         contentContainer.addView(body)
+
+        val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        if (audioManager != null) {
+            val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val pct = if (maxVol > 0) ((curVol * 100f) / maxVol).roundToInt().coerceIn(0, 100) else 0
+
+            when {
+                curVol == 0 -> {
+                    val containerColor = MaterialColors.getColor(
+                        ctx,
+                        com.google.android.material.R.attr.colorSecondaryContainer,
+                        android.graphics.Color.DKGRAY,
+                    )
+                    val onContainerColor = MaterialColors.getColor(
+                        ctx,
+                        com.google.android.material.R.attr.colorOnSecondaryContainer,
+                        android.graphics.Color.WHITE,
+                    )
+                    val noteBox = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = GradientDrawable().apply {
+                            cornerRadius = 6.dpToPx.toFloat()
+                            setColor(containerColor)
+                        }
+                        setPadding(12.dpToPx, 10.dpToPx, 12.dpToPx, 10.dpToPx)
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply { bottomMargin = 12.dpToPx }
+                    }
+                    noteBox.addView(TextView(ctx).apply {
+                        text = getString(R.string.hearing_match_volume_muted)
+                        textSize = 13f
+                        setTextColor(onContainerColor)
+                        setLineSpacing(1f, 1.12f)
+                    })
+                    contentContainer.addView(noteBox)
+                }
+                pct > 70 -> {
+                    val errContainer = MaterialColors.getColor(
+                        ctx,
+                        com.google.android.material.R.attr.colorErrorContainer,
+                        android.graphics.Color.RED,
+                    )
+                    val onErrContainer = MaterialColors.getColor(
+                        ctx,
+                        com.google.android.material.R.attr.colorOnErrorContainer,
+                        android.graphics.Color.WHITE,
+                    )
+                    val warnBox = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = GradientDrawable().apply {
+                            cornerRadius = 6.dpToPx.toFloat()
+                            setColor(errContainer)
+                        }
+                        setPadding(12.dpToPx, 10.dpToPx, 12.dpToPx, 10.dpToPx)
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply { bottomMargin = 12.dpToPx }
+                    }
+                    warnBox.addView(TextView(ctx).apply {
+                        text = getString(R.string.hearing_match_volume_high, pct)
+                        textSize = 13f
+                        setTextColor(onErrContainer)
+                        setLineSpacing(1f, 1.12f)
+                        setPadding(0, 0, 0, 8.dpToPx)
+                    })
+                    warnBox.addView(
+                        MaterialButton(
+                            ctx,
+                            null,
+                            com.google.android.material.R.attr.materialButtonOutlinedStyle,
+                        ).apply {
+                            text = getString(R.string.hearing_match_volume_lower_50)
+                            setTextColor(onErrContainer)
+                            strokeColor = android.content.res.ColorStateList.valueOf(onErrContainer)
+                            cornerRadius = 4.dpToPx
+                            insetTop = 0
+                            insetBottom = 0
+                            minHeight = 36.dpToPx
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                            setOnClickListener {
+                                val targetVol = (maxVol / 2).coerceAtLeast(1)
+                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                                renderStep()
+                            }
+                        }
+                    )
+                    contentContainer.addView(warnBox)
+                }
+            }
+        }
 
         val startBtn = MaterialButton(ctx).apply {
             text = getString(R.string.hearing_match_start)

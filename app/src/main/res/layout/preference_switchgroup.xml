@@ -10,6 +10,7 @@
     android:paddingEnd="14dp"
     android:background="?android:attr/selectableItemBackground"
     android:foreground="@drawable/ripple_rounded"
+    android:clipChildren="false"
     android:clipToPadding="false"
     android:baselineAligned="false">
 
@@ -39,6 +40,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:paddingTop="13dp"
         android:paddingBottom="13dp">
 
@@ -47,12 +50,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:includeFontPadding="false"
-            android:singleLine="true"
+            android:maxLines="2"
             android:textAppearance="?android:attr/textAppearanceListItem"
             android:textSize="15.5sp"
             android:textStyle="bold"
-            android:ellipsize="marquee"
+            android:ellipsize="end"
             tools:text="Title" />
 
         <TextView

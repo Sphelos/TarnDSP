@@ -27,6 +27,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -64,6 +65,7 @@ import me.timschneeberger.rootlessjamesdsp.service.RootlessAudioProcessorService
 import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixClient
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.CrashReportManager
+import me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager
 import me.timschneeberger.rootlessjamesdsp.utils.Result
 import me.timschneeberger.rootlessjamesdsp.utils.SdkCheck
 import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
@@ -468,25 +470,56 @@ class MainActivity : BaseActivity() {
         val blocklistRow = menuView.findViewById<View>(R.id.menu_item_blocklist)
         val hiddenCount = prefsApp.get<String>(R.string.key_appearance_hidden_cards)
             .split(',').map(String::trim).count(String::isNotEmpty)
-        val hideEffectsRow = TextView(this).apply {
-            text = if (hiddenCount > 0) {
-                getString(R.string.hide_effects_menu_count, hiddenCount)
-            } else {
-                getString(R.string.hide_effects_menu)
-            }
-            setTextColor(resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface))
-            textSize = 16f
+        val onSurfaceColor = resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface)
+        val hideEffectsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(14.dpToPx, 0, 14.dpToPx, 0)
-            minHeight = 44.dpToPx
+            minimumHeight = 44.dpToPx
+            setPadding(14.dpToPx, 8.dpToPx, 14.dpToPx, 8.dpToPx)
             isClickable = true
             isFocusable = true
             isVisible = !hasLoadFailed
             setBackgroundResource(dockRippleRes)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+
+            addView(
+                ImageView(this@MainActivity).apply {
+                    setImageResource(R.drawable.ic_twotone_visibility_24dp)
+                    imageTintList = android.content.res.ColorStateList.valueOf(onSurfaceColor)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    layoutParams = LinearLayout.LayoutParams(20.dpToPx, 20.dpToPx).apply {
+                        marginEnd = 14.dpToPx
+                    }
+                }
+            )
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = if (hiddenCount > 0) {
+                        getString(R.string.hide_effects_menu_count, hiddenCount)
+                    } else {
+                        getString(R.string.hide_effects_menu)
+                    }
+                    val bodyLargeTv = android.util.TypedValue()
+                    if (theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBodyLarge, bodyLargeTv, true)) {
+                        setTextAppearance(bodyLargeTv.resourceId)
+                    } else {
+                        textSize = 16f
+                    }
+                    setTextColor(onSurfaceColor)
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+            )
         }
         (blocklistRow.parent as? ViewGroup)?.let { parent ->
             parent.addView(hideEffectsRow, parent.indexOfChild(blocklistRow) + 1)
         }
+
+        // Apply active custom font & metric guard to inflated popover and dynamically added row
+        CustomFontManager.applyToViewTree(menuView, CustomFontManager.getTypeface(this, prefsApp))
 
         val popupWidth = 252.dpToPx
         menuView.measure(
@@ -560,8 +593,30 @@ class MainActivity : BaseActivity() {
             .split(',').map(String::trim).filter(String::isNotEmpty).toSet()
         val labels = options.map { getString(it.second) }.toTypedArray()
         val checked = BooleanArray(options.size) { options[it].first !in hidden }
+        val titleHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24.dpToPx, 20.dpToPx, 24.dpToPx, 8.dpToPx)
+            addView(
+                TextView(this@MainActivity).apply {
+                    setText(R.string.hide_effects_title)
+                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall)
+                    setTextColor(resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface))
+                },
+            )
+            addView(
+                TextView(this@MainActivity).apply {
+                    setText(R.string.hide_effects_subtitle)
+                    textSize = 12.5f
+                    setTextColor(resolveColorAttribute(com.google.android.material.R.attr.colorOnSurfaceVariant))
+                    setPadding(0, 4.dpToPx, 0, 0)
+                },
+            )
+        }
+        me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager.getTypeface(this, prefsApp)?.let {
+            me.timschneeberger.rootlessjamesdsp.utils.CustomFontManager.applyToViewTree(titleHeader, it)
+        }
         MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.hide_effects_title)
+            .setCustomTitle(titleHeader)
             .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
             .setNeutralButton(R.string.hide_effects_show_all) { _, _ ->
                 prefsApp.set(R.string.key_appearance_hidden_cards, "")

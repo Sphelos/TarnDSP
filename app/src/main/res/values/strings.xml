@@ -85,10 +85,10 @@
     <string name="compander_granularity_high">High</string>
     <string name="compander_granularity_extreme">Extreme</string>
     <string name="compander_tftransforms">Time-frequency transform</string>
-    <string name="compander_tftransforms_stft">Uniform (Short-time Fourier)</string>
-    <string name="compander_tftransforms_continuous_wavelet">Multiresolution (Continuous wavelet, incomplete dual frame)</string>
-    <string name="compander_tftransforms_undersampling">Pseudo multiresolution (Undersampling frame)</string>
-    <string name="compander_tftransforms_time_domain">Pseudo multiresolution (Time domain, zero latency)</string>
+    <string name="compander_tftransforms_stft">Uniform (STFT)</string>
+    <string name="compander_tftransforms_continuous_wavelet">Multiresolution (Wavelet)</string>
+    <string name="compander_tftransforms_undersampling">Pseudo-multiresolution (Undersampling)</string>
+    <string name="compander_tftransforms_time_domain">Pseudo-multiresolution (Time domain, 0 latency)</string>
     <string name="eq_enable">Multimodal equalizer</string>
     <string name="eq_filter_type">Filter type</string>
     <string name="eq_interpolator">Interpolator</string>
@@ -120,7 +120,7 @@
     <string name="eq_preset_vocal">Vocal Booster</string>
 
     <string name="peq_enable">Parametric equalizer</string>
-    <string name="peq_bands">Parametric EQ bands</string>
+    <string name="peq_bands">Frequency bands</string>
     <string name="title_activity_peq">Parametric equalizer</string>
     <string name="peq_add_band">Add</string>
     <string name="peq_import">Import</string>
@@ -829,8 +829,8 @@
     <string name="convolver_autoeq_tune_air">Treble shelf (8 kHz)</string>
     <string name="convolver_autoeq_tune_smooth">Treble smoothing (&gt;4 kHz)</string>
     <string name="convolver_autoeq_tune_loudness_match">Match mid-band loudness (never exceeds −0.3 dBFS)</string>
-    <string name="convolver_autoeq_tune_apply">Apply &amp; listen</string>
-    <string name="convolver_autoeq_tune_flat">Stock target</string>
+    <string name="convolver_autoeq_tune_apply">Apply</string>
+    <string name="convolver_autoeq_tune_flat">Stock</string>
 
     <!-- Virtual Bass (3B) -->
     <string name="bass_virtual_enable">Sub-bass illusion (Virtual Bass)</string>
@@ -863,6 +863,9 @@
     <string name="hearing_match_retry">Run again</string>
     <string name="hearing_match_applied">Per-ear hearing match saved &amp; enabled</string>
     <string name="hearing_match_audio_unavailable">Could not start tone playback on this device</string>
+    <string name="hearing_match_volume_high">Phone volume is high (%1$d%%). Lower to a normal listening level before starting.</string>
+    <string name="hearing_match_volume_lower_50">Lower to 50%</string>
+    <string name="hearing_match_volume_muted">Phone volume is muted — turn it up to a normal listening level so you can hear the tones.</string>
 
     <!-- File library preference -->
     <string name="action_import">Import</string>

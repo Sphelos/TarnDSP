@@ -17,27 +17,28 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="vertical">
 
         <TextView android:textAppearance="?android:attr/textAppearanceListItem"
-            android:ellipsize="marquee"
+            android:ellipsize="end"
             android:id="@android:id/title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:singleLine="true"
+            android:maxLines="2"
             tools:text="Title" />
 
         <TextView android:textAppearance="?android:attr/textAppearanceListItemSecondary"
-            android:ellipsize="marquee"
+            android:ellipsize="end"
             android:gravity="start"
             android:id="@android:id/summary"
             android:scrollbars="none"
-            android:fadingEdge="horizontal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="8dp"
-            android:singleLine="true"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:maxLines="3"
             tools:text="Value" />
 
     </LinearLayout>

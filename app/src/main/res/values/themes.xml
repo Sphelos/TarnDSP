@@ -140,6 +140,17 @@
     <style name="AppTheme.AlertDialogTheme" parent="@style/ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="dialogCornerRadius">22dp</item>
         <item name="colorBackgroundFloating">?attr/colorSurface</item>
+        <item name="dialogPreferredPadding">20dp</item>
+        <item name="buttonBarPositiveButtonStyle">@style/AppTheme.AlertDialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/AppTheme.AlertDialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/AppTheme.AlertDialogButton</item>
+    </style>
+
+    <style name="AppTheme.AlertDialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:maxLines">1</item>
     </style>
 
     <style name="Theme.RootlessJamesDSP.CardView" parent="Widget.Material3.CardView.Outlined">

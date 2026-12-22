@@ -165,4 +165,50 @@ class CustomFontManagerTest {
         assertEquals(48, sanitized.length)
         assertTrue(sanitized.endsWith("…"))
     }
+
+    @Test
+    fun computeMetricRatios_normalizesAscentAndDescenderSafely() {
+        val ratios = CustomFontManager.computeMetricRatios(
+            top = -125f,
+            ascent = -102f,
+            descent = 30f,
+            bottom = 44f,
+            probeSizePx = 100f,
+        )
+        assertEquals(1.25f, ratios.topRatio, 0.001f)
+        assertEquals(0.44f, ratios.bottomRatio, 0.001f)
+
+        val fallback = CustomFontManager.computeMetricRatios(
+            top = Float.NaN,
+            ascent = -90f,
+            descent = 20f,
+            bottom = 25f,
+            probeSizePx = 100f,
+        )
+        assertEquals(CustomFontManager.DEFAULT_TOP_RATIO, fallback.topRatio, 0.001f)
+        assertEquals(CustomFontManager.DEFAULT_BOTTOM_RATIO, fallback.bottomRatio, 0.001f)
+    }
+
+    @Test
+    fun computeMetricAdjustment_addsRoomOnlyForOversizedMetricsAndClamps() {
+        // Standard Roboto-like metrics add zero bloat
+        val roboto = CustomFontManager.FontMetricRatios(1.05f, 0.27f)
+        val robotoAdj = CustomFontManager.computeMetricAdjustment(roboto, textSizePx = 42f)
+        assertEquals(0, robotoAdj.extraTopPx)
+        assertEquals(0, robotoAdj.extraBottomPx)
+        assertFalse(robotoAdj.hasAdjustment)
+
+        // Serif font with tall ascenders and deep descenders gets safe breathing room
+        val serif = CustomFontManager.FontMetricRatios(1.26f, 0.42f)
+        val serifAdj = CustomFontManager.computeMetricAdjustment(serif, textSizePx = 40f)
+        assertEquals(8, serifAdj.extraTopPx)    // (1.26 - 1.06) * 40 = 8.0
+        assertEquals(6, serifAdj.extraBottomPx) // (0.42 - 0.28) * 40 = 5.6 -> ceil 6
+        assertTrue(serifAdj.hasAdjustment)
+
+        // Broken extreme metrics are safely clamped to 50% of text size
+        val extreme = CustomFontManager.FontMetricRatios(4.0f, 3.0f)
+        val extremeAdj = CustomFontManager.computeMetricAdjustment(extreme, textSizePx = 40f)
+        assertEquals(20, extremeAdj.extraTopPx)
+        assertEquals(20, extremeAdj.extraBottomPx)
+    }
 }
