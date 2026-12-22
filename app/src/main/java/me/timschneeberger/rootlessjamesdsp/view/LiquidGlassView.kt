@@ -24,8 +24,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Floating Liquid Glass capsule with real-time GPU backdrop blur (API 31+ RenderNode + RenderEffect),
- * translucent theme-tinted frosted fill, top specular sheen, and refractive bezel rim.
+ * Floating rectangular frosted glass surface with real-time GPU backdrop blur (API 31+ RenderNode +
+ * RenderEffect), translucent theme-tinted matte fill, subtle sheen, and crisp 1 dp hairline rim.
  *
  * Refreshes strictly on scroll / layout / explicit invalidation so idle GPU usage stays 0%.
  */
@@ -71,8 +71,8 @@ class LiquidGlassView @JvmOverloads constructor(
     private var lastTranslationY = Float.NaN
     private var lastBgIdentity = 0
 
-    /** Optional fixed corner radius in pixels; < 0 uses full stadium pill (min(w, h) / 2). */
-    var customCornerRadiusPx: Float = -1f
+    /** Optional fixed corner radius in pixels; defaults to crisp 6 dp rectangular glass. */
+    var customCornerRadiusPx: Float = 6f * density
         set(value) {
             field = value
             updateShape(width, height)
@@ -93,7 +93,7 @@ class LiquidGlassView @JvmOverloads constructor(
     var outlineWidthPxOverride: Float? = null
         set(value) {
             field = value?.coerceAtLeast(0f)
-            rimPaint.strokeWidth = field ?: (1.25f * density)
+            rimPaint.strokeWidth = field ?: (1f * density)
             updateShape(width, height)
             invalidate()
         }
@@ -106,7 +106,7 @@ class LiquidGlassView @JvmOverloads constructor(
     private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.25f * density
+        strokeWidth = 1f * density
     }
 
     private var isDarkSurface = true
@@ -147,14 +147,14 @@ class LiquidGlassView @JvmOverloads constructor(
         val bg = context.resolveColorAttribute(android.R.attr.colorBackground)
         isDarkSurface = ColorUtils.calculateLuminance(bg) < 0.35
 
-        // Harmonize glass tint with active theme palette while letting blurred dials shine through
+        // Harmonize matte frosted tint with active theme palette (light, dark, and AMOLED)
         val hasLiveBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        val tintedBase = ColorUtils.blendARGB(surface, primary, if (isDarkSurface) 0.09f else 0.05f)
+        val tintedBase = ColorUtils.blendARGB(surface, primary, if (isDarkSurface) 0.06f else 0.04f)
         val baseAlpha = when {
-            isDarkSurface && hasLiveBlur -> 0x7A // ~48% frosted dark glass
-            isDarkSurface -> 0xCC                // ~80% API 29-30 fallback
-            hasLiveBlur -> 0x9E                  // ~62% frosted light glass
-            else -> 0xD9                         // ~85% API 29-30 fallback
+            isDarkSurface && hasLiveBlur -> 0x8F // ~56% frosted dark/AMOLED glass
+            isDarkSurface -> 0xD4                // ~83% API 29-30 fallback
+            hasLiveBlur -> 0xAE                  // ~68% frosted light glass
+            else -> 0xE0                         // ~88% API 29-30 fallback
         }
         baseFillPaint.color = ColorUtils.setAlphaComponent(tintedBase, baseAlpha)
         lastGradientHeight = -1
@@ -165,23 +165,23 @@ class LiquidGlassView @JvmOverloads constructor(
         lastGradientHeight = h
 
         val primary = context.resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
-        val highlight = ColorUtils.blendARGB(Color.WHITE, primary, if (isDarkSurface) 0.12f else 0.06f)
+        val highlight = ColorUtils.blendARGB(Color.WHITE, primary, if (isDarkSurface) 0.10f else 0.05f)
 
-        // Internal top specular sheen + subtle bottom refractive bounce
-        val sheenTop = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x24 else 0x7A)
+        // Restrained matte top sheen + subtle bottom bounce
+        val sheenTop = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x14 else 0x3C)
         val sheenMid = Color.TRANSPARENT
-        val sheenBot = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x10 else 0x33)
+        val sheenBot = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x06 else 0x18)
         sheenPaint.shader = LinearGradient(
             0f, 0f, 0f, h.toFloat(),
             intArrayOf(sheenTop, sheenMid, sheenMid, sheenBot),
-            floatArrayOf(0f, 0.42f, 0.78f, 1f),
+            floatArrayOf(0f, 0.36f, 0.80f, 1f),
             Shader.TileMode.CLAMP,
         )
 
-        // Crisp refractive liquid-glass rim (brightest along top arc, delicate along sides & bottom)
-        val rimTop = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x6E else 0xD8)
-        val rimMid = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x22 else 0x55)
-        val rimBot = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x3C else 0x88)
+        // Uniform subtle hairline fallback when no explicit outlineColorOverride is provided
+        val rimTop = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x42 else 0x88)
+        val rimMid = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x1F else 0x48)
+        val rimBot = ColorUtils.setAlphaComponent(highlight, if (isDarkSurface) 0x2E else 0x62)
         rimPaint.shader = LinearGradient(
             0f, 0f, 0f, h.toFloat(),
             intArrayOf(rimTop, rimMid, rimBot),
@@ -387,7 +387,7 @@ class LiquidGlassView @JvmOverloads constructor(
         // 3. Top specular sheen + subtle bottom refractive bounce
         canvas.drawRoundRect(pillRect, radius, radius, sheenPaint)
 
-        // 4. Crisp 1.25dp refractive glass rim
+        // 4. Crisp 1 dp uniform hairline rim
         if (outlineColorOverride != null) {
             rimPaint.shader = null
             rimPaint.color = outlineColorOverride!!

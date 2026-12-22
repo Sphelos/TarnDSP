@@ -1,5 +1,8 @@
 package me.timschneeberger.rootlessjamesdsp.activity
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -50,6 +53,7 @@ import me.timschneeberger.rootlessjamesdsp.databinding.ActivityDspMainBinding
 import me.timschneeberger.rootlessjamesdsp.flavor.UpdateManager
 import me.timschneeberger.rootlessjamesdsp.fragment.DspFragment
 import me.timschneeberger.rootlessjamesdsp.fragment.FileLibraryDialogFragment
+import me.timschneeberger.rootlessjamesdsp.fragment.HomeChromeViews
 import me.timschneeberger.rootlessjamesdsp.fragment.LibraryLoadErrorFragment
 import me.timschneeberger.rootlessjamesdsp.interop.JamesDspWrapper
 import me.timschneeberger.rootlessjamesdsp.model.ProcessorMessage
@@ -109,11 +113,16 @@ class MainActivity : BaseActivity() {
     private var navHideOnScroll = false
     private var topCapsuleHidden = false
     private var bottomDockHidden = false
+    private var lastTopInsetPx = 0
+    private var isMonitorExpanded = false
+    private var monitorPanelAnimator: ValueAnimator? = null
+    private var monitorPanelTargetHeight = 0
     private val updateManager: UpdateManager by inject()
     private val topSignalDotDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL }
     private val activeDockCategoryDrawable by lazy {
         GradientDrawable().apply { cornerRadius = 4.dpToPx.toFloat() }
     }
+    private val dockRippleRes by lazy { R.drawable.ripple_control_4dp }
 
     private var processorService: BaseAudioProcessorService? = null
     private var processorServiceBound: Boolean = false
@@ -227,11 +236,11 @@ class MainActivity : BaseActivity() {
             }
         }
 
-        // Attach live GPU Liquid Glass backdrop to the scrolling DSP deck + stationary window texture
+        // Attach live GPU frosted glass backdrop (rectangular 6 dp outer radius, uniform 1 dp hairline)
         val bgProvider = { window.decorView.background }
         val glassOutlineColor = resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
         val glassOutlineWidth = 1.dpToPx.toFloat()
-        val glassRadius = 12.dpToPx.toFloat()
+        val glassRadius = 6.dpToPx.toFloat()
 
         binding.topGlassCapsule.attachBackdrop(binding.contentMain.root, bgProvider)
         binding.topGlassCapsule.apply {
@@ -244,16 +253,22 @@ class MainActivity : BaseActivity() {
             if (::dspFragment.isInitialized && !hasLoadFailed) {
                 it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 if (topCapsuleHidden) setTopCapsuleHidden(false)
-                dspFragment.scrollToTop()
+                dspFragment.resortAndScrollToTop()
             }
         }
-        UiMotion.attachPressScale(binding.topGlassCapsule, pressedScale = 0.985f)
+        UiMotion.attachPressScale(binding.topGlassCapsule, pressedScale = 0.99f)
 
         binding.bottomGlassDock.attachBackdrop(binding.contentMain.root, bgProvider)
         binding.bottomGlassDock.apply {
             customCornerRadiusPx = glassRadius
             outlineColorOverride = glassOutlineColor
             outlineWidthPxOverride = glassOutlineWidth
+        }
+        binding.bottomGlassDock.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            val newH = bottom - top
+            if (newH != (oldBottom - oldTop) && newH > 0) {
+                updateBottomDeckInset()
+            }
         }
         binding.root.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             if ((right - left) != (oldRight - oldLeft)) {
@@ -262,10 +277,17 @@ class MainActivity : BaseActivity() {
         }
         binding.root.post {
             updateGlassBarWidths()
+            updateBottomDeckInset()
         }
         setupCategoryDock()
 
-        // Bottom Liquid Glass dock: category filters above Settings, Power, and More.
+        // Bottom frosted glass dock: preset rail above category keys and Settings · Power · More.
+        binding.dockPresetAddBtn.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            openPresetsDialog()
+        }
+        UiMotion.attachPressScale(binding.dockPresetAddBtn, pressedScale = 0.94f)
+
         binding.actionSettingsBtn.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -386,17 +408,66 @@ class MainActivity : BaseActivity() {
         binding.bottomGlassDock.refreshBackdrop()
     }
 
+    internal fun getHomeChromeViews(): HomeChromeViews = HomeChromeViews(
+        metersContainer = binding.topHudMetersContainer,
+        meterLFill = binding.topHudMeterLFill,
+        meterRFill = binding.topHudMeterRFill,
+        peakLText = binding.topHudPeakL,
+        peakRText = binding.topHudPeakR,
+        metaRow = binding.topHudMetaRow,
+        metricsText = binding.topHudMetrics,
+        clipBadge = binding.topHudClipBadge,
+        earSafetyBadge = binding.topHudEarSafetyBadge,
+        bypassBtn = binding.topHudBypassBtn,
+        dockPresetRailContainer = binding.dockPresetRailContainer,
+        dockPresetDivider = binding.dockPresetDivider,
+        dockPresetRecycler = binding.dockPresetRecycler,
+        dockPresetEmptyHint = binding.dockPresetEmptyHint,
+        setMonitorExpanded = { expanded -> setMonitorExpanded(expanded) },
+        refreshTopCapsuleState = { updateTopCapsuleTelemetry() },
+    )
+
+    private fun openPresetsDialog() {
+        if (presetDialogHost == null) {
+            Timber.d("Initialize preset dialog host")
+            presetDialogHost = FakePresetFragment.newInstance()
+            supportFragmentManager.beginTransaction()
+                .add(R.id.dsp_fragment_container, presetDialogHost!!)
+                .commitNow()
+        }
+        presetDialogHost?.pref?.refresh()
+        val dialogFragment = FileLibraryDialogFragment.newInstance("presets")
+        @Suppress("DEPRECATION")
+        dialogFragment.setTargetFragment(presetDialogHost, 0)
+        supportFragmentManager.registerFragmentLifecycleCallbacks(
+            object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentDestroyed(
+                    fm: androidx.fragment.app.FragmentManager,
+                    f: androidx.fragment.app.Fragment,
+                ) {
+                    if (f === dialogFragment) {
+                        fm.unregisterFragmentLifecycleCallbacks(this)
+                        dspFragment?.refreshQuickPresets()
+                    }
+                }
+            },
+            false,
+        )
+        dialogFragment.show(supportFragmentManager, null)
+    }
+
     private fun showGlassMoreMenu() {
         val menuView = layoutInflater.inflate(R.layout.menu_glass_popover, null) as LiquidGlassView
-        menuView.customCornerRadiusPx = 22.dpToPx.toFloat()
-        menuView.attachBackdrop(binding.contentMain.root) { window.decorView.background }
+        menuView.apply {
+            customCornerRadiusPx = 6.dpToPx.toFloat()
+            outlineColorOverride = resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+            outlineWidthPxOverride = 1.dpToPx.toFloat()
+            attachBackdrop(binding.contentMain.root) { window.decorView.background }
+        }
 
         val blocklistRow = menuView.findViewById<View>(R.id.menu_item_blocklist)
         val hiddenCount = prefsApp.get<String>(R.string.key_appearance_hidden_cards)
             .split(',').map(String::trim).count(String::isNotEmpty)
-        val selectableBg = android.util.TypedValue().also {
-            theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
-        }.resourceId
         val hideEffectsRow = TextView(this).apply {
             text = if (hiddenCount > 0) {
                 getString(R.string.hide_effects_menu_count, hiddenCount)
@@ -406,12 +477,12 @@ class MainActivity : BaseActivity() {
             setTextColor(resolveColorAttribute(com.google.android.material.R.attr.colorOnSurface))
             textSize = 16f
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(18.dpToPx, 0, 18.dpToPx, 0)
-            minHeight = 48.dpToPx
+            setPadding(14.dpToPx, 0, 14.dpToPx, 0)
+            minHeight = 44.dpToPx
             isClickable = true
             isFocusable = true
             isVisible = !hasLoadFailed
-            if (selectableBg != 0) setBackgroundResource(selectableBg)
+            setBackgroundResource(dockRippleRes)
         }
         (blocklistRow.parent as? ViewGroup)?.let { parent ->
             parent.addView(hideEffectsRow, parent.indexOfChild(blocklistRow) + 1)
@@ -432,18 +503,7 @@ class MainActivity : BaseActivity() {
 
         menuView.findViewById<View>(R.id.menu_item_presets).setOnClickListener {
             popup.dismiss()
-            if (presetDialogHost == null) {
-                Timber.d("Initialize preset dialog host")
-                presetDialogHost = FakePresetFragment.newInstance()
-                supportFragmentManager.beginTransaction()
-                    .add(R.id.dsp_fragment_container, presetDialogHost!!)
-                    .commitNow()
-            }
-            presetDialogHost?.pref?.refresh()
-            val dialogFragment = FileLibraryDialogFragment.newInstance("presets")
-            @Suppress("DEPRECATION")
-            dialogFragment.setTargetFragment(presetDialogHost, 0)
-            dialogFragment.show(supportFragmentManager, null)
+            openPresetsDialog()
         }
 
         blocklistRow.setOnClickListener {
@@ -469,18 +529,25 @@ class MainActivity : BaseActivity() {
         binding.bottomGlassDock.getLocationOnScreen(dockLoc)
         val x = (dockLoc[0] + binding.bottomGlassDock.width - popupWidth)
             .coerceAtLeast(16.dpToPx)
-        val y = (dockLoc[1] - popupHeight - 10.dpToPx)
+        val y = (dockLoc[1] - popupHeight - 8.dpToPx)
             .coerceAtLeast(16.dpToPx)
 
+        menuView.pivotX = popupWidth.toFloat()
+        menuView.pivotY = popupHeight.toFloat()
         menuView.alpha = 0f
-        menuView.translationY = 10.dpToPx.toFloat()
+        menuView.scaleX = 0.96f
+        menuView.scaleY = 0.96f
+        menuView.translationY = 6.dpToPx.toFloat()
         popup.showAtLocation(binding.root, Gravity.TOP or Gravity.START, x, y)
         menuView.post {
             menuView.refreshBackdrop()
             menuView.animate()
                 .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
                 .translationY(0f)
-                .setDuration(150L)
+                .setDuration(UiMotion.DURATION_FAST)
+                .setInterpolator(UiMotion.EASE_OUT)
                 .start()
         }
     }
@@ -528,6 +595,7 @@ class MainActivity : BaseActivity() {
 
     override fun onTopInsetChanged(topInsetPx: Int) {
         if (!::binding.isInitialized) return
+        lastTopInsetPx = topInsetPx
         val scrimHeight = topInsetPx + 28.dpToPx
         binding.topStatusScrim.layoutParams = binding.topStatusScrim.layoutParams.apply {
             height = scrimHeight
@@ -540,10 +608,139 @@ class MainActivity : BaseActivity() {
                 binding.topGlassCapsule.layoutParams = lp
             }
         }
-        if (::dspFragment.isInitialized) {
-            dspFragment.setTopOverlayInsetPx(topInsetPx + 60.dpToPx)
-        }
+        updateTopDeckInset(currentCapsuleExtraHeightPx())
         binding.topGlassCapsule.post { binding.topGlassCapsule.refreshBackdrop() }
+    }
+
+    private fun currentCapsuleExtraHeightPx(): Int {
+        if (!::binding.isInitialized) return 0
+        val panel = binding.topMonitorPanel
+        if (!panel.isVisible) return 0
+        return if (panel.layoutParams.height > 0) panel.layoutParams.height else panel.height
+    }
+
+    private fun updateTopDeckInset(monitorExtraPx: Int) {
+        if (!::dspFragment.isInitialized) return
+        // Status bar + 6dp top margin + 44dp header + expanded monitor + 10dp breathing room
+        val baseHeight = lastTopInsetPx + 60.dpToPx
+        dspFragment.setTopOverlayInsetPx(baseHeight + monitorExtraPx.coerceAtLeast(0))
+    }
+
+    private fun updateBottomDeckInset() {
+        if (!::binding.isInitialized || !::dspFragment.isInitialized) return
+        val dockHeight = binding.bottomGlassDock.height
+        val marginBottom = (binding.bottomGlassDock.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 10.dpToPx
+        if (dockHeight > 0) {
+            dspFragment.setBottomOverlayInsetPx(dockHeight + marginBottom + 14.dpToPx)
+        }
+    }
+
+    private fun setMonitorExpanded(expanded: Boolean) {
+        if (!::binding.isInitialized) return
+        val panel = binding.topMonitorPanel
+        if (expanded == isMonitorExpanded) {
+            // Keep height synced if user toggled an internal row while already expanded (e.g., meters on/off)
+            if (expanded && monitorPanelAnimator?.isRunning != true && panel.isVisible) {
+                val measured = measureMonitorPanelHeight()
+                if (measured > 0 && measured != monitorPanelTargetHeight) {
+                    monitorPanelTargetHeight = measured
+                    panel.layoutParams = panel.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+                    updateTopDeckInset(measured)
+                    binding.topGlassCapsule.refreshBackdrop()
+                }
+            }
+            return
+        }
+        isMonitorExpanded = expanded
+        monitorPanelAnimator?.cancel()
+
+        if (expanded) {
+            val targetHeight = measureMonitorPanelHeight()
+            monitorPanelTargetHeight = targetHeight
+            val startHeight = if (panel.isVisible) panel.height.coerceAtLeast(0) else 0
+            panel.layoutParams = panel.layoutParams.apply { height = startHeight }
+            panel.alpha = if (startHeight > 0) panel.alpha else 0f
+            panel.translationY = -4.dpToPx.toFloat()
+            panel.isVisible = true
+
+            monitorPanelAnimator = ValueAnimator.ofInt(startHeight, targetHeight).apply {
+                duration = 220L
+                interpolator = UiMotion.EASE_OUT
+                addUpdateListener { anim ->
+                    val h = anim.animatedValue as Int
+                    val frac = anim.animatedFraction
+                    panel.layoutParams = panel.layoutParams.apply { height = h }
+                    panel.alpha = frac
+                    panel.translationY = -4.dpToPx.toFloat() * (1f - frac)
+                    updateTopDeckInset(h)
+                    binding.topGlassCapsule.refreshBackdrop()
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (isMonitorExpanded) {
+                            panel.layoutParams = panel.layoutParams.apply {
+                                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                            }
+                            panel.alpha = 1f
+                            panel.translationY = 0f
+                            updateTopDeckInset(measureMonitorPanelHeight())
+                            binding.topGlassCapsule.refreshBackdrop()
+                        }
+                    }
+                })
+                start()
+            }
+        } else {
+            val startHeight = if (panel.isVisible) panel.height.coerceAtLeast(0) else 0
+            if (startHeight <= 0) {
+                panel.isVisible = false
+                panel.alpha = 0f
+                panel.translationY = 0f
+                monitorPanelTargetHeight = 0
+                updateTopDeckInset(0)
+                binding.topGlassCapsule.refreshBackdrop()
+                return
+            }
+            monitorPanelAnimator = ValueAnimator.ofInt(startHeight, 0).apply {
+                duration = 180L
+                interpolator = UiMotion.EASE_OUT
+                addUpdateListener { anim ->
+                    val h = anim.animatedValue as Int
+                    val frac = anim.animatedFraction
+                    panel.layoutParams = panel.layoutParams.apply { height = h }
+                    panel.alpha = 1f - frac
+                    panel.translationY = -4.dpToPx.toFloat() * frac
+                    updateTopDeckInset(h)
+                    binding.topGlassCapsule.refreshBackdrop()
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (!isMonitorExpanded) {
+                            panel.isVisible = false
+                            panel.alpha = 0f
+                            panel.translationY = 0f
+                            panel.layoutParams = panel.layoutParams.apply {
+                                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                            }
+                            monitorPanelTargetHeight = 0
+                            updateTopDeckInset(0)
+                            binding.topGlassCapsule.refreshBackdrop()
+                        }
+                    }
+                })
+                start()
+            }
+        }
+    }
+
+    private fun measureMonitorPanelHeight(): Int {
+        val panel = binding.topMonitorPanel
+        val capsuleWidth = binding.topGlassCapsule.width.takeIf { it > 0 }
+            ?: minOf(420.dpToPx, (binding.root.width - 28.dpToPx).coerceAtLeast(1))
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(capsuleWidth, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        panel.measure(widthSpec, heightSpec)
+        return panel.measuredHeight
     }
 
     private fun applyTopStatusScrim(topInsetPx: Int = 0, totalHeightPx: Int = 0) {
@@ -591,10 +788,14 @@ class MainActivity : BaseActivity() {
     private fun updateTopCapsuleTelemetry() {
         if (!::binding.isInitialized) return
         val running = if (isRootless()) processorService != null else prefsApp.get<Boolean>(R.string.key_powered_on)
-        val dotColor = if (running) {
-            resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
-        } else {
-            resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
+        val idleGated = isRootless() && running && RootlessAudioProcessorService.liveIdleGated
+        val bypassed = isRootless() && running && RootlessAudioProcessorService.liveBypassed
+        val showHud = prefsApp.get<Boolean>(R.string.key_hud_enable)
+
+        val dotColor = when {
+            bypassed -> resolveColorAttribute(com.google.android.material.R.attr.colorSecondary)
+            running && !idleGated -> resolveColorAttribute(com.google.android.material.R.attr.colorPrimary)
+            else -> resolveColorAttribute(com.google.android.material.R.attr.colorOutlineVariant)
         }
         topSignalDotDrawable.setColor(dotColor)
         if (binding.topSignalDot.background !== topSignalDotDrawable) {
@@ -602,12 +803,14 @@ class MainActivity : BaseActivity() {
         }
         val liveSr = if (topCapsuleSampleRate > 0) topCapsuleSampleRate else RootlessAudioProcessorService.liveSampleRate
         val prefix = when {
-            running && liveSr > 0 -> {
+            !running -> getString(R.string.hud_state_stby)
+            bypassed -> getString(R.string.hud_state_byp)
+            idleGated -> getString(R.string.hud_state_idle)
+            !showHud && liveSr > 0 -> {
                 if (liveSr % 1000 == 0) "${liveSr / 1000} kHz"
                 else String.format(java.util.Locale.US, "%.1f kHz", liveSr / 1000f)
             }
-            running -> "LIVE"
-            else -> "STBY"
+            else -> getString(R.string.hud_state_live)
         }
         binding.topTelemetry.text = "$prefix · $topCapsuleActiveCount ON"
     }
@@ -698,8 +901,8 @@ class MainActivity : BaseActivity() {
             val active = category.name == selected
             if (active) {
                 activeButton = button
-            } else if (button.background != null) {
-                button.background = null
+            } else {
+                button.setBackgroundResource(dockRippleRes)
             }
             button.setTextColor(if (active) onPrimaryContainer else onSurfaceVariant)
         }
@@ -735,6 +938,8 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        monitorPanelAnimator?.cancel()
+        monitorPanelAnimator = null
         unregisterLocalReceiver(broadcastReceiver)
         unregisterLocalReceiver(processorMessageReceiver)
 

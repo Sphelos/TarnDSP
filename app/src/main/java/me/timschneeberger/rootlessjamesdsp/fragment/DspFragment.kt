@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -25,7 +24,6 @@ import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.UiMotion
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.registerLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.resolveColorAttribute
-import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.unregisterLocalReceiver
 import me.timschneeberger.rootlessjamesdsp.utils.preferences.Preferences
 import org.koin.android.ext.android.inject
@@ -43,6 +41,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         val enableKeyRes: Int?,
         val stableId: String? = null,
         val requiresAdvancedMode: Boolean = false,
+        val pinnedTop: Boolean = false,
     )
 
     private data class DeckVisibilityState(
@@ -67,6 +66,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     private var advancedFragmentsAttached = false
     private var selectedCategory: DspCategory = DspCategory.ALL
     private var pendingTopOverlayInsetPx: Int? = null
+    private var pendingBottomOverlayInsetPx: Int? = null
     private var lastDeckState: DeckVisibilityState? = null
     private val labelCollator: Collator by lazy {
         Collator.getInstance().apply { strength = Collator.PRIMARY }
@@ -75,7 +75,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     private val dspPreferenceStores = linkedMapOf<String, SharedPreferences>()
     private val deckRefreshHandler = Handler(Looper.getMainLooper())
     private val deckRefresh = Runnable {
-        if (::binding.isInitialized && view != null) applyDeckVisibility()
+        if (::binding.isInitialized && view != null) applyDeckVisibility(resort = true)
+    }
+    private val activeCountRefresh = Runnable {
+        if (::binding.isInitialized && view != null) updateTopCapsuleActiveCountOnly()
     }
 
     private val presetChangeReceiver = object : BroadcastReceiver() {
@@ -87,7 +90,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
                     }
                     scheduleDeckRefresh(80L)
                 }
-                Constants.ACTION_PREFERENCES_UPDATED -> scheduleDeckRefresh()
+                Constants.ACTION_PREFERENCES_UPDATED -> scheduleActiveCountRefresh()
             }
         }
     }
@@ -114,17 +117,9 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         super.onResume()
         hudController?.refreshQuickPresetStrip(viewLifecycleOwner.lifecycleScope, force = false)
         hudController?.start()
-        if (::binding.isInitialized) {
-            val currentState = DeckVisibilityState(
-                category = selectedCategory,
-                advancedMode = prefsApp.get(R.string.key_appearance_advanced_mode),
-                activeFirstSort = prefsApp.get(R.string.key_appearance_active_first_sort),
-                deviceProfilesEnabled = prefsApp.get(R.string.key_device_profiles_enable),
-                hiddenCardIds = getHiddenCardIds(),
-            )
-            if (currentState != lastDeckState) {
-                applyDeckVisibility()
-            }
+        // Re-sort cleanly on app resume (calm no-jump rule).
+        if (::binding.isInitialized && view != null) {
+            applyDeckVisibility(resort = true)
         }
     }
 
@@ -136,6 +131,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     override fun onDestroy() {
         hudController?.stop()
         deckRefreshHandler.removeCallbacks(deckRefresh)
+        deckRefreshHandler.removeCallbacks(activeCountRefresh)
         dspPreferenceStores.values.forEach { it.unregisterOnSharedPreferenceChangeListener(this) }
         dspPreferenceStores.clear()
         prefsApp.unregisterOnSharedPreferenceChangeListener(this)
@@ -169,18 +165,10 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             .map(binding.cardContainer::getChildAt)
         cards = createEffectCards()
 
+        val chromeViews = (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)?.getHomeChromeViews()
         hudController = LiveHudController(
             prefsApp = prefsApp,
-            liveTelemetryCard = binding.liveTelemetryCard,
-            hudStatusDot = binding.hudStatusDot,
-            hudStatusText = binding.hudStatusText,
-            hudUnderrunBadge = binding.hudUnderrunBadge,
-            hudClipBadge = binding.hudClipBadge,
-            hudEarSafetyBadge = binding.hudEarSafetyBadge,
-            hudMetricsText = binding.hudMetricsText,
-            hudBypassBtn = binding.hudBypassBtn,
-            quickPresetCard = binding.quickPresetCard,
-            quickPresetGrid = binding.quickPresetGrid,
+            chrome = chromeViews,
             audioConflictCard = binding.audioConflictCard,
             audioConflictTitle = binding.audioConflictTitle,
             audioConflictBody = binding.audioConflictBody,
@@ -192,11 +180,6 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         binding.translationNotice.isVisible = false
         binding.updateNotice.setOnCloseClickListener { updateNoticeOnCloseClick?.invoke() }
         binding.updateNotice.setOnRootClickListener { updateNoticeOnClick?.invoke() }
-        binding.hudBypassBtn.setOnClickListener {
-            requireContext().sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_TOGGLE_BYPASS))
-            hudController?.scheduleImmediateUpdate(50L)
-        }
-        UiMotion.attachPressScale(binding.hudBypassBtn)
 
         binding.easyModeShowAllBtn.setOnClickListener {
             prefsApp.set(R.string.key_appearance_advanced_mode, true)
@@ -234,21 +217,29 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         tx.commit()
 
         applyTopOverlayInset()
-        applyDeckVisibility()
+        applyBottomOverlayInset()
+        applyDeckVisibility(resort = true)
         return binding.root
     }
 
     fun selectCategory(categoryName: String) {
         selectedCategory = runCatching { DspCategory.valueOf(categoryName) }.getOrDefault(DspCategory.ALL)
         if (::binding.isInitialized && view != null) {
-            applyDeckVisibility()
+            applyDeckVisibility(resort = true)
+            binding.dspScrollview.smoothScrollTo(0, 0)
+        }
+    }
+
+    fun resortAndScrollToTop() {
+        if (::binding.isInitialized && view != null) {
+            applyDeckVisibility(resort = true)
             binding.dspScrollview.smoothScrollTo(0, 0)
         }
     }
 
     fun selectedCategoryName(): String = selectedCategory.name
 
-    fun refreshHiddenCards() { if (::binding.isInitialized && view != null) applyDeckVisibility() }
+    fun refreshHiddenCards() { if (::binding.isInitialized && view != null) applyDeckVisibility(resort = true) }
 
     fun hideableEffectOptions(): List<Pair<String, Int>> {
         if (!::cards.isInitialized) return emptyList()
@@ -273,7 +264,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     }
 
     private fun createEffectCards(): List<EffectCard> = listOf(
-        EffectCard(binding.cardOutputControl.parent as View, R.string.output_control_header, DspCategory.DYNAMICS, null, null),
+        EffectCard(binding.cardOutputControl.parent as View, R.string.output_control_header, DspCategory.DYNAMICS, null, null, pinnedTop = true),
         EffectCard(binding.cardLoudness.parent as View, R.string.hide_effect_loudness, DspCategory.DYNAMICS, Constants.PREF_LOUDNESS, R.string.key_loudness_enable, "loudness"),
         EffectCard(binding.cardEarSafety.parent as View, R.string.hide_effect_ear_safety, DspCategory.DYNAMICS, Constants.PREF_EAR_SAFETY, R.string.key_earsafety_enable, "ear_safety"),
         EffectCard(binding.cardBass.parent as View, R.string.hide_effect_bass, DspCategory.DYNAMICS, Constants.PREF_BASS, R.string.key_bass_enable, "bass"),
@@ -322,7 +313,14 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         }
     }
 
-    private fun applyDeckVisibility() {
+    private fun updateTopCapsuleActiveCountOnly() {
+        if (!::cards.isInitialized || !isAdded) return
+        val activeTotal = cards.count { it.stableId != null && isEffectEnabled(it) }
+        (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)
+            ?.updateTopCapsuleActiveCount(activeTotal)
+    }
+
+    private fun applyDeckVisibility(resort: Boolean = true) {
         if (!::binding.isInitialized || !::cards.isInitialized || !isAdded) return
         val deviceProfilesEnabled = prefsApp.get<Boolean>(R.string.key_device_profiles_enable)
         val showAdvancedPref = prefsApp.get<Boolean>(R.string.key_appearance_advanced_mode)
@@ -343,31 +341,36 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
             deviceProfilesEnabled && category == DspCategory.ALL
         binding.easyModeFooterCard.isVisible = !showAdvancedPref && category != DspCategory.STUDIO
 
-        val activeTotal = cards.count { it.stableId != null && isEffectEnabled(it) }
-        (activity as? me.timschneeberger.rootlessjamesdsp.activity.MainActivity)
-            ?.updateTopCapsuleActiveCount(activeTotal)
+        updateTopCapsuleActiveCountOnly()
 
         hiddenCardsHint.isVisible = category != DspCategory.ALL && cards.none { it.wrapper.isVisible } &&
             cards.any { it.category == category && it.stableId in hiddenCardIds }
 
-        if (activeFirstSort) {
-            applyActiveFirstSort()
-        } else {
-            applyCategoryOrder(showAdvancedPref)
-        }
-        lastDeckState = DeckVisibilityState(
+        val currentState = DeckVisibilityState(
             category = category,
             advancedMode = showAdvancedPref,
             activeFirstSort = activeFirstSort,
             deviceProfilesEnabled = deviceProfilesEnabled,
             hiddenCardIds = hiddenCardIds,
         )
+        if (resort || currentState != lastDeckState) {
+            if (activeFirstSort) {
+                applyActiveFirstSort()
+            } else {
+                applyCategoryOrder(showAdvancedPref)
+            }
+            lastDeckState = currentState
+        }
     }
 
     private fun applyActiveFirstSort() {
         val visible = cards.filter { it.wrapper.isVisible }
-        val active = visible.filter(::isEffectEnabled)
+        val activeAll = visible.filter(::isEffectEnabled)
+        // Pin Output control permanently at the top of Active.
+        val pinnedActive = activeAll.filter { it.pinnedTop }
+        val sortableActive = activeAll.filterNot { it.pinnedTop }
             .sortedWith { left, right -> labelCollator.compare(getString(left.titleRes), getString(right.titleRes)) }
+        val active = pinnedActive + sortableActive
         val inactive = visible.filterNot(::isEffectEnabled)
             .sortedWith { left, right -> labelCollator.compare(getString(left.titleRes), getString(right.titleRes)) }
 
@@ -422,6 +425,12 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         deckRefreshHandler.postDelayed(deckRefresh, delayMs)
     }
 
+    private fun scheduleActiveCountRefresh(delayMs: Long = ACTIVE_COUNT_DEBOUNCE_MS) {
+        if (!::binding.isInitialized) return
+        deckRefreshHandler.removeCallbacks(activeCountRefresh)
+        deckRefreshHandler.postDelayed(activeCountRefresh, delayMs)
+    }
+
     private fun restoreCanonicalCardOrder() {
         if (::canonicalCardContainerOrder.isInitialized) reorderCardContainer(canonicalCardContainerOrder)
     }
@@ -470,7 +479,9 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (!isAdded || !::binding.isInitialized) return
         if (sharedPreferences !== prefsApp.preferences) {
-            scheduleDeckRefresh()
+            // Calm no-jump rule: keep cards right under the user's thumb while toggling/tweaking.
+            // Update only the top capsule active count; re-sort on category switch, capsule tap, or resume.
+            scheduleActiveCountRefresh()
             return
         }
         if (key == getString(R.string.key_device_profiles_enable) ||
@@ -493,10 +504,23 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
         }
     }
 
+    fun refreshQuickPresets() {
+        if (view != null) {
+            hudController?.refreshQuickPresetStrip(viewLifecycleOwner.lifecycleScope, force = true)
+        }
+    }
+
     fun setTopOverlayInsetPx(topPx: Int) {
         pendingTopOverlayInsetPx = topPx
         if (::binding.isInitialized) {
             applyTopOverlayInset()
+        }
+    }
+
+    fun setBottomOverlayInsetPx(bottomPx: Int) {
+        pendingBottomOverlayInsetPx = bottomPx
+        if (::binding.isInitialized) {
+            applyBottomOverlayInset()
         }
     }
 
@@ -514,6 +538,24 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
                 topPx,
                 rail.paddingRight,
                 rail.paddingBottom,
+            )
+        }
+    }
+
+    private fun applyBottomOverlayInset() {
+        val bottomPx = pendingBottomOverlayInsetPx ?: return
+        binding.dspScrollview.setPadding(
+            binding.dspScrollview.paddingLeft,
+            binding.dspScrollview.paddingTop,
+            binding.dspScrollview.paddingRight,
+            bottomPx,
+        )
+        binding.dspLeftRail?.let { rail ->
+            rail.setPadding(
+                rail.paddingLeft,
+                rail.paddingTop,
+                rail.paddingRight,
+                bottomPx,
             )
         }
     }
@@ -553,6 +595,7 @@ class DspFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeListen
     companion object {
         private const val STATE_CATEGORY = "selected_dsp_category"
         private const val DECK_REFRESH_DEBOUNCE_MS = 240L
+        private const val ACTIVE_COUNT_DEBOUNCE_MS = 80L
 
         fun newInstance(): DspFragment = DspFragment()
     }

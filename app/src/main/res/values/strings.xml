@@ -611,6 +611,14 @@
     <string name="dsp_seg_lab">LAB</string>
     <string name="dsp_profiles_tile_label">Profiles</string>
     <string name="dsp_profiles_sort_hint">Hold &amp; drag to sort</string>
+    <string name="dock_preset_empty">No presets yet</string>
+    <string name="dock_preset_add">Manage presets</string>
+    <string name="hud_meter_left">L</string>
+    <string name="hud_meter_right">R</string>
+    <string name="hud_state_stby">STBY</string>
+    <string name="hud_state_idle">IDLE</string>
+    <string name="hud_state_live">LIVE</string>
+    <string name="hud_state_byp">BYP</string>
 
     <!-- Audio Stream Guard & Duplicate Effect Detector -->
     <string name="action_dismiss">Dismiss</string>
@@ -625,8 +633,8 @@
     <string name="settings_monitor_summary">In-app live HUD, level meters &amp; shade notification</string>
 
     <string name="hud_monitor_section_header">In-app live monitor</string>
-    <string name="hud_enable_title">Show live monitor card</string>
-    <string name="hud_enable_summary">Display live status, meters, and controls at the top of the home screen</string>
+    <string name="hud_enable_title">Expand live monitor in top bar</string>
+    <string name="hud_enable_summary">Expand the top glass bar while audio plays to show meters, format, and Bypass</string>
     <string name="hud_show_meters_title">Show L/R peak dB meters</string>
     <string name="hud_show_meters_summary">Live left and right loudness peak readout while audio plays</string>
     <string name="hud_show_format_title">Show sample rate &amp; latency</string>
@@ -634,9 +642,9 @@
     <string name="hud_show_drops_title">Show drop &amp; Submix badges</string>
     <string name="hud_show_drops_summary">Show audio buffer drop counter and active Submix indicator</string>
     <string name="hud_show_bypass_btn_title">Show quick Bypass button</string>
-    <string name="hud_show_bypass_btn_summary">1-tap Bypass / Resume button inside the monitor card</string>
-    <string name="hud_show_preset_strip_title">Show quick preset strip</string>
-    <string name="hud_show_preset_strip_summary">1-tap preset chips underneath the live monitor when presets exist</string>
+    <string name="hud_show_bypass_btn_summary">1-tap Bypass / Resume button inside the expanded top monitor</string>
+    <string name="hud_show_preset_strip_title">Show dock preset rail</string>
+    <string name="hud_show_preset_strip_summary">1-tap preset switcher row inside the bottom glass dock</string>
 
     <string name="notif_monitor_section_header">Notification shade monitor</string>
     <string name="notif_live_monitor_title">Live notification monitor</string>

@@ -75,6 +75,11 @@
         <item name="cardCornerRadius">@dimen/corner_radius</item>
     </style>
 
+    <style name="ShapeAppearance.TarnDSP.Control" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/control_corner_radius</item>
+    </style>
+
     <!-- === Matte Mineral Studio Palettes === -->
     <style name="Theme.RootlessJamesDSP.SailorTangerine">
         <item name="colorPrimary">@color/sailor_primary</item>
