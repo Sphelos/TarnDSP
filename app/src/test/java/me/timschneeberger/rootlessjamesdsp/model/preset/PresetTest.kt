@@ -471,6 +471,40 @@ class PresetTest {
         }
     }
 
+    @Test
+    fun backupIsKnownFile_enforcesStrictFolderPrefixAndCaseInsensitiveExt() {
+        assertTrue(BackupManager.isKnownFile("shared_prefs/dsp_bass.xml"))
+        assertTrue(BackupManager.isKnownFile("profiles/bt1/profile.json"))
+        assertTrue(BackupManager.isKnownFile("Convolver/Room.wav"))
+        assertTrue(BackupManager.isKnownFile("Convolver/Room.WAV"))
+        assertTrue(BackupManager.isKnownFile("Presets/Daily.TAR"))
+        assertTrue(BackupManager.isKnownFile("DDC/Headphone.vdc"))
+        assertTrue(BackupManager.isKnownFile("Liveprog/Warm.eel"))
+
+        assertFalse(BackupManager.isKnownFile("evil_Convolver/Room.wav"))
+        assertFalse(BackupManager.isKnownFile("other/Convolver/Room.wav"))
+        assertFalse(BackupManager.isKnownFile("../Convolver/Room.wav"))
+        assertFalse(BackupManager.isKnownFile("shared_prefs/application.xml"))
+    }
+
+    @Test
+    fun tarReaderExtract_catchesRuntimeExceptionAndCleansTargetDir() {
+        val root = Files.createTempDirectory("tar_runtime_err_").toFile()
+        try {
+            val outDir = File(root, "extract")
+            val throwingStream = object : java.io.InputStream() {
+                override fun read(): Int {
+                    throw IllegalStateException("Simulated malformed jtar header crash")
+                }
+            }
+            val result = Tar.Reader(throwingStream).extract(outDir)
+            assertNull(result)
+            assertFalse("Target folder should be cleaned up on RuntimeException", outDir.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     private fun buildRawTar(entries: List<Pair<String, ByteArray>>): ByteArray {
         val baos = ByteArrayOutputStream()
         TarOutputStream(baos).use { tos ->

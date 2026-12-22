@@ -7,6 +7,7 @@ import com.hippo.unifile.UniFile
 import kotlinx.coroutines.Job
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
+import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
 import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
@@ -40,6 +41,7 @@ class BackupManager(private val context: Context): KoinComponent {
         Timber.d("Creating backup (auto=$isAutoBackup) to $uri")
 
         var file: UniFile? = null
+        var stagedPrefsDir: File? = null
         try {
             file = (if (isAutoBackup) {
                         // Get dir of file and create
@@ -74,11 +76,10 @@ class BackupManager(private val context: Context): KoinComponent {
                     META_HAS_DEVICE_PROFILES to false.toString()
                 )
 
-                File(context.applicationInfo.dataDir + "/shared_prefs")
-                    .listFiles()
-                    ?.filter { it.name.startsWith("dsp_") }
-                    ?.filter { it.extension == "xml" }
-                    ?.forEach { c.add(it, "shared_prefs/${it.name}") }
+                val prefsDir = Preset.createUniqueTempDir(context.cacheDir, "backup_save_")
+                stagedPrefsDir = prefsDir
+                SharedPrefsXmlImporter.writeDspPrefsToDir(context, prefsDir)
+                    .forEach { c.add(it, "shared_prefs/${it.name}") }
 
                 if(preferences.get<Boolean>(R.string.key_device_profiles_enable)) {
                     c.metadata[META_HAS_DEVICE_PROFILES] = true.toString()
@@ -93,7 +94,7 @@ class BackupManager(private val context: Context): KoinComponent {
                 FileLibraryPreference.types.entries.forEach { entry ->
                     File(context.getExternalFilesDir(null), "/${entry.key}")
                         .listFiles()
-                        ?.filter { entry.value.any { ext -> it.absolutePath.endsWith(ext) } }
+                        ?.filter { entry.value.any { ext -> it.absolutePath.endsWith(ext, ignoreCase = true) } }
                         ?.forEach { c.add(it, "${entry.key}/${it.name}") }
                 }
             }
@@ -104,6 +105,8 @@ class BackupManager(private val context: Context): KoinComponent {
             Timber.e(e)
             file?.delete()
             throw e
+        } finally {
+            stagedPrefsDir?.deleteRecursively()
         }
     }
 
@@ -115,27 +118,52 @@ class BackupManager(private val context: Context): KoinComponent {
 
         rawInput.use { input ->
             input.source().gzip().buffer().inputStream().use { stream ->
-                val targetFolder = File(context.cacheDir, "restore")
+                val targetFolder = Preset.createUniqueTempDir(context.cacheDir, "restore_")
                 try {
                     val metadata = Tar.Reader(stream, ::isKnownFile).extract(targetFolder)
                         ?: throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_format))
+
+                    val isBackupFlag = metadata[META_IS_BACKUP]
+                    if (isBackupFlag?.equals("false", ignoreCase = true) == true ||
+                        (metadata.containsKey(Preset.META_VERSION) && isBackupFlag?.toBoolean() != true)
+                    ) {
+                        throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_format))
+                    }
 
                     if(BuildConfig.VERSION_CODE < (metadata[META_MIN_VERSION_CODE]?.toIntOrNull() ?: 0)) {
                         throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_version_too_new))
                     }
 
                     // Guard against empty or wrong-format archives wiping existing user data on clean restore.
-                    if (targetFolder.listFiles().isNullOrEmpty()) {
+                    val extractedEntries = targetFolder.listFiles()
+                    if (extractedEntries.isNullOrEmpty()) {
                         throw UnsupportedOperationException(context.getString(R.string.backup_restore_error_format))
+                    }
+
+                    // Parse all backup DSP XMLs before wiping or modifying any live data.
+                    val sharedPrefsDir = File(targetFolder, "shared_prefs")
+                    val dspXmlFiles = if (sharedPrefsDir.isDirectory) {
+                        sharedPrefsDir.listFiles { f -> f.isFile && f.name.startsWith("dsp_") && f.extension == "xml" }
+                            ?.toList()
+                            .orEmpty()
+                    } else {
+                        emptyList()
+                    }
+                    val parsedPrefs = SharedPrefsXmlImporter.parseXmlFiles(dspXmlFiles)
+
+                    // Apply DSP prefs transactionally first so commit failures roll back without wiping profiles/files.
+                    if (!dirty || parsedPrefs.isNotEmpty()) {
+                        SharedPrefsXmlImporter.replaceDspPrefsTransactionally(
+                            context,
+                            parsedPrefs,
+                            clearMissingNamespaces = !dirty,
+                        )
                     }
 
                     // Clean restore
                     if(!dirty) {
                         // Remove profiles
                         File(context.applicationInfo.dataDir + "/files/profiles").deleteRecursively()
-
-                        // Clear in-memory SharedPreferences cache + disk files for all dsp_* stores
-                        SharedPrefsXmlImporter.clearDspPrefs(context)
 
                         // Remove external files
                         context.getExternalFilesDir(null)
@@ -145,19 +173,15 @@ class BackupManager(private val context: Context): KoinComponent {
                     }
 
                     var enableDeviceProfiles = false
-                    targetFolder.listFiles()?.forEach { file ->
-                        if(file.isDirectory && file.name == "shared_prefs") {
-                            file.listFiles { f -> f.isFile && f.name.startsWith("dsp_") && f.extension == "xml" }
-                                ?.forEach { xml -> SharedPrefsXmlImporter.importXmlFile(context, xml) }
-                        }
-                        else if(file.isDirectory && file.name == "profiles") {
+                    extractedEntries.forEach { file ->
+                        if(file.isDirectory && file.name == "profiles") {
                             enableDeviceProfiles = true
                             file.copyRecursively(
                                 File(context.applicationInfo.dataDir + "/files/profiles"),
                                 true
                             )
                         }
-                        else if(file.isDirectory && FileLibraryPreference.types.any { file.name.startsWith(it.key) }) {
+                        else if(file.isDirectory && FileLibraryPreference.types.containsKey(file.name)) {
                             file.copyRecursively(File(context.getExternalFilesDir(null)!!.absolutePath + "/" + file.name), true)
                         }
                     }
@@ -186,7 +210,9 @@ class BackupManager(private val context: Context): KoinComponent {
             }
             return (name.startsWith("shared_prefs/dsp_") && name.endsWith(".xml")) ||
                     name.startsWith("profiles/") ||
-                    FileLibraryPreference.types.any { name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) } }
+                    FileLibraryPreference.types.any {
+                        name.startsWith("${it.key}/") && it.value.any { ext -> name.endsWith(ext, ignoreCase = true) }
+                    }
         }
 
         fun getBackupFilename(): String {

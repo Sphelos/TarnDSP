@@ -156,7 +156,7 @@ Measured head-to-head on the same phone against upstream `me.timschneeberger.roo
 
 - **Device & OS:** Xiaomi 14T (Dimensity 8300-Ultra), Android 16 (HyperOS 3); live `v0.6.0` playback checks on Android 17 measured `1.1%` audio-thread CPU and `0` underruns.
 - **Audio & Preset:** `48 kHz`, `32-bit float PCM`, `2048`-sample buffer (`~21 ms`), Limiter (`-0.10 dB`, `28.02 ms`), Dynamic Bass Boost ON (`5.20 dB`), continuous muted Spotify playback, `0 Hz` default notification mode.
-- **Automated Gate:** **26/26** native DSP regression tests, **60/60** JVM unit tests, Cloudflare Worker security tests (`tools/crash-worker/test_worker.mjs`), Clang ASan/UBSan/LSan/TSan/RTSan, and `libFuzzer` smoke testing via [`tools/verify_all.sh`](tools/verify_all.sh).
+- **Automated Gate:** **26/26** native DSP regression tests, **79/79** JVM unit tests, **5** real-Android ART instrumented preset/backup tests (`--device`), Cloudflare Worker security tests (`tools/crash-worker/test_worker.mjs`), Clang ASan/UBSan/LSan/TSan/RTSan, and `libFuzzer` smoke testing via [`tools/verify_all.sh`](tools/verify_all.sh).
 
 </details>
 
@@ -209,7 +209,7 @@ Full signal-chain map and module notes live in [`docs/DSP_ARCHITECTURE.md`](docs
 <summary>Under the hood (compiler flags, hardening, capture &amp; updater)</summary>
 
 - **Native DSP & Build:** `-O3`, `-fno-math-errno`, `-fno-trapping-math`, `-ftree-vectorize`, ThinLTO (`-flto=thin`), `-Wl,-Bsymbolic-functions`, and `-fvisibility=hidden` on JNI wrapper/toolbox libraries. AArch64 NEON kernels for the BS.1770-5 true-peak FIR, FP64 stereo PEQ, 16-band Gammatone compander, Vacuum Tube, and PFFFT convolver; zero-copy direct `ByteBuffer` JNI transport and 16 KB ELF page alignment (`zipalign -c -P 16 4`).
-- **Safety & Security Hardening (`v0.6.0–v0.7.0`):** `NaN`/`Inf` recovery guards across Limiter, Modern Reverb, Binaural Externalization, Ear Safety, Virtual Bass, and Hearing Match; private release keystore signing (V2/V3); Tar/Zip Slip & XXE guards on backup/preset imports; strict HTTPS allowlist, SHA-256 checksum & signing-cert pinning on updates; `bash tools/verify_all.sh` (26/26 native DSP tests + 60/60 JVM tests + ASan/UBSan/LSan/TSan/RTSan + `libFuzzer`).
+- **Safety & Security Hardening (`v0.6.0–v0.7.2`):** `NaN`/`Inf` recovery guards across Limiter, Modern Reverb, Binaural Externalization, Ear Safety, Virtual Bass, and Hearing Match; private release keystore signing (V2/V3); transactional parse-before-wipe preset & backup restore with Tar/Zip Slip & XXE guards; strict HTTPS allowlist, SHA-256 checksum & signing-cert pinning on updates; `bash tools/verify_all.sh` (26/26 native DSP tests + 79/79 JVM tests + real-Android ART preset/backup tests + ASan/UBSan/LSan/TSan/RTSan + `libFuzzer`).
 - **Latency & Memory:** `AudioAttributes.FLAG_LOW_LATENCY` with 4100-frame FastMixer track (vs. 8200 upstream), lazy allocation of disabled DSP modules (~64 MiB EEL2 compile buffer freed when off), event-driven `Condition.await()` idle sleep, dropped `kotlin-reflect`, and full R8 + resource shrinking (`classes.dex` down to ~4.9 MB).
 - **Shizuku Submix:** Shizuku SDK `13.1.5` `uid=2000` `UserService` registering an `AudioPolicy` (`ROUTE_FLAG_LOOP_BACK`), streaming 48 kHz 32-bit float PCM over a size-capped kernel pipe (`ParcelFileDescriptor`) with `IBinder.DeathRecipient` cleanup.
 - **Updater:** GitHub Releases API updater in `app/src/rootless/java/.../flavor/UpdateManager.kt` (`AndroidConfig.githubUpdateRepo`, overrideable via `-PgithubUpdateRepo=owner/repo`).

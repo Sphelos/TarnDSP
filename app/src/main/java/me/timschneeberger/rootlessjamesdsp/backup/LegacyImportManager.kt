@@ -14,7 +14,6 @@ import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
 import me.timschneeberger.rootlessjamesdsp.model.preset.Preset
-import me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
 import me.timschneeberger.rootlessjamesdsp.service.ShizukuSubmixUserService
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
 import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.broadcastPresetLoadEvent
@@ -251,16 +250,7 @@ object LegacyImportManager : KoinComponent {
 
                 rawInput.use { input ->
                     input.source().gzip().buffer().inputStream().use { stream ->
-                        val metadata = Tar.Reader(stream) { name ->
-                            if (name.contains("..") || name.startsWith("/") || name.startsWith("\\") || name.contains("\\")) {
-                                return@Reader false
-                            }
-                            (name.startsWith("shared_prefs/dsp_") && name.endsWith(".xml")) ||
-                                name.startsWith("profiles/") ||
-                                FileLibraryPreference.types.any {
-                                    name.contains(it.key) && it.value.any { ext -> name.endsWith(ext) }
-                                }
-                        }.extract(targetFolder)
+                        val metadata = Tar.Reader(stream, BackupManager::isKnownFile).extract(targetFolder)
 
                         if (metadata == null) {
                             throw UnsupportedOperationException(
@@ -338,13 +328,23 @@ object LegacyImportManager : KoinComponent {
         val preferences: Preferences.App by inject()
         var imported = 0
         try {
-            if ("SECTION:shared_prefs" in selectedKeys) {
+            val parsedPrefs = if ("SECTION:shared_prefs" in selectedKeys) {
                 val src = File(tempDir, "shared_prefs")
-                if (src.exists()) {
+                val xmlFiles = if (src.isDirectory) {
                     src.listFiles { f -> f.isFile && f.name.startsWith("dsp_") && f.extension == "xml" }
-                        ?.forEach { xml -> SharedPrefsXmlImporter.importXmlFile(context, xml) }
-                    imported++
+                        ?.toList()
+                        .orEmpty()
+                } else {
+                    emptyList()
                 }
+                if (xmlFiles.isNotEmpty()) SharedPrefsXmlImporter.parseXmlFiles(xmlFiles) else null
+            } else {
+                null
+            }
+
+            if (parsedPrefs != null) {
+                SharedPrefsXmlImporter.replaceDspPrefsTransactionally(context, parsedPrefs)
+                imported++
             }
             if ("SECTION:profiles" in selectedKeys) {
                 val src = File(tempDir, "profiles")

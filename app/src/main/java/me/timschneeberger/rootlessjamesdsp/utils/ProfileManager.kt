@@ -213,18 +213,25 @@ class ProfileManager : BroadcastReceiver(), RoutingObserver.RoutingChangedCallba
         val profile = activeProfile ?: routingObserver.currentDevice?.let { Profile.from(it) }
         profile ?: return
 
-        store(profile)
+        if (!store(profile)) {
+            Timber.w("Skipping clearDspPrefs because saving profile '${profile.id}' failed")
+            return
+        }
 
         // Clear old current files and in-memory SharedPreferences cache
         SharedPrefsXmlImporter.clearDspPrefs(context)
     }
 
-    private fun store(profile: Profile) {
+    private fun store(profile: Profile): Boolean {
         Timber.d("Storing current to profile: ${profile.id}")
 
         val targetDir = getProfileDirectory(profile.id).also { it.mkdirs() }
-        Preset(FILE_PROFILE_PRESET, targetDir).save()
+        if (!Preset(FILE_PROFILE_PRESET, targetDir).save()) {
+            Timber.e("Failed to save profile preset for '${profile.id}'")
+            return false
+        }
         profile.save(File(targetDir, FILE_PROFILE))
+        return true
     }
 
     @Serializable

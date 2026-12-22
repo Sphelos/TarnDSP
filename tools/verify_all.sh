@@ -17,6 +17,7 @@ Usage: bash tools/verify_all.sh [--device] [--skip-apk] [--fuzz-seconds N]
 
 Options:
   --device            Install the arm64-v8a release APK on a connected ADB device,
+                      run connectedRootlessFdroidDebugAndroidTest (ART tests),
                       launch MainActivity (without force-stop), and run a 5s
                       non-intrusive bench_device.py telemetry check.
   --skip-apk          Skip the OpenJDK 17 APK build, zipalign, and aapt2 checks.
@@ -276,9 +277,9 @@ else
     echo "[PASS] aapt2 badging confirmed package='${PKG}' and application-label='TarnDSP'"
 fi
 
-# Optional 7. Real-device install, launch & 5s telemetry check
+# Optional 7. Real-device ART instrumented tests, install, launch & 5s telemetry check
 if ((RUN_DEVICE)); then
-    banner "Optional Device Check (install, launch & 5s bench_device.py)"
+    banner "Optional Device Check (ART tests, install, launch & 5s bench_device.py)"
     if ! command -v adb >/dev/null 2>&1; then
         echo "ERROR: adb is required for --device" >&2
         exit 1
@@ -288,6 +289,15 @@ if ((RUN_DEVICE)); then
         echo "ERROR: No authorized ADB device found" >&2
         exit 1
     fi
+    if [[ ! -d "$JDK17" ]]; then
+        echo "ERROR: OpenJDK 17 not found at $JDK17" >&2
+        exit 1
+    fi
+    GRADLE_STARTED=1
+    echo "Running Android ART instrumented tests (connectedRootlessFdroidDebugAndroidTest)..."
+    JAVA_HOME="$JDK17" ./gradlew -Dorg.gradle.java.home="$JDK17" \
+        connectedRootlessFdroidDebugAndroidTest -PtargetAbi=arm64-v8a
+    echo "[PASS] connectedRootlessFdroidDebugAndroidTest"
     if [[ -z "$APK_PATH" ]]; then
         APK_PATH="$(find_arm64_apk)" || {
             echo "ERROR: No existing arm64-v8a release APK found (drop --skip-apk to build it)" >&2
@@ -304,7 +314,7 @@ if ((RUN_DEVICE)); then
         exit 1
     fi
     python3 "$ROOT/tools/bench_device.py" --pkg "$PKG" --duration 5
-    echo "[PASS] Device install, launch & 5s telemetry check completed"
+    echo "[PASS] Device ART tests, install, launch & 5s telemetry check completed"
 fi
 
 echo ""

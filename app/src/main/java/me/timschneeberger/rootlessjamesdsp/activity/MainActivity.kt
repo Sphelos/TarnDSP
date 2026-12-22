@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.timschneeberger.rootlessjamesdsp.BuildConfig
 import me.timschneeberger.rootlessjamesdsp.R
+import me.timschneeberger.rootlessjamesdsp.backup.BackupManager
 import me.timschneeberger.rootlessjamesdsp.databinding.ActivityDspMainBinding
 import me.timschneeberger.rootlessjamesdsp.flavor.UpdateManager
 import me.timschneeberger.rootlessjamesdsp.fragment.DspFragment
@@ -94,11 +95,13 @@ import me.timschneeberger.rootlessjamesdsp.utils.extensions.PermissionExtensions
 import me.timschneeberger.rootlessjamesdsp.utils.isRootless
 import me.timschneeberger.rootlessjamesdsp.utils.sdkAbove
 import me.timschneeberger.rootlessjamesdsp.utils.storage.StorageUtils
+import me.timschneeberger.rootlessjamesdsp.utils.storage.Tar
 import me.timschneeberger.rootlessjamesdsp.view.FloatingToggleButton
 import me.timschneeberger.rootlessjamesdsp.view.LiquidGlassView
 import org.koin.core.component.inject
 import timber.log.Timber
 import java.io.File
+import java.io.FileInputStream
 import java.util.Timer
 import kotlin.concurrent.schedule
 
@@ -1383,21 +1386,40 @@ class MainActivity : BaseActivity() {
             getString(R.string.intent_import_mode_select)
         )
 
+        val isPreset = name.endsWith(".tar", ignoreCase = true)
         val titleRes: Int?
         val subDir: String?
         var namespace: String? = null
         var key: Int? = null
         var keyEnable: Int? = null
         when {
-            name.endsWith(".tar") -> {
-                // Validate presets
-                StorageUtils.openInputStreamSafe(this, uri)?.use {
-                    if (!Preset.validate(it)) {
-                        Timber.e("File rejected due to invalid content")
-                        showAlert(R.string.filelibrary_corrupted_title,
-                            R.string.filelibrary_corrupted)
-                        return
+            isPreset -> {
+                // Validate presets before saving to Presets/ (fail closed if stream cannot be opened)
+                val validationStream = StorageUtils.openInputStreamSafe(this, uri)
+                if (validationStream == null) {
+                    Timber.e("Failed to open preset stream for validation: '$uri'")
+                    showAlert(R.string.filelibrary_corrupted_title,
+                        R.string.filelibrary_corrupted)
+                    return
+                }
+                var isBackupArchive = false
+                val isValid = validationStream.use {
+                    Tar.Reader(it, Preset::isKnownEntry).validate { meta ->
+                        if (meta[BackupManager.META_IS_BACKUP]?.toBoolean() == true) {
+                            isBackupArchive = true
+                            false
+                        } else {
+                            true
+                        }
                     }
+                }
+                if (!isValid) {
+                    Timber.e("File rejected due to invalid content (isBackup=$isBackupArchive)")
+                    showAlert(
+                        if (isBackupArchive) R.string.filelibrary_unsupported_format_title else R.string.filelibrary_corrupted_title,
+                        if (isBackupArchive) R.string.filelibrary_is_backup_not_preset else R.string.filelibrary_corrupted
+                    )
+                    return
                 }
 
                 titleRes = R.string.intent_import_preset
@@ -1450,9 +1472,9 @@ class MainActivity : BaseActivity() {
                     lifecycleScope.launch(Dispatchers.IO) {
                         delay(250L)
 
-                        if (name.endsWith(".tar")) {
+                        if (isPreset) {
                             try {
-                                StorageUtils.openInputStreamSafe(this@MainActivity, uri)?.use {
+                                FileInputStream(file).use {
                                     Preset.load(this@MainActivity, it)
                                 }
                             }
@@ -1465,15 +1487,18 @@ class MainActivity : BaseActivity() {
                                 return@launch
                             }
                         }
-                        else if (namespace != null && key != null && keyEnable != null)
+                        else if (namespace != null && key != null && keyEnable != null) {
+                            val storedPath = getExternalFilesDir(null)?.let { root ->
+                                runCatching { file.relativeTo(root).path }.getOrNull()
+                            } ?: file.absolutePath
                             getSharedPreferences(namespace, MODE_PRIVATE)
                                 .edit()
                                 .putBoolean(getString(keyEnable), true)
-                                .putString(getString(key), file.absolutePath)
+                                .putString(getString(key), storedPath)
                                 .apply()
-
-                        delay(250L)
-                        broadcastPresetLoadEvent()
+                            delay(250L)
+                            broadcastPresetLoadEvent()
+                        }
 
                         withContext(Dispatchers.Main) {
                             if (!isFinishing && !isDestroyed) {

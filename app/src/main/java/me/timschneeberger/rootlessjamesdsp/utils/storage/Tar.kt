@@ -253,6 +253,12 @@ object Tar {
                 targetFolder.deleteRecursively()
                 return null
             }
+            catch(ex: RuntimeException) {
+                Timber.e("Extraction failed due to runtime error")
+                Timber.w(ex)
+                targetFolder.deleteRecursively()
+                return null
+            }
 
             return parseMetadata(metadataBytes)
         }

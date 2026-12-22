@@ -4,6 +4,16 @@ A fast, battery-friendly, Android 10–17–ready fork of [ThePBone/RootlessJame
 
 ---
 
+## v0.7.2 — [CRITICAL] Bulletproof Preset & Backup Loading Fix (Android XML Parser)
+
+### Critical Fix (Another Sorry :3 — Blame Android's Harmony XML Parser!)
+- **Fixed presets & backups loading with `0 ON` on real Android devices:** In `v0.7.1`, our XML security hardening called `isXIncludeAware = false` on `DocumentBuilderFactory`. That passed all 72 desktop OpenJDK unit tests cleanly, **but Android's built-in Harmony XML parser throws `UnsupportedOperationException`** on that call! Because `Preset.load()` cleared old settings before importing and silently swallowed the parser error, every preset switch or backup restore wiped effects to `0 ON`. Your saved `.tar` presets and `.tar.gz` backups were **100% intact** — they just couldn't be read back until now.
+- **Transactional Parse-Before-Wipe with Automatic Rollback:** `Preset.load()`, `BackupManager.restoreBackup()`, and `LegacyImportManager` now parse and validate **every** `dsp_*.xml` file into memory *before* touching a single live setting, and keep an in-memory rollback snapshot. If any file is corrupt, partial, or fails to save, your existing effects stay **100% untouched** instead of wiping to zero.
+- **Live In-Memory Save & Cleaner Android Hooks:** `Preset.save()` and `BackupManager.createBackup()` now serialize directly from Android's live `SharedPreferences` memory (no more racing against background `.apply()` disk flushes), `findLiveprogScriptPath()` reads directly from `SharedPreferences` instead of re-parsing disk XML, `ProfileManager.storeClearCurrent()` no longer clears prefs if saving fails, and external `.tar` file opens validate strictly before importing.
+- **Real-Android ART Automated Test Gate (`PresetBackupInstrumentedTest`, 79/79 JVM + 5 ART device tests):** Added a real on-device Android instrumented test suite wired into `tools/verify_all.sh --device` that tests XML XXE rejection, preset save/overwrite/load, legacy `v1.6.x` preset switches, corrupt-file rollback, and full backup/restore **on real Android ART** so an OpenJDK-vs-Android mismatch can never slip past again.
+
+---
+
 ## v0.7.1 — [CRITICAL] Preset Overwrite & Legacy Preset Switch Fix + Side-by-Side Tablet UI
 
 ### Critical Regression Fix (Slipped into v0.7.0 — Sorry :3)

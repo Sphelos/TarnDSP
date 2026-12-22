@@ -16,14 +16,12 @@ import me.timschneeberger.rootlessjamesdsp.utils.storage.StorageUtils
 import me.timschneeberger.rootlessjamesdsp.utils.storage.Tar
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import org.xml.sax.SAXException
 import timber.log.Timber
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import javax.xml.parsers.DocumentBuilderFactory
 
 class Preset(val name: String, externalPath: File? = null): KoinComponent {
     private val ctx: Context by inject()
@@ -65,12 +63,18 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
 
         val tmpFile = File(externalPath, "${targetFile.name}.tmp")
         var tmpLiveprogFile: File? = null
+        var stagedPrefsDir: File? = null
         Timber.d("Saving preset $name to ${targetFile.path} (staging: ${tmpFile.path})")
 
         try {
             if (tmpFile.exists()) {
                 tmpFile.delete()
             }
+
+            // Snapshot live in-memory SharedPreferences (including pending .apply() edits) before archiving.
+            val prefsDir = createUniqueTempDir(ctx.cacheDir, "preset_save_")
+            stagedPrefsDir = prefsDir
+            val xmlFiles = SharedPrefsXmlImporter.writeDspPrefsToDir(ctx, prefsDir)
 
             // Compose into a staging temp file so an error never destroys the existing preset.
             Tar.Composer(tmpFile).use { c ->
@@ -82,11 +86,7 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
                     META_MIN_VERSION_CODE to MIN_VERSION_CODE
                 )
 
-                currentPath(ctx)
-                    .listFiles()
-                    ?.filter { it.name.startsWith("dsp_") }
-                    ?.filter { it.extension == "xml" }
-                    ?.forEach(c::add)
+                xmlFiles.forEach(c::add)
 
                 // A missing, unreadable, or invalid liveprog script must never abort saving DSP settings.
                 runCatching {
@@ -123,6 +123,7 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
             return false
         }
         finally {
+            stagedPrefsDir?.deleteRecursively()
             tmpLiveprogFile?.delete()
             if (tmpFile.exists()) {
                 tmpFile.delete()
@@ -147,7 +148,6 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
 
         private val loadLock = Any()
 
-        private fun currentPath(ctx: Context) = File(ctx.applicationInfo.dataDir + "/shared_prefs")
         internal fun isKnownEntry(n: String): Boolean {
             if (n.contains("..") || n.startsWith("/") || n.startsWith("\\") || n.contains("/") || n.contains("\\")) {
                 return false
@@ -257,22 +257,30 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
                         throw Exception(ctx.getString(R.string.filelibrary_corrupted))
                     }
 
-                    // Clear stale DSP prefs so older presets lacking newer dsp_*.xml files do not inherit old effects.
-                    SharedPrefsXmlImporter.clearDspPrefs(ctx)
-
                     val liveprogIncluded = extractedMeta[META_LIVEPROG_INCLUDED].toBoolean()
+                    val dspXmlFiles = mutableListOf<File>()
 
                     files.forEach next@{ f ->
-                        if (!isKnownEntry(f.name))
+                        if (!isKnownEntry(f.name) || !f.isFile)
                             return@next
 
                         if (f.name.startsWith("dsp_") && f.extension == "xml") {
-                            SharedPrefsXmlImporter.importXmlFile(ctx, f)
-                            Timber.d("Imported preset prefs into ${f.nameWithoutExtension}")
+                            dspXmlFiles.add(f)
                         } else if (f.name == FILE_LIVEPROG && liveprogIncluded) {
                             extractedLiveprogFile = f
                         }
                     }
+
+                    if (dspXmlFiles.isEmpty() && extractedLiveprogFile == null) {
+                        Timber.e("Preset archive did not contain any valid DSP XML or liveprog entry")
+                        throw IOException(ctx.getString(R.string.filelibrary_corrupted))
+                    }
+
+                    // Parse every XML into memory before touching any live preference so corrupt or partial presets never wipe prefs.
+                    val parsedPrefs = SharedPrefsXmlImporter.parseXmlFiles(dspXmlFiles)
+                    // Transactionally replace DSP prefs and clear stale namespaces (rolling back on any commit failure).
+                    SharedPrefsXmlImporter.replaceDspPrefsTransactionally(ctx, parsedPrefs)
+                    Timber.d("Imported ${parsedPrefs.size} preset preference namespace(s)")
 
                     extractedLiveprogFile?.let { tempPath ->
                         runCatching {
@@ -319,75 +327,45 @@ class Preset(val name: String, externalPath: File? = null): KoinComponent {
             ctx: Context,
             allowLegacyAbsoluteBasename: Boolean = false
         ): String? {
-            val xmlFile = File(currentPath(ctx), "${Constants.PREF_LIVEPROG}.xml")
-            if (!xmlFile.exists())
-                return null
-            try {
+            return try {
                 val extRoot = ctx.getExternalFilesDir(null) ?: return null
                 val liveprogDir = File(extRoot, "Liveprog").canonicalFile
                 val liveprogPrefix = liveprogDir.path + File.separator
-                val factory = DocumentBuilderFactory.newInstance().apply {
-                    try {
-                        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                    } catch (e: Exception) {
-                        Timber.w(e, "disallow-doctype-decl unavailable")
+                val prefs = ctx.getSharedPreferences(Constants.PREF_LIVEPROG, Context.MODE_PRIVATE)
+                val rel = prefs.getString(ctx.getString(R.string.key_liveprog_file), null)?.trim().orEmpty()
+                if (rel.isEmpty()) return null
+                val resolved = if (File(rel).isAbsolute) {
+                    val candidate = File(rel).canonicalFile
+                    if (candidate.path.startsWith(liveprogPrefix)) {
+                        candidate
+                    } else if (
+                        allowLegacyAbsoluteBasename &&
+                        candidate.path.contains("/files/Liveprog/") &&
+                        candidate.extension.equals("eel", ignoreCase = true)
+                    ) {
+                        val safeName = StorageUtils.sanitizeFileName(candidate.name) ?: return null
+                        File(liveprogDir, safeName).canonicalFile
+                    } else {
+                        Timber.w("Blocked out-of-bounds liveprog script path: $rel")
+                        return null
                     }
-                    try {
-                        setFeature("http://xml.org/sax/features/external-general-entities", false)
-                    } catch (_: Exception) {}
-                    try {
-                        setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-                    } catch (_: Exception) {}
-                    try {
-                        setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-                    } catch (_: Exception) {}
-                    isXIncludeAware = false
-                    isExpandEntityReferences = false
+                } else {
+                    File(extRoot, rel).canonicalFile
                 }
-                val builder = factory.newDocumentBuilder()
-                val doc = FileInputStream(xmlFile).use { builder.parse(it) }
-                val nodes = doc.getElementsByTagName("string")
-
-                for(i in 0 until nodes.length) {
-                    val node = nodes.item(i)
-                    val nameAttr = node.attributes?.getNamedItem("name")?.nodeValue
-                    if (nameAttr == ctx.getString(R.string.key_liveprog_file)) {
-                        val rel = node.textContent?.trim().orEmpty()
-                        if (rel.isEmpty()) return null
-                        val resolved = if (File(rel).isAbsolute) {
-                            val candidate = File(rel).canonicalFile
-                            if (candidate.path.startsWith(liveprogPrefix)) {
-                                candidate
-                            } else if (
-                                allowLegacyAbsoluteBasename &&
-                                candidate.path.contains("/files/Liveprog/") &&
-                                candidate.extension.equals("eel", ignoreCase = true)
-                            ) {
-                                val safeName = StorageUtils.sanitizeFileName(candidate.name) ?: return null
-                                File(liveprogDir, safeName).canonicalFile
-                            } else {
-                                Timber.w("Blocked out-of-bounds liveprog script path: $rel")
-                                return null
-                            }
-                        } else {
-                            File(extRoot, rel).canonicalFile
-                        }
-                        if (!resolved.path.startsWith(liveprogPrefix)) {
-                            Timber.w("Blocked out-of-bounds liveprog script path: $rel")
-                            return null
-                        }
-                        return resolved.absolutePath.also {
-                            Timber.d("Found liveprog file path: $it")
-                        }
-                    }
+                if (!resolved.path.startsWith(liveprogPrefix)) {
+                    Timber.w("Blocked out-of-bounds liveprog script path: $rel")
+                    return null
                 }
-            } catch (e: SAXException) {
+                resolved.absolutePath.also {
+                    Timber.d("Found liveprog file path: $it")
+                }
+            } catch (e: IOException) {
                 Timber.w(e)
-            }
-            catch (e: IOException) {
+                null
+            } catch (e: ClassCastException) {
                 Timber.w(e)
+                null
             }
-            return null
         }
     }
 }

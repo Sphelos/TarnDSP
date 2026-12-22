@@ -296,7 +296,14 @@ class FileLibraryDialogFragment : ListPreferenceDialogFragmentCompat(), TargetFr
                     return@let
                 }
 
-                StorageUtils.openInputStreamSafe(requireContext(), uri)?.use {
+                val inputStream = StorageUtils.openInputStreamSafe(requireContext(), uri)
+                if (inputStream == null) {
+                    Timber.e("Failed to open input stream for imported file")
+                    requireContext().showAlert(R.string.filelibrary_corrupted_title,
+                        R.string.filelibrary_corrupted)
+                    return@let
+                }
+                inputStream.use {
                     if(!fileLibPreference.hasValidContent(it)) {
                         Timber.e("File rejected due to invalid content")
                         requireContext().showAlert(R.string.filelibrary_corrupted_title,
